@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Swift / Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserstate
+
+# XcodeGen gera o projeto a partir do project.yml
+App/*.xcodeproj
+
+# Execuções locais do Notchestra
+runs/
+.notchestra/
+
+# Segredos
+.env
+*.local.json

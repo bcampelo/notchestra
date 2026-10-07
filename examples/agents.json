@@ -1,0 +1,28 @@
+{
+  "agents": [
+    {
+      "id": "kiro",
+      "name": "Kiro",
+      "executable": "kiro-cli",
+      "arguments": ["chat", "--no-interactive", "--trust-all-tools", "{prompt}"],
+      "output": { "format": "text" },
+      "timeoutSeconds": 1800
+    },
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "executable": "claude",
+      "arguments": ["-p", "{prompt}", "--output-format", "json", "--allowedTools", "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(swift build:*),Bash(swift test:*)"],
+      "output": { "format": "json", "textPath": "result" },
+      "timeoutSeconds": 900
+    },
+    {
+      "id": "codex",
+      "name": "ChatGPT (Codex)",
+      "executable": "codex",
+      "arguments": ["exec", "--sandbox", "read-only", "{prompt}"],
+      "output": { "format": "text" },
+      "timeoutSeconds": 900
+    }
+  ]
+}

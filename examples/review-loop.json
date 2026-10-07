@@ -1,0 +1,14 @@
+{
+  "workflow": "review-loop",
+  "executor": "kiro",
+  "reviewer": "claude",
+  "maxRounds": 5,
+  "workingDirectory": "~/Projetos/meu-projeto",
+  "task": "Descreva aqui a tarefa que o executor deve fazer.",
+  "acceptanceCriteria": [
+    "swift build passa sem erros",
+    "swift test passa",
+    "A tarefa descrita foi implementada por completo"
+  ],
+  "gitCheckpoints": true
+}

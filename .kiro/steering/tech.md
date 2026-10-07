@@ -1,0 +1,40 @@
+---
+inclusion: always
+---
+
+# Stack técnica
+
+- **Linguagem**. Swift 6 com strict concurrency.
+- **Plataforma mínima**. macOS 14 (Sonoma), para usar o framework Observation.
+- **UI**. SwiftUI, com AppKit só onde for necessário (janela do notch, NSPanel, NSStatusItem).
+- **Notch**. Pacote [DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit). Referência visual: [boring.notch](https://github.com/TheBoredTeam/boring.notch).
+- **Build do núcleo**. Swift Package Manager (`swift build`, `swift test`).
+- **Projeto do app**. XcodeGen (`App/project.yml`). Nunca editar `.pbxproj` na mão.
+- **Testes**. Swift Testing (`import Testing`).
+- **Execução de processos**. `Foundation.Process` com leitura assíncrona de stdout e stderr.
+- **Config**. JSON com `Codable`. Arquivos do usuário em `~/Library/Application Support/Notchestra/`.
+
+## Regras
+
+- O módulo `NotchestraCore` não tem dependências externas e não importa SwiftUI nem AppKit.
+- Dependência nova só com justificativa registrada em `docs/decisoes/`.
+- O app é distribuído fora da App Store, sem sandbox, porque precisa executar CLIs do sistema.
+- Prefira async/await e `AsyncStream` em vez de callbacks e Combine.
+
+## CLIs de agentes (referência inicial)
+
+Confirme sempre com `--help` antes de fixar flags no código. Os comandos ficam em config, então errar aqui não quebra o núcleo.
+
+| Agente | Comando base | Observação |
+|---|---|---|
+| Kiro | `kiro-cli chat --no-interactive --trust-all-tools "{prompt}"` | Executor |
+| Claude Code | `claude -p "{prompt}" --output-format json` | Revisor. Limitar ferramentas a leitura com `--allowedTools` |
+| Codex | `codex exec "{prompt}"` | Revisor. Usar `--sandbox read-only` quando revisar |
+
+## Comandos úteis
+
+```bash
+swift build
+swift test
+swift run notchestra --help
+```
