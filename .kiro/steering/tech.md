@@ -30,6 +30,7 @@ Confirme sempre com `--help` antes de fixar flags no código. Os comandos ficam 
 | Kiro | `kiro-cli chat --no-interactive --trust-all-tools "{prompt}"` | Executor |
 | Claude Code | `claude -p "{prompt}" --output-format json` | Revisor. Limitar ferramentas a leitura com `--allowedTools` |
 | Codex | `codex exec "{prompt}"` | Revisor. Usar `--sandbox read-only` quando revisar |
+| Gemini (Antigravity CLI) | `agy -p "{prompt}"` | Revisor com `--mode plan`. Como executor, liberar permissões com allow list em `~/.gemini/antigravity-cli/settings.json`. Timeout padrão do modo headless é 5 min, aumentar com `--print-timeout` |
 
 ## Comandos úteis
 

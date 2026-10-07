@@ -35,6 +35,13 @@ Cada fase só começa quando a anterior cumpre o critério de pronto.
 - Histórico com detalhes de cada rodada e diff
 - Atalho global para abrir o painel
 
+## Fase 3.5 · Controle remoto
+Detalhes em `docs/ideias/controle-remoto.md`.
+- `ApprovalCenter` e pontos de decisão no fluxo (limite de rodadas, reprovações seguidas, resultado final)
+- Bot do Discord com botões de aprovar e negar
+- Interceptar permissões de ferramenta dos agentes via hooks
+- App iOS fica para depois do lançamento
+
 ## Fase 4 · Mais fluxos
 - `plan-execute-review`, `dual-review`, `parallel-best-of`
 - Templates de prompt editáveis
