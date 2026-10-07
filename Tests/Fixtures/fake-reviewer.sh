@@ -1,0 +1,38 @@
+#!/bin/bash
+# Fake reviewer agent for tests. Never calls a real AI.
+#
+# Usage: fake-reviewer.sh <prompt>
+# Rejects until call number $FAKE_APPROVE_AT, then approves. Always ends with
+# a valid NOTCHESTRA_VERDICT block.
+#
+# Env:
+#   FAKE_STATE_FILE   counter file that tracks how many times it was called (required)
+#   FAKE_APPROVE_AT   call number that approves (default 1). 0 never approves.
+#   FAKE_OUTPUT_JSON  if 1, wraps the answer as {"result": "..."} like `claude --output-format json`
+set -u
+
+state="${FAKE_STATE_FILE:?FAKE_STATE_FILE is required}"
+approve_at="${FAKE_APPROVE_AT:-1}"
+
+count=$(($(cat "$state" 2>/dev/null || echo 0) + 1))
+echo "$count" > "$state"
+
+if [[ "$approve_at" != "0" && "$count" -ge "$approve_at" ]]; then
+    body='Looks good to me.
+<<<NOTCHESTRA_VERDICT
+{"approved": true, "summary": "All criteria met.", "issues": []}
+NOTCHESTRA_VERDICT>>>'
+else
+    body="Review number $count found problems.
+<<<NOTCHESTRA_VERDICT
+{\"approved\": false, \"summary\": \"Attempt $count is incomplete.\", \"issues\": [{\"severity\": \"high\", \"description\": \"Missing empty list handling\", \"file\": \"Sources/X.swift\"}]}
+NOTCHESTRA_VERDICT>>>"
+fi
+
+if [[ "${FAKE_OUTPUT_JSON:-0}" == "1" ]]; then
+    # Escape backslashes, quotes and newlines for a JSON string.
+    escaped=$(printf '%s' "$body" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk '{printf "%s\\n", $0}')
+    printf '{"type": "result", "result": "%s"}\n' "$escaped"
+else
+    printf '%s\n' "$body"
+fi
