@@ -1,0 +1,66 @@
+import Foundation
+import NotchestraCore
+
+/// Prints run events as readable terminal lines.
+struct EventPrinter {
+    let verbose: Bool
+    private var roles: [String: AgentRole] = [:]
+
+    init(verbose: Bool) {
+        self.verbose = verbose
+    }
+
+    mutating func print(_ event: RunEvent) {
+        switch event {
+        case .runStarted(let runId, let workflow):
+            write("▶ \(workflow) \(runId)")
+        case .roundStarted(let round, let maxRounds):
+            write("\n── Round \(round)/\(maxRounds)")
+        case .agentStarted(let agentId, let role):
+            roles[agentId] = role
+            write("  \(agentId) (\(role.rawValue)) working…")
+        case .agentOutput(let agentId, let line):
+            if verbose { write("    \(agentId) │ \(line)") }
+        case .agentFinished(let agentId, let exitCode, let duration):
+            let status = exitCode == 0 ? "done" : "exited with code \(exitCode)"
+            write("  \(agentId) \(status) in \(Self.format(duration))")
+        case .verdict(_, let verdict):
+            write(verdict.approved ? "  ✓ Approved: \(verdict.summary)" : "  ✗ Rejected: \(verdict.summary)")
+            for issue in verdict.issues {
+                let file = issue.file.map { " (\($0))" } ?? ""
+                write("     - [\(issue.severity.rawValue)] \(issue.description)\(file)")
+            }
+        case .runFinished(let outcome):
+            write("\n\(Self.symbol(outcome)) Result: \(Self.label(outcome))")
+        }
+    }
+
+    static func format(_ duration: Duration) -> String {
+        let seconds = duration.seconds
+        if seconds < 60 { return String(format: "%.1f s", seconds) }
+        return String(format: "%d min %02d s", Int(seconds) / 60, Int(seconds) % 60)
+    }
+
+    static func label(_ outcome: RunOutcome) -> String {
+        switch outcome {
+        case .approved: "approved"
+        case .maxRoundsReached: "max rounds reached without approval"
+        case .executorFailed: "executor failed"
+        case .reviewerFailed: "reviewer failed"
+        case .invalidVerdict: "invalid verdict"
+        case .cancelled: "cancelled"
+        }
+    }
+
+    static func symbol(_ outcome: RunOutcome) -> String {
+        switch outcome {
+        case .approved: "✓"
+        case .cancelled: "■"
+        default: "✗"
+        }
+    }
+
+    private func write(_ line: String) {
+        Swift.print(line)
+    }
+}

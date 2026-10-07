@@ -15,11 +15,11 @@ public actor LoginShell {
 
     public init() {}
 
-    /// Resolved PATH, computed once per instance.
+    /// Resolved PATH, computed once per instance. A result produced while the task was cancelled is not cached.
     public func path() async -> String {
         if let cached { return cached }
         let resolved = await Self.resolve()
-        cached = resolved
+        if !Task.isCancelled { cached = resolved }
         return resolved
     }
 

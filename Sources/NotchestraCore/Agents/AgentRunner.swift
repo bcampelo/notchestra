@@ -129,6 +129,11 @@ public struct AgentRunner: Sendable {
         return env
     }
 
+    /// Where `executable` would be found, or nil when it is not installed. Useful to check agents before a run.
+    public static func locate(_ executable: String, searchPath: String) -> URL? {
+        resolveExecutable(executable, searchPath: searchPath)
+    }
+
     /// Absolute or relative paths (containing `/`) are used as is; bare names are searched in `searchPath`.
     static func resolveExecutable(_ executable: String, searchPath: String) -> URL? {
         let fm = FileManager.default
