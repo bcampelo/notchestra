@@ -46,7 +46,8 @@ Nenhum agente tem código próprio. Se um fornecedor mudar a CLI, muda só o JSO
 Executa um agente e devolve um `AsyncThrowingStream` de saída mais o resultado final.
 
 Cuidados obrigatórios com `Process`
-- **PATH**. Apps GUI no macOS não herdam o PATH do shell. Resolver uma vez com `/bin/zsh -lc 'printf %s "$PATH"'` e injetar no ambiente do processo. Sem isso `claude` (via nvm) e `kiro-cli` não são encontrados.
+- **PATH**. Apps GUI no macOS não herdam o PATH do shell. Resolver uma vez com `/bin/zsh -ilc` (login **e interativo**) imprimindo o PATH entre marcadores, e injetar no ambiente do processo. Sem isso `claude` (via nvm) e `kiro-cli` não são encontrados. Só `-lc` não basta: nvm e `~/.local/bin` costumam ser configurados no `.zshrc`, que só é lido em shell interativo (confirmado com `env -i ... zsh -lc`). Os marcadores separam o PATH de qualquer texto que o `.zshrc` imprima. Se o shell falhar ou passar de 10 s, usar o PATH atual mais `/opt/homebrew/bin`, `/usr/local/bin` e `~/.local/bin`.
+- **Grupo de processos**. O `Process` já coloca o filho num grupo próprio. Os sinais vão para o grupo (`kill(-pid, …)`) para alcançar também os subprocessos do agente.
 - **stdin**. Usar `FileHandle.nullDevice`. Algumas CLIs ficam esperando entrada.
 - **Saída limpa**. Definir `NO_COLOR=1` e `TERM=dumb`. Remover sequências ANSI que ainda vierem.
 - **Prompt como argumento**. Passar como item de `arguments`, nunca montar string de shell. Evita injeção e problema de aspas.
