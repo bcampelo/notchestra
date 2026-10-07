@@ -35,6 +35,8 @@ Confirme sempre com `--help` antes de fixar flags no código. Os comandos ficam 
 
 ```bash
 swift build
-swift test
+scripts/test.sh          # swift test com ajuste para Command Line Tools (ver decisoes/0003)
 swift run notchestra --help
 ```
+
+Sem Xcode instalado, `swift test` puro pode terminar "verde" sem rodar nenhum teste. Use sempre `scripts/test.sh` e confira a linha `Test run with N tests`.

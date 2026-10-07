@@ -11,7 +11,7 @@ Este arquivo vale para qualquer agente que trabalhe neste repositório (Kiro, Cl
 ## Como trabalhar
 
 - Trabalhe só na fase atual do roadmap. Não adiante fases.
-- Faça passos pequenos. Depois de cada passo rode `swift build` e `swift test`.
+- Faça passos pequenos. Depois de cada passo rode `swift build` e `scripts/test.sh` (wrapper de `swift test`, ver `docs/decisoes/0003`).
 - Não declare uma tarefa pronta com build quebrado ou teste falhando.
 - Para testar fluxos, use os agentes falsos de `Tests/Fixtures/`. Não chame CLIs reais de IA em testes automatizados.
 - Não adicione dependência sem registrar o motivo em `docs/decisoes/`.
