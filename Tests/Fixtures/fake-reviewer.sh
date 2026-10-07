@@ -9,6 +9,7 @@
 #   FAKE_STATE_FILE   counter file that tracks how many times it was called (required)
 #   FAKE_APPROVE_AT   call number that approves (default 1). 0 never approves.
 #   FAKE_OUTPUT_JSON  if 1, wraps the answer as {"result": "..."} like `claude --output-format json`
+#   FAKE_BROKEN_CALLS the first N calls answer without a verdict block (default 0)
 set -u
 
 state="${FAKE_STATE_FILE:?FAKE_STATE_FILE is required}"
@@ -16,6 +17,11 @@ approve_at="${FAKE_APPROVE_AT:-1}"
 
 count=$(($(cat "$state" 2>/dev/null || echo 0) + 1))
 echo "$count" > "$state"
+
+if [[ "$count" -le "${FAKE_BROKEN_CALLS:-0}" ]]; then
+    echo "I forgot the verdict block on call $count."
+    exit 0
+fi
 
 if [[ "$approve_at" != "0" && "$count" -ge "$approve_at" ]]; then
     body='Looks good to me.

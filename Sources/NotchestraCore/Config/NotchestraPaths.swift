@@ -14,11 +14,21 @@ public enum NotchestraPaths {
         applicationSupport.appendingPathComponent("runs", isDirectory: true)
     }
 
-    /// Expands `~` and makes relative paths absolute against `base` (current directory by default).
+    /// Expands `~`, makes relative paths absolute against `base` (current directory by default)
+    /// and resolves symlinks when the path exists (`/var` → `/private/var`), so git and `pwd` agree.
     public static func resolve(_ path: String, relativeTo base: URL? = nil) -> URL {
         let expanded = (path as NSString).expandingTildeInPath
-        if expanded.hasPrefix("/") { return URL(fileURLWithPath: expanded).standardizedFileURL }
-        let root = base ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        return root.appendingPathComponent(expanded).standardizedFileURL
+        let url: URL
+        if expanded.hasPrefix("/") {
+            url = URL(fileURLWithPath: expanded)
+        } else {
+            let root = base ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            url = root.appendingPathComponent(expanded)
+        }
+        if let real = realpath(url.path, nil) {
+            defer { free(real) }
+            return URL(fileURLWithPath: String(cString: real))
+        }
+        return url.standardizedFileURL
     }
 }

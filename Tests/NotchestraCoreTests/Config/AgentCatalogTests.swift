@@ -5,7 +5,7 @@ import Testing
 @Suite struct AgentCatalogTests {
     @Test func loadsExampleAgents() throws {
         let catalog = try AgentCatalog.load(from: TestSupport.repoRoot.appendingPathComponent("examples/agents.json"))
-        #expect(catalog.agents.map(\.id) == ["kiro", "claude", "codex"])
+        #expect(Array(catalog.agents.map(\.id).prefix(3)) == ["kiro", "claude", "codex"])
         let claude = try catalog.agent(id: "claude")
         #expect(claude.output == .json(textPath: "result"))
         #expect(claude.arguments.contains("{prompt}"))

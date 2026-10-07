@@ -1,0 +1,74 @@
+import Foundation
+
+/// Settings of a review-loop run. Loaded from JSON (`examples/review-loop.json`) or built by the CLI.
+public struct ReviewLoopConfig: Codable, Sendable, Equatable {
+    public static let defaultMaxRounds = 5
+
+    public let executor: String
+    public let reviewer: String
+    public let maxRounds: Int
+    public let workingDirectory: String
+    public let task: String
+    public let acceptanceCriteria: [String]
+    public let gitCheckpoints: Bool
+
+    public init(
+        executor: String,
+        reviewer: String,
+        maxRounds: Int = ReviewLoopConfig.defaultMaxRounds,
+        workingDirectory: String,
+        task: String,
+        acceptanceCriteria: [String] = [],
+        gitCheckpoints: Bool = true
+    ) {
+        self.executor = executor
+        self.reviewer = reviewer
+        self.maxRounds = maxRounds
+        self.workingDirectory = workingDirectory
+        self.task = task
+        self.acceptanceCriteria = acceptanceCriteria
+        self.gitCheckpoints = gitCheckpoints
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case executor, reviewer, maxRounds, workingDirectory, task, acceptanceCriteria, gitCheckpoints
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        executor = try c.decode(String.self, forKey: .executor)
+        reviewer = try c.decode(String.self, forKey: .reviewer)
+        maxRounds = try c.decodeIfPresent(Int.self, forKey: .maxRounds) ?? Self.defaultMaxRounds
+        workingDirectory = try c.decode(String.self, forKey: .workingDirectory)
+        task = try c.decode(String.self, forKey: .task)
+        acceptanceCriteria = try c.decodeIfPresent([String].self, forKey: .acceptanceCriteria) ?? []
+        gitCheckpoints = try c.decodeIfPresent(Bool.self, forKey: .gitCheckpoints) ?? true
+    }
+
+    public static func load(from url: URL) throws(ConfigError) -> ReviewLoopConfig {
+        let data = try ConfigFile.read(url)
+        let config: ReviewLoopConfig = try ConfigFile.decode(data, path: url.path)
+        let problems = config.validate()
+        guard problems.isEmpty else { throw .invalid(path: url.path, problems: problems) }
+        return config
+    }
+
+    /// Human readable problems; empty when valid. Does not check the agents or the disk.
+    public func validate() -> [String] {
+        var problems: [String] = []
+        if executor.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("executor is empty.") }
+        if reviewer.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("reviewer is empty.") }
+        if maxRounds < 1 { problems.append("maxRounds must be at least 1.") }
+        if workingDirectory.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("workingDirectory is empty.") }
+        if task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problems.append("task is empty.") }
+        return problems
+    }
+
+    /// Copy with a different working directory (used to store the resolved absolute path).
+    func with(workingDirectory: String) -> ReviewLoopConfig {
+        ReviewLoopConfig(
+            executor: executor, reviewer: reviewer, maxRounds: maxRounds, workingDirectory: workingDirectory,
+            task: task, acceptanceCriteria: acceptanceCriteria, gitCheckpoints: gitCheckpoints
+        )
+    }
+}

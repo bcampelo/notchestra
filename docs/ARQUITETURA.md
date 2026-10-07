@@ -101,13 +101,15 @@ para round em 1...maxRounds
     rodar executor. Se falhar (exit != 0 ou timeout) → fim .executorFailed
     se gitCheckpoints → git add -A, commit "notchestra: round N"
     reviewerPrompt = template(task, critérios, commit base)
-    rodar revisor e extrair veredito
+    rodar revisor e extrair veredito. Se falhar (exit != 0 ou timeout) → fim .reviewerFailed
     se o veredito não vier no formato → repetir o revisor 1 vez lembrando o formato
     se ainda falhar → fim .invalidVerdict
     se aprovado → fim .approved
     feedback = veredito
 fim .maxRoundsReached
 ```
+
+Ao terminar, o repositório fica na branch `notchestra/<runId>` com um commit por rodada. O Breno decide se faz merge.
 
 ### Veredito
 
@@ -178,6 +180,14 @@ NOTCHESTRA_VERDICT>>>
 Approve only if every acceptance criterion is met.
 ```
 
+Sem `gitCheckpoints` não existe commit base. A linha do `git diff` vira "Inspect the current state of the files in the working directory and run the checks you need."
+
+Nova tentativa do revisor (veredito fora do formato): o mesmo prompt do revisor seguido de
+```
+A previous answer to this request did not end with a valid NOTCHESTRA_VERDICT block ({erro}).
+Answer again and end with exactly one block in the required format.
+```
+
 ## Eventos
 
 ```swift
@@ -188,23 +198,31 @@ enum RunEvent: Sendable {
     case agentOutput(agentId: String, line: String)
     case agentFinished(agentId: String, exitCode: Int32, duration: Duration)
     case verdict(round: Int, Verdict)
-    case runFinished(RunOutcome)   // .approved, .maxRoundsReached, .executorFailed, .invalidVerdict, .cancelled
+    case runFinished(RunOutcome)   // .approved, .maxRoundsReached, .executorFailed, .reviewerFailed, .invalidVerdict, .cancelled
 }
 ```
 
 A UI do notch só precisa desses eventos. Não acoplar a UI ao ReviewLoop.
 
+Notas
+- `.reviewerFailed` cobre revisor com exit != 0, timeout ou executável ausente. Sem ele esses casos virariam `.invalidVerdict`, que significa outra coisa (o revisor respondeu, mas fora do formato).
+- O motivo legível do fim (por exemplo "Executor 'kiro' timed out after 1800 s.") fica no campo `detail` do `run.json`. O evento continua só com o enum.
+- Erros de pré-condição (config inválida, pasta inexistente, repositório sujo) são lançados pelo stream antes de `runStarted` e não criam pasta de execução.
+- Em `events.jsonl` cada linha tem `at` (ISO 8601), `type` (nome do caso) e os campos do caso. `Duration` vira `durationSeconds`.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`
 ```
-run.json                  config, horários, resultado
+run.json                  config, horários, resultado e detail
 events.jsonl              todos os eventos, um por linha
 round-01/
   executor-prompt.md
-  executor-output.txt
+  executor-output.txt     texto extraído conforme OutputSpec
   reviewer-prompt.md
   reviewer-output.txt
+  reviewer-raw-output.txt só quando o OutputSpec é json (stdout original)
+  reviewer-retry-prompt.md e reviewer-retry-output.txt se houve nova tentativa
   verdict.json
 round-02/ ...
 ```
