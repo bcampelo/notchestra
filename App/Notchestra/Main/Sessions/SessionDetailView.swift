@@ -29,7 +29,10 @@ struct SessionDetailView: View {
                 }
                 if sessions.isReviewPanelOpen(session.id), let review = sessions.reviews[session.id] {
                     Divider()
-                    SessionReviewPanel(review: review) { sessions.toggleReview(session.id) }
+                    SessionReviewPanel(
+                        review: review, canPaste: session.isRunning,
+                        onPaste: { sessions.pasteFeedback(session.id) }
+                    ) { sessions.toggleReview(session.id) }
                         .transition(.move(edge: .trailing))
                 }
             }

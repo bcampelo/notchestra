@@ -34,6 +34,8 @@ final class SessionReviewModel {
     private(set) var availability: [String: AgentAvailability] = [:]
     private(set) var phase: Phase = .editing
     private(set) var state = RunState(outputLimit: 6)
+    /// "Colar no terminal" was used for the current verdict.
+    private(set) var pasted = false
     /// Why the review ended without a verdict (agent failure, invalid verdict, precondition).
     private(set) var failure: String?
 
@@ -122,6 +124,7 @@ final class SessionReviewModel {
         guard canStart, let catalog, let config = draft.makeConfig(directory: directory) else { return }
         phase = .reviewing
         failure = nil
+        pasted = false
         state = RunState(outputLimit: 6)
         state.start()
         let context = contextProvider(catalog)
@@ -142,6 +145,8 @@ final class SessionReviewModel {
             self.phase = .done
         }
     }
+
+    func markPasted() { pasted = true }
 
     func cancel() {
         state.requestCancel()

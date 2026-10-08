@@ -242,6 +242,14 @@ enum WindowSnapshots {
             Screen(name: "08-revisao-reprovada", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
                 DemoSessions.showReview(model, .rejected)
             },
+            // After "Colar no terminal": the feedback waits in the prompt, not sent.
+            Screen(name: "10-revisao-colada", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoSessions.showReview(model, .rejected)
+                if let verdict = model.sessions.reviews[DemoSessions.claudeId]?.verdict {
+                    model.sessions.terminals[DemoSessions.claudeId]?.feed(ReviewFeedback.singleLine(verdict))
+                    model.sessions.reviews[DemoSessions.claudeId]?.markPasted()
+                }
+            },
             Screen(name: "09-revisao-revisor-falhou", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
                 DemoSessions.showReview(model, .failed)
             },

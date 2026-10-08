@@ -294,6 +294,8 @@ struct ReviewOnceConfig: Codable, Sendable {
 - `ReviewDraft` (Sessions/). Campos do painel: tarefa, critérios um por linha (com ou sem `-`), revisor (padrão: outro agente instalado que não o da sessão), escopo e commit base (padrão: o anterior ao mais novo). `blockers` e `makeConfig`.
 - `TypedInput` (Sessions/). Reconstrói as linhas enviadas na sessão a partir dos bytes digitados (ignora sequências de escape, Backspace apaga, Ctrl-U e Ctrl-C limpam, Return envia, Ctrl-J e colagem ficam na linha). `suggestedTask` junta os pedidos, sem comandos `/` nem respostas de uma palavra, e preenche a tarefa do painel. O texto que o app escreve no terminal não entra.
 
+- `ReviewFeedback` (Sessions/). Texto do "Colar no terminal": resumo e issues (`- [high] descrição (arquivo)`) e o pedido de correção. Com bracketed paste ligado pelo programa (claude, kiro-cli) vai como uma colagem de várias linhas entre `ESC[200~` e `ESC[201~`; sem ele vai numa linha só, porque um `\n` mandaria a linha. Nunca termina com Enter. Caracteres de controle do veredito (ESC, CR, C1) são removidos, para a resposta do revisor não fechar a colagem nem apertar teclas.
+
 No app, `SessionReviewModel` (um por sessão) lê o git, roda o `ReviewOnce` e guarda o `RunState`. `SessionReviewPanel` fica à direita do terminal, que continua usável durante a revisão.
 
 ### Sessões interativas (Fase 3.2)

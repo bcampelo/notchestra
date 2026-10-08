@@ -112,6 +112,29 @@ enum SessionCheck {
             review?.phase == .done && review?.verdict?.approved == false
         } && (try? String(contentsOfFile: reviewerState, encoding: .utf8))?.hasPrefix("1") == true)
         expect("the review leaves the folder as it was", shell("git status --porcelain", in: projectPath) == "?? greeting.txt")
+        // Colar no terminal: the summary and issues are written, without Enter.
+        let before = text(terminal)
+        click("review-paste", in: window)
+        settle(0.5)
+        let afterPaste = text(terminal)
+        expect("“Colar no terminal” writes the feedback in one line (no bracketed paste)",
+               afterPaste.replacingOccurrences(of: "\n", with: "").contains("A reviewer rejected the changes. Summary: Attempt 1 is incomplete."))
+        expect("…and does not press Enter", !afterPaste.contains("got: A reviewer") && afterPaste.components(separatedBy: "got:").count == before.components(separatedBy: "got:").count)
+        expect("…and the terminal gets the keyboard back", window.firstResponder === terminal.view && review?.pasted == true)
+        expect("pasted text is not taken as typed by the user", terminal.typed.submitted.allSatisfy { !$0.contains("reviewer rejected") })
+        press(keyCode: 36, characters: "\r", in: window)
+        expect("Enter sends the pasted feedback to the agent", waitUntil { text(terminal).contains("got: A reviewer rejected the changes.") })
+        // With bracketed paste on (claude, kiro-cli), the feedback goes as one multi-line paste.
+        terminal.send("paste-on\r")
+        _ = waitUntil { text(terminal).contains("paste: on") }
+        expect("the agent turned bracketed paste on", terminal.acceptsBracketedPaste)
+        sessions.pasteFeedback(id)
+        settle(0.5)
+        expect("with bracketed paste the feedback is not submitted either", !text(terminal).contains("pasted:"))
+        press(keyCode: 36, characters: "\r", in: window)
+        let sent = waitUntil { text(terminal).replacingOccurrences(of: "\n", with: "").contains("pasted: A reviewer rejected the changes. | Summary: Attempt 1 is incomplete. | Issues to fix:") }
+        expect("…and Enter sends it as one paste", sent)
+        if !sent { print("  screen: \(text(terminal).suffix(600))") }
         click("review-again", in: window)
         review?.draft.scopeKind = .commits
         shell("git add -A && git commit -q -m greeting", in: projectPath)

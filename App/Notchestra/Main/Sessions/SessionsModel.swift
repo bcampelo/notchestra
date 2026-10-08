@@ -190,6 +190,18 @@ final class SessionsModel {
         return review
     }
 
+    /// "Colar no terminal": writes the rejected verdict into the session, without Enter, and gives the
+    /// keyboard to the terminal so the user can read, edit and send it.
+    @discardableResult
+    func pasteFeedback(_ id: UUID) -> Bool {
+        guard list[id]?.isRunning == true, let terminal = terminals[id],
+              let review = reviews[id], let verdict = review.verdict, !verdict.approved else { return false }
+        terminal.send(ReviewFeedback.payload(verdict, bracketedPaste: terminal.acceptsBracketedPaste))
+        review.markPasted()
+        terminal.focus()
+        return true
+    }
+
     /// Removes the session from the sidebar, stopping it first. Returns the session to select next.
     func close(_ id: UUID) -> UUID? {
         pendingRestarts.remove(id)

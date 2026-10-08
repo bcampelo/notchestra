@@ -5,6 +5,9 @@ import SwiftUI
 /// criteria and reviewer; then the reviewer's progress and the verdict, in the same panel.
 struct SessionReviewPanel: View {
     @Bindable var review: SessionReviewModel
+    /// The session process is running, so the feedback can be pasted.
+    var canPaste = false
+    var onPaste: () -> Void = {}
     let onClose: () -> Void
 
     var body: some View {
@@ -70,6 +73,21 @@ struct SessionReviewPanel: View {
                     Button(review.state.isCancelling ? "Cancelando…" : "Cancelar", role: .cancel) { review.cancel() }
                         .disabled(review.state.isCancelling)
                 case .done:
+                    if let verdict = review.verdict, !verdict.approved {
+                        Button {
+                            onPaste()
+                        } label: {
+                            Label(review.pasted ? "Colado" : "Colar no terminal", systemImage: review.pasted ? "checkmark" : "text.insert")
+                                .padding(.horizontal, 12)
+                        }
+                        .buttonStyle(ProminentSidebarButtonStyle())
+                        .fixedSize()
+                        .disabled(!canPaste)
+                        .help(canPaste
+                            ? "Escreve o resumo e as issues no terminal da sessão, sem apertar Enter"
+                            : "O agente da sessão não está rodando")
+                        .checkAnchor("review-paste")
+                    }
                     Spacer()
                     Button("Revisar de novo") { review.edit() }
                         .checkAnchor("review-again")
@@ -326,6 +344,12 @@ private struct ReviewResultSection: View {
         }
         if let verdict = review.state.lastVerdict {
             VerdictPanel(verdict: verdict, isWaiting: false)
+            if review.pasted {
+                Text("Feedback colado no terminal. Confira e aperte Enter para mandar ao agente.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text("Revisado por \(review.reviewerName) · \(scopeText)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
