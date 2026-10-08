@@ -262,6 +262,13 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `AgentAvailability.check`. Instalado (com caminho) ou não encontrado, no mesmo PATH do login shell que o runner usa.
 - `RecentProjects.suggestions(runs:)` e `record(_:)`. Lista do compositor e registro ao iniciar.
 
+### Integrações (Fase 3)
+
+`Integrations/`, sem UI.
+- `HotKey`. Atalho global (código de tecla do macOS e modificadores), nome como nos menus ("⌥⌘N"), máscara do Carbon e `problem` (sem modificador, só ⌘ com tecla comum, atalho do próprio macOS). Padrão ⌥⌘N.
+- `AppSettings` em `settings.json`. Atalho e se está ligado. Chave ausente usa o padrão e arquivo ilegível volta ao padrão.
+- `MainWindowRoute`. Para onde a janela vai quando é aberta de fora (ilha, atalho, barra de menu). `islandClick(state:)` abre a execução que a ilha mostra.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`
@@ -326,6 +333,7 @@ Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app s�
 | `ReviewLoopDraft` e `RunComposer`: campos da nova execução e validação | `RunNotifier`: notificação do sistema no fim |
 | `AgentCatalog.installDefaultIfNeeded`: primeiro uso | `AppDelegate`: copia `agents.json` do bundle na primeira abertura |
 | `AgentDraft` (campos editáveis e validação), `AgentCatalogFile.save` (troca só o agente editado e mantém chaves desconhecidas), `AgentVersion` (`--version`), `AgentCheck` (prompt curto numa pasta git temporária vazia) e `AgentHealth` | `AgentsModel`, `AgentListView` e `AgentDetailView`: página de agentes |
+| `HotKey`, `AppSettings` e `MainWindowRoute` | `GlobalHotKey` (registro no Carbon), `ShortcutSettingsModel` e `SettingsView` (Ajustes), `MainWindowOpener` e `DockPolicy` (ícone no Dock só com janela aberta), `opensWindowOnClick` na ilha |
 
 - Barra de menu (`MenuBarExtra`): status da execução, "Abrir Notchestra" (⌘0), "Nova execução…" (⌘N, abre o compositor na janela principal), cancelar, mostrar `agents.json` no Finder, abrir a pasta de execuções.
 - Ilha
@@ -334,6 +342,8 @@ Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app s�
   - **resultado**. Ícone com animação curta (verde aprovado, vermelho reprovado ou falha, cinza cancelado) e resumo. Some depois de 5 s. O tempo recomeça quando o ponteiro sai de cima.
   - Erro antes de `runStarted` (repositório sujo etc.) aparece no compositor, não na ilha.
 - Macs sem notch. O DynamicNotchKit mostra a ilha flutuando e não tem estado compacto. O app mostra o layout compacto dentro da janela flutuante.
+- Clique na ilha (compacta, expandida fora dos botões, resultado) abre a janela na execução. A ilha não fica key, então o clique é pego por uma `NSView` que aceita o primeiro clique.
+- Atalho global configurável em Ajustes (padrão ⌥⌘N). Com a janela principal ou os Ajustes abertos o app aparece no Dock; ao fechar volta a ser só barra de menu.
 - Uma execução por vez.
 - Em Debug: `--demo approve|reject` toca uma execução falsa e `--snapshot <pasta>` renderiza as views da ilha em PNG. O menu tem "Demonstração".
 - Futuro (Fase 3): janela principal no estilo dos Ajustes do macOS, com sidebar para Agentes, Fluxos e Histórico. Botão de pausar.

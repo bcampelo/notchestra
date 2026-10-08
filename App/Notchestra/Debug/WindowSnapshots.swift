@@ -221,8 +221,14 @@ enum WindowSnapshots {
             let shortcuts = ShortcutSettingsModel(registrar: registrar, url: nil)
             shortcuts.activate()
             setup(shortcuts)
+            // The real Ajustes window has no full size content: keep the form below the title bar. The
+            // scroll view's own background renders light off screen even in dark mode, so the window
+            // color is drawn by SwiftUI instead.
             return AnyView(SettingsView(shortcuts: shortcuts, managesDock: false)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top))
+                .scrollContentBackground(.hidden)
+                .padding(.top, 28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(Color(nsColor: .windowBackgroundColor)))
         }) { _ in }
     }
 
@@ -328,6 +334,13 @@ enum WindowSnapshots {
                 for row in views(in: content, named: "ListTableRowView") {
                     drawLayer(of: row, in: view, context: context)
                 }
+            }
+        }
+        // A grouped Form outside glass (Ajustes) has the same scroll pocket mask, which erases the form in
+        // the root pass: draw its document view again on its own.
+        if glassViews(in: view).isEmpty {
+            for clip in views(in: view, named: "NSClipView") {
+                drawLayer(of: clip, in: view, context: context)
             }
         }
         // Toolbar items sit next to their glass platter, not inside it: draw them again on top.

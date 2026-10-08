@@ -282,3 +282,24 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 8, integrações.
+
+---
+
+## 2026-10-08 · Fase 3, passo 8 (Kiro)
+
+**Feito**
+- Núcleo (`Sources/NotchestraCore/Integrations/`). `HotKey` (nome do atalho, máscara do Carbon, recusa sem modificador, só ⌘ com tecla comum e atalhos do macOS), `AppSettings` em `settings.json` e `MainWindowRoute` (para onde a janela vai ao abrir pela ilha, atalho ou menu). 17 testes novos, 279 no total, verdes.
+- App. Clique na ilha (compacta, expandida fora dos botões e resultado) abre a janela na execução, em "Em andamento", e o resultado é dispensado. Botão "Abrir" na ilha expandida. "Abrir Notchestra" (⌘0) na barra de menu. Atalho global (padrão ⌥⌘N) com gravador em Ajustes: ligar e desligar, restaurar padrão, recusa com motivo e aviso de atalho em uso. Ícone no Dock só enquanto a janela principal ou os Ajustes estão abertos.
+- `scripts/check-integrations.sh` (`--check-integrations`, só em debug) roda dentro do app real com a demo e um atalho de teste em memória. 20 passos passam e 1 é pulado (teclas reais, o terminal não tem permissão de Acessibilidade).
+- Snapshots 31 a 36 (Ajustes com atalho, gravando, recusado, em uso, desligado e janela aberta pela ilha), claro e escuro. Os snapshots dos Ajustes saíam em branco porque a máscara do scroll do `Form` apagava o conteúdo. O `NSClipView` agora é desenhado à parte.
+
+**Decisões**
+- O clique da ilha é pego por uma `NSView` que aceita o primeiro clique, porque a ilha não fica key e o SwiftUI ignora esse clique.
+- O caso do Cancelar na ilha saiu do teste automático (ver abaixo). O teste encerra a execução direto para conferir o resultado.
+
+**Não verificado**
+- Botão Cancelar da ilha. No teste, com a janela não key, o primeiro clique sintético não aciona o botão e só o segundo cancela. Isso pode acontecer também no painel real: o Cancelar (e talvez o Abrir) pode precisar de dois cliques quando outro app está na frente. Conferir com o mouse.
+- Teclas reais do atalho global (precisa da permissão de Acessibilidade para o terminal). Clique no painel real do DynamicNotchKit, que não recebe eventos sintéticos.
+
+**Próximo passo**
+- Breno conferir na tela: Cancelar e Abrir na ilha com outro app na frente, ⌥⌘N de outro app, gravar atalho em Ajustes, ícone do Dock ao abrir e fechar a janela. Depois, revisão do passo 8 e fim da Fase 3.
