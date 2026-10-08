@@ -1,0 +1,163 @@
+import Foundation
+
+/// Stores runs on disk:
+/// ```
+/// <root>/<runId>/run.json
+/// <root>/<runId>/events.jsonl
+/// <root>/<runId>/round-01/...
+/// ```
+public struct RunStore: Sendable {
+    public let root: URL
+
+    public init(root: URL = NotchestraPaths.runs) {
+        self.root = root
+    }
+
+    // MARK: Run ids
+
+    /// `20261007-194500-ab12`: sortable by date, with a random suffix to avoid collisions.
+    public static func makeRunId(date: Date = Date(), suffix: String? = nil) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let random = suffix ?? String(format: "%04x", UInt16.random(in: .min ... .max))
+        return "\(formatter.string(from: date))-\(random)"
+    }
+
+    // MARK: Paths
+
+    public func directory(for runId: String) -> URL {
+        root.appendingPathComponent(runId, isDirectory: true)
+    }
+
+    public func roundDirectory(for runId: String, round: Int) -> URL {
+        directory(for: runId).appendingPathComponent(String(format: "round-%02d", round), isDirectory: true)
+    }
+
+    // MARK: Writing
+
+    /// Creates the run directory if needed and writes `run.json`.
+    public func save(_ record: RunRecord) throws {
+        let dir = directory(for: record.runId)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Self.encoder(pretty: true).encode(record).write(to: dir.appendingPathComponent("run.json"), options: .atomic)
+    }
+
+    /// Appends one line to `events.jsonl`.
+    public func append(_ event: RunEvent, runId: String, at date: Date = Date()) throws {
+        var line = try Self.encoder(pretty: false).encode(StoredEvent(at: date, event: event))
+        line.append(0x0A)
+        let url = directory(for: runId).appendingPathComponent("events.jsonl")
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.createDirectory(at: directory(for: runId), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: line)
+    }
+
+    /// Writes a file inside `round-NN/`.
+    public func write(_ contents: String, runId: String, round: Int, file: String) throws {
+        let dir = roundDirectory(for: runId, round: round)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(contents.utf8).write(to: dir.appendingPathComponent(file), options: .atomic)
+    }
+
+    public func write(_ verdict: Verdict, runId: String, round: Int) throws {
+        let data = try Self.encoder(pretty: true).encode(verdict)
+        try write(String(decoding: data, as: UTF8.self), runId: runId, round: round, file: "verdict.json")
+    }
+
+    // MARK: Reading
+
+    public func record(runId: String) throws -> RunRecord {
+        let data = try Data(contentsOf: directory(for: runId).appendingPathComponent("run.json"))
+        return try Self.decoder().decode(RunRecord.self, from: data)
+    }
+
+    public func events(runId: String) throws -> [StoredEvent] {
+        let text = try String(contentsOf: directory(for: runId).appendingPathComponent("events.jsonl"), encoding: .utf8)
+        let decoder = Self.decoder()
+        return try text.split(separator: "\n").map { try decoder.decode(StoredEvent.self, from: Data($0.utf8)) }
+    }
+
+    public func verdict(runId: String, round: Int) -> Verdict? {
+        let url = roundDirectory(for: runId, round: round).appendingPathComponent("verdict.json")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? Self.decoder().decode(Verdict.self, from: data)
+    }
+
+    /// A file inside `round-NN/` (prompts, outputs), or nil when it does not exist.
+    public func read(runId: String, round: Int, file: String) -> String? {
+        try? String(contentsOf: roundDirectory(for: runId, round: round).appendingPathComponent(file), encoding: .utf8)
+    }
+
+    /// Name of the prompt file of one agent execution, as written by `ReviewLoop`.
+    public static func promptFile(role: AgentRole, attempt: Int) -> String {
+        switch role {
+        case .executor: "executor-prompt.md"
+        case .reviewer: attempt > 1 ? "reviewer-retry-prompt.md" : "reviewer-prompt.md"
+        }
+    }
+
+    /// Exact prompt an agent received in a transcript segment.
+    public func prompt(runId: String, segment: RunTranscript.Segment) -> String? {
+        read(runId: runId, round: segment.round, file: Self.promptFile(role: segment.role, attempt: segment.attempt))
+    }
+
+    /// Rebuilds a past (or running) run for the detail screen. A missing `events.jsonl` gives an empty
+    /// timeline; unreadable lines at the end (a run killed mid-write) are skipped.
+    public func detail(runId: String) throws -> RunDetail {
+        let record = try record(runId: runId)
+        return RunDetail.replay(record: record, events: tolerantEvents(runId: runId))
+    }
+
+    /// Like `events(runId:)` but skips lines that do not decode instead of throwing.
+    public func tolerantEvents(runId: String) -> [StoredEvent] {
+        let url = directory(for: runId).appendingPathComponent("events.jsonl")
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        let decoder = Self.decoder()
+        return text.split(separator: "\n").compactMap { try? decoder.decode(StoredEvent.self, from: Data($0.utf8)) }
+    }
+
+    /// All readable runs, newest first. Folders without a valid `run.json` are skipped.
+    public func list() -> [RunRecord] {
+        let ids = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        return ids.sorted(by: >).compactMap { try? record(runId: $0) }
+    }
+
+    /// Waits until `run.json` is closed (`finishedAt` set), for example after cancelling a run while the
+    /// workflow stops the agent. Returns nil if the run never started (no `run.json` after `startGrace`).
+    public func waitForEnd(
+        runId: String, timeout: Duration = .seconds(15), startGrace: Duration = .seconds(1)
+    ) async -> RunRecord? {
+        let clock = ContinuousClock()
+        let start = clock.now
+        // Agent kill grace is 5 s by default, so 15 s is plenty.
+        while clock.now - start < timeout {
+            let record = try? record(runId: runId)
+            if let record, record.finishedAt != nil { return record }
+            if record == nil && clock.now - start > startGrace { return nil }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return try? record(runId: runId)
+    }
+
+    // MARK: Coding
+
+    static func encoder(pretty: Bool) -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
+        return encoder
+    }
+
+    static func decoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+}

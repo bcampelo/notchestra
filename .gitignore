@@ -13,9 +13,10 @@ xcuserdata/
 # XcodeGen gera o projeto a partir do project.yml
 App/*.xcodeproj
 
-# Execuções locais do Notchestra
-runs/
-.notchestra/
+# Execuções locais do Notchestra. Ancorado na raiz: com core.ignorecase, "runs/"
+# também ignorava Sources/NotchestraCore/Runs/.
+/runs/
+/.notchestra/
 
 # Segredos
 .env
