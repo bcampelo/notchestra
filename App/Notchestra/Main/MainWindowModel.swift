@@ -17,6 +17,8 @@ final class MainWindowModel {
 
     let run: RunViewModel
     @ObservationIgnored let store: RunStore
+    /// Terminal of the detail (tab, search, scrolling). One per window.
+    let terminal: TerminalController
 
     private(set) var records: [RunRecord] = []
     /// Last write to each run folder, to tell running from interrupted.
@@ -29,6 +31,7 @@ final class MainWindowModel {
             guard selectedRunId != oldValue else { return }
             isComposing = false
             selectedRound = nil
+            terminal.selectedTab = nil
             loadSelected()
         }
     }
@@ -49,6 +52,7 @@ final class MainWindowModel {
     init(run: RunViewModel, store: RunStore? = nil) {
         self.run = run
         self.store = store ?? run.store
+        terminal = TerminalController()
     }
 
     // MARK: Derived

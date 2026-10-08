@@ -208,12 +208,19 @@ enum DemoFixtures {
     // MARK: Output samples
 
     static func executorLines(files: [String]) -> [String] {
-        var lines = ["I'll start by reading the project structure."]
+        var lines = [
+            "I'll start by reading the project structure.",
+            "[tool] Listing files in .",
+            "[tool] Reading README.md",
+            "[tool] Searching for existing tests: **/test_*",
+            "Found no test files, I'll create them next to the code.",
+        ]
         for file in files {
             lines += ["[tool] Reading \(file)", "[tool] Editing \(file)", "[tool] status: Completed"]
         }
         lines += [
             "[tool] Running: python3 -m unittest -v",
+            "DeprecationWarning: unittest.makeSuite() is deprecated and will be removed in Python 3.13", "!stderr",
             "test_fizz (test_fizzbuzz.TestFizzBuzz.test_fizz) ... ok",
             "test_buzz (test_fizzbuzz.TestFizzBuzz.test_buzz) ... ok",
             "----------------------------------------------------------------------",

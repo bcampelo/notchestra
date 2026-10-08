@@ -51,6 +51,38 @@ enum WindowSnapshots {
                 model.sidebarSelection = .project("\(DemoFixtures.home)/api-pagamentos")
                 model.selectedRunId = "20261003-110102-41b9"
             },
+            Screen(name: "09-terminal-ao-vivo") { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+            },
+            Screen(name: "10-terminal-revisor") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.selectedRound = 1
+                model.terminal.selectedTab = .agent(agentId: "claude", role: .reviewer)
+            },
+            Screen(name: "11-terminal-prompt") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.selectedRound = 2
+                model.terminal.selectedTab = .prompt
+            },
+            Screen(name: "12-terminal-busca") { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+                model.terminal.openSearch()
+                model.terminal.setQuery("validate")
+            },
+            Screen(name: "13-terminal-pausado") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.terminal.selectedTab = .agent(agentId: "kiro", role: .executor)
+                model.terminal.debugStartAtTop = true
+            },
+            Screen(name: "14-terminal-falha") { model in
+                model.sidebarSelection = .project("\(DemoFixtures.home)/site-pessoal")
+                model.selectedRunId = "20261005-093011-a3f0"
+            },
         ]
     }
 

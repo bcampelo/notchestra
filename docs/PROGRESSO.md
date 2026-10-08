@@ -182,3 +182,24 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 4, terminal ao vivo no lugar do placeholder.
+
+---
+
+## 2026-10-07 · Fase 3, passo 4 (Kiro)
+
+**Feito**
+- Núcleo (`Sources/NotchestraCore/Terminal/`). `TerminalContent` (abas por agente e papel mais "Prompt", aba padrão, linhas com cabeçalho por rodada e "Saiu com código N", anexo incremental por offset, texto dos prompts), `TerminalFeed` (anexar ou recomeçar, limite de 5.000 linhas na tela), `TerminalFollow` (rolagem automática que pausa ao rolar para cima) e `TerminalSearch` (⌘F sem maiúsculas nem acentos). `RunStore.prompts(runId:segments:)`. 24 testes novos, 202 no total, verdes.
+- App (`App/Notchestra/Main/Terminal/`). O terminal substitui o placeholder. `NSTextView` só leitura com SF Mono e fundo escuro, alimentado por `TerminalController` com anexo incremental. Abas "kiro · executor", "claude · revisor" e "Prompt" (ponto azul enquanto roda, vermelho se falhou), que seguem a rodada escolhida na linha do tempo. Busca com ⌘F, ⌘G e ⇧⌘G, Esc fecha. Destaque amarelo nos resultados. stderr em vermelho discreto. Botão "Ir para o fim" com a contagem de linhas novas. Copiar tudo. A aba Prompt abre no topo e não segue o fim.
+- Ajustes. Painel da direita com largura ideal menor (340), para as abas caberem. Demo com mais linhas e uma linha de stderr por execução.
+- Snapshots 09 a 14 (ao vivo, revisor, prompt, busca, pausado, falha), claro e escuro, em `docs/screens/fase-3/`. Os 01 a 08 foram gerados de novo com o terminal.
+
+**Decisões**
+- O terminal é sempre escuro, também no modo claro, como o console do Xcode.
+- A busca procura só nas linhas que estão na tela (até 5.000). Copiar tudo inclui todas.
+- A aba escolhida vale para a execução inteira. Se ela não existir na rodada filtrada, aparece a aba padrão.
+
+**Não verificado**
+- Rolagem e busca com mouse e teclado de verdade (só vi nos snapshots). Conferir no app: rolar para cima durante uma execução, ⌘F, ⌘G e copiar.
+
+**Próximo passo**
+- Passo 5, diff dos arquivos.

@@ -236,6 +236,14 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `RunNotice`. Itens do painel de avisos: `RunDetail.notices(round:)` junta os `RunWarning` com o motivo da falha (`RunDetail.failureReason`, só para executor ou revisor que falhou, veredito inválido ou erro do fluxo). Aviso sem rodada aparece em todas. `RunDetail.verdict(round:)` dá o veredito da rodada ou o último.
 - `RunHistory`. Agrupa por pasta do projeto e separa as abertas (`RunRecord.isOpen`, sem `finishedAt`: rodando aqui, em outro processo ou interrompida).
 
+### Terminal (Fase 3)
+
+`Terminal/`, sem UI. O app desenha com um `NSTextView` (`App/Notchestra/Main/Terminal/`) e só aplica estas decisões.
+- `TerminalContent`. Abas por agente e papel (`kiro · executor`, `claude · revisor`) na ordem em que rodaram, mais "Prompt". Aba padrão é a do agente rodando agora, ou a última. Cada execução começa com um cabeçalho ("Rodada 2", "Rodada 1 · nova tentativa") e, se falhou, termina com "Saiu com código N". O conteúdo de uma aba de agente só cresce, então `lineCount` e `lines(from:)` permitem anexar só as linhas novas. A aba Prompt lista o prompt exato de cada execução do escopo (`RunStore.prompts(runId:segments:)`).
+- `TerminalFeed`. Decide entre anexar e recomeçar (aba, rodada ou execução nova) e mantém no máximo 5.000 linhas na tela, removendo as mais antigas. "Copiar tudo" copia a aba inteira a partir do transcript.
+- `TerminalFollow`. Rolagem automática: segue o fim enquanto a vista está no fim (tolerância de 24 pt), pausa quando o usuário rola para cima e conta as linhas novas para o botão "Ir para o fim".
+- `TerminalSearch`. Busca do ⌘F no texto da tela, sem diferenciar maiúsculas nem acentos, com resultado atual que sobrevive a anexos e cortes do início.
+
 ### Projetos (Fase 3)
 
 `Projects/`, sem UI.

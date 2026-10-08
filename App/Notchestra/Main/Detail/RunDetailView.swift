@@ -39,7 +39,7 @@ struct RunDetailView: View {
             Divider()
 
             HSplitView {
-                TerminalPlaceholder(lineCount: lineCount)
+                TerminalView(model: model, detail: detail)
                     .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(1)
 
@@ -55,7 +55,7 @@ struct RunDetailView: View {
                     }
                     .padding(20)
                 }
-                .frame(minWidth: 320, idealWidth: 400, maxWidth: 560, maxHeight: .infinity)
+                .frame(minWidth: 300, idealWidth: 340, maxWidth: 560, maxHeight: .infinity)
                 .background(.background)
             }
         }
@@ -63,33 +63,9 @@ struct RunDetailView: View {
         .navigationSubtitle(model.selectedRound.map { "Rodada \($0)" } ?? "")
     }
 
-    private var lineCount: Int {
-        detail.transcript.segments(round: model.selectedRound).reduce(0) { $0 + $1.lines.count }
-    }
-
     /// The selected round (or the run) has no verdict yet but may still get one.
     private var isWaitingForVerdict: Bool {
         guard detail.state.isActive else { return false }
         return model.selectedRound == nil || model.selectedRound == detail.state.round
-    }
-}
-
-/// Left side until the live terminal arrives: shows how much output is recorded.
-struct TerminalPlaceholder: View {
-    let lineCount: Int
-
-    var body: some View {
-        ZStack {
-            Color(nsColor: NSColor(white: 0.11, alpha: 1))
-            VStack(spacing: 8) {
-                Image(systemName: "terminal")
-                    .font(.system(size: 28, weight: .light))
-                Text(lineCount == 1 ? "1 linha registrada" : "\(lineCount) linhas registradas")
-                    .font(.system(.body, design: .monospaced))
-            }
-            .foregroundStyle(Color.white.opacity(0.45))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Saída dos agentes, \(lineCount) linhas")
     }
 }

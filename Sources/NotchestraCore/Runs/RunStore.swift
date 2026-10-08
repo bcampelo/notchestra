@@ -108,6 +108,15 @@ public struct RunStore: Sendable {
         read(runId: runId, round: segment.round, file: Self.promptFile(role: segment.role, attempt: segment.attempt))
     }
 
+    /// Prompts of several segments by segment id, for the terminal "Prompt" tab. Missing files are left out.
+    public func prompts(runId: String, segments: [RunTranscript.Segment]) -> [Int: String] {
+        var result: [Int: String] = [:]
+        for segment in segments {
+            if let prompt = prompt(runId: runId, segment: segment) { result[segment.id] = prompt }
+        }
+        return result
+    }
+
     /// Rebuilds a past (or running) run for the detail screen. A missing `events.jsonl` gives an empty
     /// timeline; unreadable lines at the end (a run killed mid-write) are skipped.
     public func detail(runId: String) throws -> RunDetail {
