@@ -61,6 +61,9 @@ private struct NoticeRow: View {
             return "\(what) \(who) (\(agentName(agentId)))" + suffix
         case .noChanges:
             return "Rodada sem mudanças" + suffix
+        case .reviewerChangedFiles(let agentId, let changes, _, _):
+            let what = changes.isEmpty ? "O revisor mexeu no git" : "O revisor alterou arquivos"
+            return "\(what) (\(agentName(agentId)))" + suffix
         }
     }
 
@@ -91,6 +94,35 @@ private struct NoticeRow: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        case .reviewerChangedFiles(_, let changes, let movedHead, let notRestored):
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
+                    Text("\(Self.label(change.kind)): \(change.path)")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if movedHead {
+                    Text("Também fez commit, trocou de branch ou mexeu no index.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(notRestored.isEmpty
+                ? "As mudanças do revisor foram desfeitas. O que já estava alterado antes da revisão foi mantido."
+                : "Não deu para desfazer: \(notRestored.joined(separator: ", ")). Confira a pasta.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private static func label(_ kind: WorkspaceChange.Kind) -> String {
+        switch kind {
+        case .created: "criado"
+        case .modified: "alterado"
+        case .deleted: "apagado"
         }
     }
 }

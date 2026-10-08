@@ -40,7 +40,13 @@ struct WorkflowSteps: Sendable {
         var lastError: VerdictParser.ParseError = .noBlock
         for attempt in 1...2 {
             try store?.write(currentPrompt, runId: runId, round: round, file: "\(prefix)-prompt.md")
-            let run = try await runAgent(reviewer, role: .reviewer, round: round, prompt: currentPrompt, directory: directory)
+            let run: AgentRun
+            switch try await guarded(reviewer, round: round, directory: directory, body: { [currentPrompt] in
+                try await runAgent(reviewer, role: .reviewer, round: round, prompt: currentPrompt, directory: directory)
+            }) {
+            case .ran(let finished): run = finished
+            case .changedFiles(let detail): return .failed(detail)
+            }
             try store?.write(run.text, runId: runId, round: round, file: "\(prefix)-output.txt")
             if case .json = reviewer.output, let raw = run.raw {
                 try store?.write(raw, runId: runId, round: round, file: "\(prefix)-raw-output.txt")
@@ -67,6 +73,36 @@ struct WorkflowSteps: Sendable {
         return .invalid(
             "Reviewer '\(reviewer.id)' did not return a valid verdict in round \(round), even after a retry: \(lastError.description)"
         )
+    }
+
+    private enum GuardedRun {
+        case ran(AgentRun)
+        case changedFiles(String)
+    }
+
+    /// Runs the reviewer between a `WorkspaceGuard` snapshot and restore. When the reviewer changed the
+    /// project, emits `.reviewerChangedFiles` and returns the failure detail. The restore runs detached,
+    /// so it still happens when the run is cancelled mid-review.
+    private func guarded(
+        _ reviewer: AgentDefinition, round: Int, directory: URL, body: () async throws -> AgentRun
+    ) async throws -> GuardedRun {
+        let workspace = WorkspaceGuard(git: Git(runner: runner, directory: directory))
+        guard let snapshot = try await workspace.snapshot() else { return .ran(try await body()) }
+        let restore = { try await Task.detached { try await workspace.restore(snapshot) }.value }
+        let run: AgentRun
+        do {
+            run = try await body()
+        } catch {
+            _ = try? await restore()
+            throw error
+        }
+        let report = try await restore()
+        if report.isClean { return .ran(run) }
+        try sink.emit(.warning(.reviewerChangedFiles(
+            agentId: reviewer.id, round: round, changes: report.changes,
+            movedHead: report.movedHead || report.changedIndex, notRestored: report.notRestored
+        )))
+        return .changedFiles(report.detail(reviewer: reviewer.id, round: round))
     }
 
     /// Runs an agent and emits its events. Cancellation propagates; other runner errors become failures.

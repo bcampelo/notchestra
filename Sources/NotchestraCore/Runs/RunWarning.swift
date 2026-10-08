@@ -6,17 +6,20 @@ public enum RunWarning: Sendable, Equatable {
     case permissionDenied(agentId: String, role: AgentRole, round: Int, denials: [PermissionDenial])
     /// The executor finished the round without changing any file.
     case noChanges(round: Int)
+    /// The reviewer changed the project (files, HEAD or index). Its changes were undone, except
+    /// `notRestored`, and the review failed.
+    case reviewerChangedFiles(agentId: String, round: Int, changes: [WorkspaceChange], movedHead: Bool, notRestored: [String])
 
     public var round: Int {
         switch self {
-        case .permissionDenied(_, _, let round, _), .noChanges(let round): round
+        case .permissionDenied(_, _, let round, _), .noChanges(let round), .reviewerChangedFiles(_, let round, _, _, _): round
         }
     }
 }
 
 extension RunWarning: Codable {
-    private enum CodingKeys: String, CodingKey { case kind, agentId, role, round, denials }
-    private enum Kind: String, Codable { case permissionDenied, noChanges }
+    private enum CodingKeys: String, CodingKey { case kind, agentId, role, round, denials, changes, movedHead, notRestored }
+    private enum Kind: String, Codable { case permissionDenied, noChanges, reviewerChangedFiles }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -30,6 +33,13 @@ extension RunWarning: Codable {
         case .noChanges(let round):
             try c.encode(Kind.noChanges, forKey: .kind)
             try c.encode(round, forKey: .round)
+        case .reviewerChangedFiles(let agentId, let round, let changes, let movedHead, let notRestored):
+            try c.encode(Kind.reviewerChangedFiles, forKey: .kind)
+            try c.encode(agentId, forKey: .agentId)
+            try c.encode(round, forKey: .round)
+            try c.encode(changes, forKey: .changes)
+            try c.encode(movedHead, forKey: .movedHead)
+            try c.encode(notRestored, forKey: .notRestored)
         }
     }
 
@@ -45,6 +55,14 @@ extension RunWarning: Codable {
             )
         case .noChanges:
             self = .noChanges(round: try c.decode(Int.self, forKey: .round))
+        case .reviewerChangedFiles:
+            self = .reviewerChangedFiles(
+                agentId: try c.decode(String.self, forKey: .agentId),
+                round: try c.decode(Int.self, forKey: .round),
+                changes: try c.decode([WorkspaceChange].self, forKey: .changes),
+                movedHead: try c.decode(Bool.self, forKey: .movedHead),
+                notRestored: try c.decode([String].self, forKey: .notRestored)
+            )
         }
     }
 }

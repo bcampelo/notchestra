@@ -16,6 +16,9 @@
 #                     like `claude` does when the login expired; otherwise prints it to stderr.
 #   FAKE_AGY_DENIED   if 1, answers like `agy -p --output-format json` when headless mode refused a
 #                     tool: exit 0, empty "response", a denied_actions list and the notice on stderr.
+#   FAKE_SIDE_EFFECT  shell code run in the project folder before answering, to simulate a reviewer
+#                     that changes files (it must not). Example: 'echo x > notes.txt'.
+#   FAKE_SLEEP        seconds to sleep after the side effect (to hit the timeout or cancel)
 set -u
 
 state="${FAKE_STATE_FILE:?FAKE_STATE_FILE is required}"
@@ -23,6 +26,13 @@ approve_at="${FAKE_APPROVE_AT:-1}"
 
 count=$(($(cat "$state" 2>/dev/null || echo 0) + 1))
 echo "$count" > "$state"
+
+if [[ -n "${FAKE_SIDE_EFFECT:-}" ]]; then
+    eval "$FAKE_SIDE_EFFECT"
+fi
+if [[ -n "${FAKE_SLEEP:-}" ]]; then
+    sleep "$FAKE_SLEEP"
+fi
 
 if [[ -n "${FAKE_ERROR_MESSAGE:-}" ]]; then
     if [[ "${FAKE_OUTPUT_JSON:-0}" == "1" ]]; then

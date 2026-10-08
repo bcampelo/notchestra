@@ -8,6 +8,8 @@ public struct RunNotice: Sendable, Equatable, Identifiable {
         case permissionDenied(agentId: String, role: AgentRole, denials: [PermissionDenial])
         /// The executor finished the round without changing any file.
         case noChanges
+        /// The reviewer changed the project; its changes were undone except `notRestored`.
+        case reviewerChangedFiles(agentId: String, changes: [WorkspaceChange], movedHead: Bool, notRestored: [String])
     }
 
     public enum Severity: Sendable, Equatable {
@@ -44,6 +46,8 @@ extension RunDetail {
                 (round, .permissionDenied(agentId: agentId, role: role, denials: denials))
             case .noChanges(let round):
                 (round, .noChanges)
+            case .reviewerChangedFiles(let agentId, let round, let changes, let movedHead, let notRestored):
+                (round, .reviewerChangedFiles(agentId: agentId, changes: changes, movedHead: movedHead, notRestored: notRestored))
             }
         }
         if let reason = failureReason {

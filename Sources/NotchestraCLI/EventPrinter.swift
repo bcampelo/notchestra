@@ -37,6 +37,10 @@ struct EventPrinter {
                 for denial in denials { write("     - \(denial.tool): \(denial.detail)") }
             case .noChanges(let round):
                 write("  ⚠ Round \(round) did not change any file.")
+            case .reviewerChangedFiles(let agentId, _, let changes, let movedHead, let notRestored):
+                write("  ⚠ Reviewer \(agentId) changed the project\(movedHead ? " (HEAD or index too)" : ""):")
+                for change in changes { write("     - \(change.path) (\(change.kind.rawValue))") }
+                write(notRestored.isEmpty ? "     Undone." : "     Could not undo: \(notRestored.joined(separator: ", "))")
             }
         case .runFinished(let outcome):
             write("\n\(Self.symbol(outcome)) Result: \(Self.label(outcome))")
