@@ -80,3 +80,46 @@ cd ~/Projetos/Notchestra && swift build
 
 **Próximo passo**
 - Kiro executa `docs/prompts/04-kiro-fase-2.md`, começando pelos dois itens marcados "antes da Fase 2".
+
+---
+
+## 2026-10-07 · Fase 2, app com notch (Kiro)
+
+**Feito** (um commit por passo)
+- Passo 0, backlog da Fase 1
+  - Motivo da falha. `OutputSpec.json` ganhou `errorPath` opcional (`is_error` no Claude). `AgentResult` guarda stderr e `failureMessage`. O `detail` agora termina com o motivo: "Reviewer 'claude' exited with code 1 in round 1: Failed to authenticate...". `is_error: true` com exit 0 também conta como falha.
+  - Saída limpa no `-v`. Para agentes JSON o stdout cru não vira `agentOutput`. O texto extraído é emitido linha a linha ao terminar o agente.
+  - Corrigido um teste instável (corrida ao ler o arquivo de pid dos agentes falsos).
+- Passo 1. `RunState` no núcleo, mais `IslandMode` (qual estado a ilha deve ter) e `RunState.tone`.
+- Passo 2. `AgentCatalog.installDefaultIfNeeded`. O app copia o `agents.json` embutido na primeira abertura e nunca sobrescreve. A CLI já usava esse arquivo como padrão; a mensagem de erro agora explica as três saídas.
+- Passo 3. `App/project.yml` (XcodeGen), `scripts/build-app.sh`, app de barra de menu sem Dock e sem sandbox.
+- Passo 4. Ilha com DynamicNotchKit 1.1.0 (compacta, expandida no hover, resultado que some em 5 s). API lida no código da tag, decisão em `docs/decisoes/0002`.
+- Passo 5. Janela "Nova execução" (pasta, tarefa, critérios, executor, revisor, rodadas). No núcleo, `ReviewLoopDraft` (validação do formulário) e `RunSession` (roda o fluxo, junta o `detail` e garante `runFinished(.cancelled)` só depois que o agente morreu). A CLI passou a usar `RunStore.waitForEnd`.
+- Passo 6. Notificação do sistema com o resultado e o resumo do veredito.
+- 112 testes em 14 suítes, verdes. App compila sem warnings com strict concurrency.
+
+**Decisões**
+- No notch o fundo é o preto da própria lib, não `.ultraThinMaterial`. Material sobre o notch físico destoa. Na ilha flutuante (Mac sem notch) a lib usa material nativo e respeita claro/escuro. Detalhes na `0002`.
+- Ícone do agente é um monograma (primeira letra do nome). `agents.json` não tem campo de ícone e adicionar seria escopo da Fase 3.
+- Erro de pré-condição (repositório sujo, pasta sem git) aparece no formulário, que fica aberto. A ilha só aparece quando a execução começa de fato.
+- Uma execução por vez. O formulário lembra pasta, agentes e rodadas.
+- Sem botão de pausar (a arquitetura cita, o prompt da fase não). Fica para a Fase 3.
+- Ferramentas de debug só em Debug: `--demo approve|reject`, `--snapshot <pasta>` e o menu "Demonstração".
+
+**Verificado e não verificado**
+- Verificado: testes, build do app, `LSUIElement`, `agents.json` criado na primeira abertura e lido pela CLI sem `--agents`, janelas criadas (status item e painel do notch), sequência de modos da ilha na demo, layout das views renderizado em PNG (notch, claro e escuro).
+- Não verificado por mim: aparência real no notch e animações na tela (o terminal não tem permissão de gravação de tela), banner da notificação (depende de o Breno permitir na primeira abertura), execução real kiro → claude pelo app.
+
+**Pendente**
+- Critério de pronto da Fase 2: o Breno disparar e acompanhar um fluxo real só pelo app.
+- Mostrar `permission_denials`, `agents check` e permissões por projeto continuam na Fase 3.
+
+**Próximo passo**
+- Breno roda o teste real pelo app (comandos abaixo), confere o visual no notch e, se ok, o Claude revisa a fase com `docs/prompts/03-claude-revisar-fase.md`.
+
+```bash
+cd ~/Projetos/Notchestra
+scripts/build-app.sh
+open App/build/Build/Products/Debug/Notchestra.app
+# Barra de menu → Nova execução… → pasta ~/Projetos/notchestra-teste (limpa, com commit)
+```

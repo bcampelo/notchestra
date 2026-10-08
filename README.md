@@ -16,6 +16,16 @@ Qualquer CLI que aceite prompt em modo não interativo. Configs de exemplo para 
 - Xcode 16 ou superior
 - As CLIs dos agentes instaladas e logadas
 
+## Rodando o app
+
+```bash
+brew install xcodegen
+scripts/build-app.sh
+open App/build/Build/Products/Debug/Notchestra.app
+```
+
+Na primeira abertura o app cria `~/Library/Application Support/Notchestra/agents.json` a partir de `examples/agents.json`.
+
 ## Rodando o núcleo pelo terminal
 
 ```bash

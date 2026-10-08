@@ -273,14 +273,28 @@ Casos mínimos
 
 ## App (fase 2 em diante)
 
-- `NSStatusItem` na barra de menu para iniciar e ver execuções.
-- Ilha no notch com DynamicNotchKit
-  - **compacta**. Ícone do agente ativo e "rodada 2/5".
-  - **expandida** (hover). Agente ativo, última linha de saída, último veredito e botões de pausar e cancelar.
-  - **resultado**. Animação curta de aprovado ou reprovado, com notificação do sistema.
-- Janela principal no estilo dos Ajustes do macOS, com sidebar para Agentes, Fluxos e Histórico.
-- Um `@Observable RunViewModel` consome `RunEvent` e alimenta todas as telas.
-- Macs sem notch mostram a ilha flutuando no topo da tela.
+Projeto em `App/project.yml` (XcodeGen). O `.xcodeproj` é gerado e não vai para o git. Target macOS 14, sem sandbox, `LSUIElement` (sem ícone no Dock), assinatura ad hoc para builds locais. Depende do produto `NotchestraCore` do pacote da raiz e do DynamicNotchKit 1.1.0 (`docs/decisoes/0002`).
+
+Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app só desenha e encaminha ações.
+
+| Núcleo (`NotchestraCore`) | App |
+|---|---|
+| `RunState`: o que mostrar, a partir dos eventos | `RunViewModel` (`@Observable`): guarda o `RunState`, hover e timer do resultado |
+| `IslandMode.resolve`: escondida, compacta, expandida ou resultado | `NotchController`: aplica o modo no DynamicNotchKit, uma animação por vez |
+| `RunSession`: roda o fluxo, adiciona o `detail` do `run.json` e garante `runFinished(.cancelled)` depois que o agente parou de verdade | `NewRunView`: janela "Nova execução" |
+| `ReviewLoopDraft`: campos do formulário, critérios um por linha, validação | `RunNotifier`: notificação do sistema no fim |
+| `AgentCatalog.installDefaultIfNeeded`: primeiro uso | `AppDelegate`: copia `agents.json` do bundle na primeira abertura |
+
+- Barra de menu (`MenuBarExtra`): status da execução, "Nova execução…" (⌘N), cancelar, mostrar `agents.json` no Finder, abrir a pasta de execuções.
+- Ilha
+  - **compacta**. Monograma do agente ativo (primeira letra do nome, `agents.json` ainda não tem ícone) e "rodada 2/5".
+  - **expandida** (hover). Agente ativo e papel, rodada, tempo decorrido, última linha de saída, último veredito e botão de cancelar.
+  - **resultado**. Ícone com animação curta (verde aprovado, vermelho reprovado ou falha, cinza cancelado) e resumo. Some depois de 5 s. O tempo recomeça quando o ponteiro sai de cima.
+  - Erro antes de `runStarted` (repositório sujo etc.) aparece no formulário, não na ilha.
+- Macs sem notch. O DynamicNotchKit mostra a ilha flutuando e não tem estado compacto. O app mostra o layout compacto dentro da janela flutuante.
+- Uma execução por vez.
+- Em Debug: `--demo approve|reject` toca uma execução falsa e `--snapshot <pasta>` renderiza as views da ilha em PNG. O menu tem "Demonstração".
+- Futuro (Fase 3): janela principal no estilo dos Ajustes do macOS, com sidebar para Agentes, Fluxos e Histórico. Botão de pausar.
 
 ## Fluxos futuros
 
