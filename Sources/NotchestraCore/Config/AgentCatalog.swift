@@ -20,6 +20,21 @@ public struct AgentCatalog: Codable, Sendable, Equatable {
         NotchestraPaths.applicationSupport.appendingPathComponent("agents.json")
     }
 
+    /// First use: copies `example` to `destination` when no agents file exists there yet.
+    /// Never overwrites the user's file. Returns true when it copied.
+    @discardableResult
+    public static func installDefaultIfNeeded(from example: URL, to destination: URL = defaultURL) throws -> Bool {
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: destination.path) else { return false }
+        try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do {
+            try fm.copyItem(at: example, to: destination)
+        } catch CocoaError.fileWriteFileExists {
+            return false // Created by someone else in the meantime; keep theirs.
+        }
+        return true
+    }
+
     public static func load(from url: URL) throws(ConfigError) -> AgentCatalog {
         let data = try ConfigFile.read(url)
         let catalog: AgentCatalog = try ConfigFile.decode(data, path: url.path)

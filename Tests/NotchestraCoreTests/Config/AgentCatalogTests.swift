@@ -90,3 +90,29 @@ import Testing
         }
     }
 }
+
+@Suite struct AgentCatalogInstallTests {
+    private let example = TestSupport.repoRoot.appendingPathComponent("examples/agents.json")
+
+    @Test func copiesTheExampleOnFirstUse() throws {
+        let tmp = try TempDir()
+        let destination = tmp.url.appendingPathComponent("Application Support/Notchestra/agents.json")
+        #expect(try AgentCatalog.installDefaultIfNeeded(from: example, to: destination))
+        #expect(try AgentCatalog.load(from: destination) == AgentCatalog.load(from: example))
+    }
+
+    @Test func neverOverwritesTheUserFile() throws {
+        let tmp = try TempDir()
+        let destination = tmp.file("agents.json")
+        try "my agents".write(to: destination, atomically: true, encoding: .utf8)
+        #expect(try AgentCatalog.installDefaultIfNeeded(from: example, to: destination) == false)
+        #expect(try String(contentsOf: destination, encoding: .utf8) == "my agents")
+    }
+
+    @Test func missingExampleThrows() throws {
+        let tmp = try TempDir()
+        #expect(throws: (any Error).self) {
+            try AgentCatalog.installDefaultIfNeeded(from: tmp.file("nope.json"), to: tmp.file("agents.json"))
+        }
+    }
+}

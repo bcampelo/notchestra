@@ -23,7 +23,11 @@ struct AgentsOptions: ParsableArguments {
     func loadCatalog() throws -> AgentCatalog {
         let url = agents.map { NotchestraPaths.resolve($0) } ?? AgentCatalog.defaultURL
         if agents == nil && !FileManager.default.fileExists(atPath: url.path) {
-            throw CLIError("No agents file at \(url.path).\nPass --agents examples/agents.json or copy that file there.")
+            throw CLIError("""
+            No agents file at \(url.path).
+            Open the Notchestra app once (it creates this file), copy examples/agents.json there, \
+            or pass --agents examples/agents.json.
+            """)
         }
         do {
             return try AgentCatalog.load(from: url)
