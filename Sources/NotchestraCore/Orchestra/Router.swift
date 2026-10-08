@@ -102,6 +102,11 @@ public struct Router: Sendable {
         return Decision(executor: executor?.id, reviewer: reviewer, reason: reason)
     }
 
+    /// Reviewer for a task whose executor is already chosen (a conflict resolution, a user pick).
+    public func reviewer(for task: ScoreTask, executor: String, excluding: Set<String> = []) -> String? {
+        pickReviewer(for: task, executor: executor, excluding: excluding, skip: { _, _ in })
+    }
+
     private func pickReviewer(
         for task: ScoreTask, executor: String?, excluding: Set<String>,
         skip: (String, RoutingReason.SkipReason) -> Void

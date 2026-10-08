@@ -1,0 +1,56 @@
+import Foundation
+
+/// How an orchestra ended.
+public enum OrchestraOutcome: String, Codable, Sendable, CaseIterable {
+    /// Every task merged and the maestro approved the result.
+    case approved
+    /// Every task merged; no final review (turned off).
+    case completed
+    /// Some tasks were skipped; the rest merged.
+    case partial
+    /// The final review did not approve after the last wave and the user kept the result.
+    case notApproved
+    /// The plan was not approved.
+    case planCancelled
+    case cancelled
+    /// The maestro could not plan, or git failed.
+    case failed
+}
+
+/// Why a task run started.
+public enum TaskRunPurpose: String, Codable, Sendable {
+    /// The task itself.
+    case work
+    /// Resolving a merge conflict of the task with the integration branch.
+    case resolveConflict
+}
+
+/// Everything a UI needs to follow an orchestra. Task runs forward their `RunEvent`s.
+public enum OrchestraEvent: Sendable, Equatable {
+    case started(orchestraId: String, request: String, directory: String)
+    case planningStarted(agentId: String)
+    case maestroOutput(line: String, stream: AgentOutputLine.Stream)
+    /// The maestro's plan, already routed.
+    case planReady(Score)
+    case approvalRequested(ApprovalRequest)
+    case approvalResolved(ApprovalResponse)
+    /// The plan that runs (possibly edited).
+    case planApproved(Score)
+    case integrationReady(branch: String, baseCommit: String)
+    /// A task got new agents (a retry with another agent).
+    case taskRerouted(taskId: String, executor: String, reviewer: String, routing: RoutingReason)
+    case taskStarted(taskId: String, runId: String, executor: String, reviewer: String, attempt: Int, purpose: TaskRunPurpose)
+    case taskRun(taskId: String, RunEvent)
+    /// The run of the task ended. `outcome` is nil when the workflow threw (git, disk).
+    case taskFinished(taskId: String, runId: String, outcome: RunOutcome?, detail: String?)
+    /// Merged into the integration branch. `commit` is nil when the task changed nothing.
+    case taskMerged(taskId: String, commit: String?)
+    case taskConflict(taskId: String, files: [String])
+    /// The task needs a decision (the approval request follows).
+    case taskFailed(taskId: String, detail: String)
+    /// Left out by the user, or because `dependency` was left out.
+    case taskSkipped(taskId: String, dependency: String?)
+    case paused
+    case resumed
+    case finished(OrchestraOutcome, detail: String?)
+}

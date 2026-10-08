@@ -415,3 +415,15 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir a lista acima. Depois, Fase 4 (Orquestra), `docs/prompts/08-kiro-fase-4.md`.
+
+---
+
+## 2026-10-08 · Fase 4, orquestra (Kiro, em andamento)
+
+**Orquestra real (passo 6)**
+- `notchestra orchestrate --agents examples/agents.json --dir ~/Projetos/notchestra-teste --auto-approve --parallel 2 --max-rounds 2 --task "calc.py com add e subtract, testes unittest em test_calc.py e seção Usage no README. 2 ou 3 tarefas."` (orquestra `20261008-184233-1412`, cerca de 4 min).
+- Maestro `claude-opus` planejou 3 tarefas: t1 calc.py (código, 1), t2 testes (depende de t1) e t3 README (docs, 1). Roteador: t1 e t2 `kiro-haiku → gemini-pro`, t3 `gemini-flash → claude-sonnet`.
+- t1 e t3 rodaram ao mesmo tempo. t1 aprovada e mesclada; t2 começou depois do merge de t1.
+- t3 falhou: o `claude-sonnet` revisor "alterou arquivos" em `.claude-flow/` (hook do claude-flow instalado nesta máquina, que grava estado na pasta onde o claude roda). O `WorkspaceGuard` desfez e a revisão falhou. Com `--auto-approve`, t3 foi refeita com `kiro-haiku → gemini-pro` e aprovada.
+- Resultado `completed`, 3 tarefas mescladas em `notchestra/orq-20261008-184233-1412`. `python3 -m unittest` no branch: 10 testes OK. O checkout do projeto (branch e arquivos não rastreados) ficou igual, worktrees removidos.
+- Achados: (1) o claude-flow faz todo revisor Claude falhar nesta máquina, em qualquer pasta sem `.claude-flow/` no `.gitignore`; sugestão: pôr `.claude-flow/` no gitignore global (`~/.config/git/ignore`), o que eu não fiz por ser config sua. (2) `__pycache__/` entrou nos commits porque o projeto de teste não tem `.gitignore` (o checkpoint do review-loop faz `git add -A`).

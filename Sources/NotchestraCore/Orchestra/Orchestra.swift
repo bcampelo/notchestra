@@ -1,0 +1,182 @@
+import Foundation
+
+/// The orchestra workflow: the maestro plans, the router assigns agents, someone approves the plan,
+/// the scheduler runs the tasks in worktrees and merges them into the integration branch.
+///
+/// Errors thrown by the stream are preconditions (before `.started`). Everything after that ends
+/// with `.finished`; git failures end as `.failed` with the reason.
+public struct Orchestra: Sendable {
+    public let orchestraId: String
+    public let config: OrchestraConfig
+    public let catalog: AgentCatalog
+    public let policy: RoutingPolicy
+    public let statuses: [String: AgentStatus]
+    public let runner: AgentRunner
+    /// Where the task runs go. Nil keeps them in memory.
+    public let store: RunStore?
+    public let approvals: ApprovalCenter
+    public let control: OrchestraControl
+    /// Worktrees folder. Nil uses `WorktreeManager.defaultRoot/<orchestraId>`.
+    public let worktreeRoot: URL?
+
+    public init(
+        orchestraId: String = RunStore.makeRunId(), config: OrchestraConfig, catalog: AgentCatalog,
+        policy: RoutingPolicy = .standard, statuses: [String: AgentStatus] = [:], runner: AgentRunner = AgentRunner(),
+        store: RunStore? = RunStore(), approvals: ApprovalCenter = ApprovalCenter(),
+        control: OrchestraControl = OrchestraControl(), worktreeRoot: URL? = nil
+    ) {
+        self.orchestraId = orchestraId
+        self.config = config
+        self.catalog = catalog
+        self.policy = policy
+        self.statuses = statuses
+        self.runner = runner
+        self.store = store
+        self.approvals = approvals
+        self.control = control
+        self.worktreeRoot = worktreeRoot
+    }
+
+    public func run() -> AsyncThrowingStream<OrchestraEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await execute { continuation.yield($0) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    // MARK: Steps
+
+    private func execute(_ emit: @escaping @Sendable (OrchestraEvent) -> Void) async throws {
+        let (directory, maestroAgent) = try await checkPreconditions()
+        let router = Router(policy: policy, catalog: catalog, statuses: statuses)
+        await control.setOnChange { emit($0 ? .paused : .resumed) }
+        emit(.started(orchestraId: orchestraId, request: config.request, directory: directory.path))
+
+        let manager = WorktreeManager(repository: directory, orchestraId: orchestraId, root: worktreeRoot, runner: runner)
+        var prepared = false
+        let ending: (OrchestraOutcome, String?)
+        do {
+            ending = try await phases(directory: directory, maestro: maestroAgent, router: router, manager: manager,
+                                      prepared: &prepared, emit: emit)
+        } catch is CancellationError {
+            ending = (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
+        } catch {
+            ending = (.failed, String(describing: error))
+        }
+        if prepared {
+            // Detached: when cancelled, git calls in this task would stop right away.
+            _ = try? await Task.detached { try await manager.cleanup() }.value
+        }
+        await control.setOnChange(nil)
+        emit(.finished(ending.0, detail: ending.1))
+    }
+
+    private func checkPreconditions() async throws -> (URL, AgentDefinition) {
+        let problems = config.problems
+        guard problems.isEmpty else { throw OrchestraError.invalidConfig(problems) }
+        let directory = NotchestraPaths.resolve(config.workingDirectory)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw OrchestraError.workingDirectoryNotFound(directory.path)
+        }
+        let git = Git(runner: runner, directory: directory)
+        guard try await git.isRepository() else { throw OrchestraError.notAGitRepository(directory.path) }
+        guard try await git.headCommit() != nil else { throw OrchestraError.noCommits(directory.path) }
+        let maestroId: String
+        if let chosen = config.maestro {
+            maestroId = chosen
+        } else {
+            guard let picked = Router(policy: policy, catalog: catalog, statuses: statuses).maestro() else {
+                throw OrchestraError.noMaestro
+            }
+            maestroId = picked
+        }
+        guard let agent = catalog.agents.first(where: { $0.id == maestroId }) else {
+            throw OrchestraError.unknownAgent(maestroId)
+        }
+        return (directory, agent)
+    }
+
+    private func phases(
+        directory: URL, maestro: AgentDefinition, router: Router, manager: WorktreeManager,
+        prepared: inout Bool, emit: @escaping @Sendable (OrchestraEvent) -> Void
+    ) async throws -> (OrchestraOutcome, String?) {
+        // 1. Plan.
+        emit(.planningStarted(agentId: maestro.id))
+        let context = try await ProjectContext.gather(directory: directory, runner: runner)
+        let planned = try await Maestro(agent: maestro, runner: runner).plan(
+            request: config.request, directory: directory, context: context, agents: catalog.agents
+        ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
+        let score: Score
+        switch planned.outcome {
+        case .score(let parsed): score = parsed
+        case .failed(let detail), .invalid(let detail): return (.failed, detail)
+        }
+        let routed = router.route(score)
+        emit(.planReady(routed))
+        try Task.checkCancellation()
+
+        // 2. Approve.
+        guard let approved = try await approve(routed, router: router, emit: emit) else {
+            return (.planCancelled, "The plan was not approved.")
+        }
+        emit(.planApproved(approved))
+
+        // 3. Run.
+        let base = try await manager.prepare()
+        prepared = true
+        emit(.integrationReady(branch: manager.integrationBranch, baseCommit: base))
+        let scheduler = OrchestraScheduler(
+            orchestraId: orchestraId, score: approved, manager: manager, catalog: catalog, runner: runner,
+            store: store, router: router, maxParallel: config.maxParallel ?? policy.maxParallel,
+            maxRounds: config.maxRounds, autoApprove: config.autoApprove, approvals: approvals,
+            control: control, emit: emit
+        )
+        let result = try await scheduler.run()
+        if result.cancelled {
+            return (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
+        }
+        return Self.ending(result, branch: manager.integrationBranch)
+    }
+
+    static func ending(_ result: OrchestraScheduler.Result, branch: String) -> (OrchestraOutcome, String?) {
+        let merged = result.merged.count
+        if result.skipped.isEmpty {
+            return (.completed, "\(merged) task\(merged == 1 ? "" : "s") merged into \(branch).")
+        }
+        return (.partial, "\(merged) task\(merged == 1 ? "" : "s") merged into \(branch); skipped: \(result.skipped.joined(separator: ", ")).")
+    }
+
+    /// Asks for the plan approval (or approves it, with `autoApprove`). Returns the plan to run, the
+    /// user's edited version when one was submitted, or nil when it was cancelled.
+    private func approve(_ routed: Score, router: Router, emit: @Sendable (OrchestraEvent) -> Void) async throws -> Score? {
+        let request = OrchestraApprovals.plan(orchestraId: orchestraId, score: routed)
+        emit(.approvalRequested(request))
+        let response: ApprovalResponse
+        if config.autoApprove {
+            response = ApprovalResponse(requestId: request.id, optionId: OrchestraApprovals.PlanOption.approve, channel: "auto")
+        } else {
+            response = try await approvals.ask(request)
+        }
+        emit(.approvalResolved(response))
+        guard response.optionId == OrchestraApprovals.PlanOption.approve else { return nil }
+        let edited = await control.takeEditedScore() ?? routed
+        let editor = ScoreEditor(score: edited, router: router)
+        guard editor.canApprove else {
+            throw PlanError(blockers: editor.blockers)
+        }
+        return edited
+    }
+
+    struct PlanError: Error, CustomStringConvertible {
+        let blockers: [ScoreEditor.Blocker]
+        var description: String { "The approved plan cannot run: \(blockers)" }
+    }
+}
