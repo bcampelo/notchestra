@@ -152,12 +152,18 @@ enum SessionCheck {
         terminal.send("exit 3\r")
         expect("an exit shows the exit code", waitUntil { sessions.session(id)?.status == .exited(.exited(code: 3)) })
 
-        // Reiniciar after the exit.
-        sessions.restart(id)
+        expect("quitting now would not ask (nothing running)", SessionQuitPolicy.decide(sessions.list) == .quit)
+        // Reiniciar after the exit, from the banner under the terminal.
+        click("session-restart", in: window)
         expect("Reiniciar starts the agent again", waitUntil { sessions.session(id)?.isRunning == true && text(terminal).contains("args=") })
         expect("…in a new process, with a clean screen", terminal.pid != firstPid && !text(terminal).contains("got: hello")
             && sessions.session(id)?.launchCount == 2)
 
+        if case .ask(let title, _) = SessionQuitPolicy.decide(sessions.list) {
+            expect("quitting with a running session asks first", title == "Encerrar a sessão aberta?")
+        } else {
+            expect("quitting with a running session asks first", false)
+        }
         // Reiniciar while running.
         let secondPid = terminal.pid
         sessions.restart(id)
@@ -168,6 +174,13 @@ enum SessionCheck {
         let thirdPid = terminal.pid
         sessions.stop(id)
         expect("Encerrar ends the process and the session", waitUntil { sessions.session(id)?.status == .stopped } && kill(thirdPid, 0) != 0)
+
+        // Quit confirmed: every process is killed at once.
+        sessions.restart(id)
+        _ = waitUntil { sessions.session(id)?.isRunning == true }
+        let fourthPid = terminal.pid
+        sessions.killAll()
+        expect("quitting kills the running agents", waitUntil { kill(fourthPid, 0) != 0 && sessions.session(id)?.isAlive == false })
 
         // An agent that is not installed.
         model.sidebarSelection = .newSession

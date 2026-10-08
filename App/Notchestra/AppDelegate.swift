@@ -89,6 +89,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    /// Quitting with sessions running asks first; confirming kills them. Closing the window does not
+    /// get here (the app keeps running in the menu bar with the sessions alive).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let sessions = mainModel.sessions
+        guard case .ask(let title, let message) = SessionQuitPolicy.decide(sessions.list) else {
+            sessions.killAll()
+            return .terminateNow
+        }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Encerrar e sair")
+        alert.addButton(withTitle: "Cancelar")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        sessions.killAll()
+        return .terminateNow
+    }
+
     /// First use: copies the bundled examples/agents.json to Application Support.
     private func installDefaultAgents() {
         guard let example = Bundle.main.url(forResource: "agents", withExtension: "json") else {

@@ -21,10 +21,17 @@ struct SessionDetailView: View {
             )
             Divider()
             HStack(spacing: 0) {
-                ZStack {
-                    Color(nsColor: TerminalStyle.background)
-                    if let terminal = sessions.terminals[session.id] {
-                        SessionTerminalView(terminal: terminal)
+                VStack(spacing: 0) {
+                    ZStack {
+                        Color(nsColor: TerminalStyle.background)
+                        if let terminal = sessions.terminals[session.id] {
+                            SessionTerminalView(terminal: terminal)
+                        }
+                    }
+                    if let banner = session.endBanner {
+                        SessionEndBanner(text: banner.text, isError: banner.isError) {
+                            sessions.restart(session.id)
+                        }
                     }
                 }
                 if sessions.isReviewPanelOpen(session.id), let review = sessions.reviews[session.id] {
@@ -43,5 +50,38 @@ struct SessionDetailView: View {
             // The agent may have switched branches meanwhile.
             sessions.refreshBranch(session.id)
         }
+    }
+}
+
+/// Under the terminal when the process is gone: what happened (exit code) and Reiniciar. The last
+/// screen stays above it, so the error the agent printed can still be read.
+struct SessionEndBanner: View {
+    let text: String
+    let isError: Bool
+    let onRestart: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: isError ? "exclamationmark.triangle.fill" : "stop.circle")
+                .foregroundStyle(isError ? StatusColor.failure : Color(nsColor: TerminalStyle.secondary))
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(Color(nsColor: TerminalStyle.text))
+                .lineLimit(2)
+                .textSelection(.enabled)
+            Spacer(minLength: 12)
+            Button(action: onRestart) {
+                Label("Reiniciar", systemImage: "arrow.clockwise")
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .help("Abrir o agente de novo na mesma pasta (⇧⌘R)")
+            .checkAnchor("session-restart")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color(nsColor: TerminalStyle.bar))
+        .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: TerminalStyle.separator)).frame(height: 1) }
+        .environment(\.colorScheme, .dark)
     }
 }
