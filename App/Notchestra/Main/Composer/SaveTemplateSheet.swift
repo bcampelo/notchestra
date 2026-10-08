@@ -28,6 +28,7 @@ struct SaveTemplateSheet: View {
                 TextField("Nome", text: $name, prompt: Text("Ex.: Corrigir bug com testes"))
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(save)
+                    .checkAnchor("template-name")
                 if replaces {
                     Text("Já existe um modelo com esse nome. Ele será atualizado.")
                         .font(.caption)
@@ -36,6 +37,7 @@ struct SaveTemplateSheet: View {
             }
             Toggle("Guardar também a pasta do projeto", isOn: $includingProject)
                 .disabled(!hasProject)
+                .checkAnchor("template-folder")
             HStack {
                 Spacer()
                 Button("Cancelar") { dismiss() }

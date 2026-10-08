@@ -57,6 +57,7 @@ struct ComposerAgentsSection: View {
                 Stepper("Máximo de rodadas", value: $model.composer.maxRounds, in: ReviewLoopDraft.maxRoundsRange)
                     .labelsHidden()
                     .accessibilityValue("\(model.composer.maxRounds)")
+                    .checkAnchor("rounds")
             }
         }
     }

@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// The window is real (AppKit views like lists and text views are drawn) but stays off screen.
 /// Liquid Glass (sidebar, toolbar buttons) samples what is behind the window, which off screen is
-/// nothing: it is replaced by a flat platter, and in dark mode the sidebar still comes out light.
+/// nothing: it is replaced by a flat platter.
 @MainActor
 enum WindowSnapshots {
     struct Screen {
@@ -239,6 +239,13 @@ enum WindowSnapshots {
             let rect = glass.convert(glass.bounds, to: view)
             let radius = min(rect.height / 2, glass.className.contains("Concentric") ? 18 : rect.height / 2)
             context.saveGState()
+            // The glass drawing from the root pass leaves stray pixels around the rounded corners and
+            // in the margin between the platter and the window edge.
+            if glass.className.contains("Concentric") {
+                context.setFillColor(dark ? CGColor(gray: 0.16, alpha: 1) : CGColor(gray: 0.93, alpha: 1))
+                context.fill(CGRect(x: rect.minX - 8, y: rect.minY - 8, width: rect.width + 8, height: rect.height + 16)
+                    .intersection(view.bounds))
+            }
             let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
             context.addPath(path)
             context.setFillColor(dark ? CGColor(gray: 0.24, alpha: 1) : CGColor(gray: 0.985, alpha: 1))
@@ -288,15 +295,25 @@ enum WindowSnapshots {
 
     /// Draws one subview at its place in `root` from its layer tree (glass content keeps its layers,
     /// but they are not reachable from the window's root layer).
+    ///
+    /// The layer is rendered into its own transparent image first and then composited: some layers
+    /// (the scroll pocket mask uses `destIn`) erase what is under them, which in the shared context
+    /// wiped the platter and left the dark sidebar transparent (shown as white).
     private static func drawLayer(of view: NSView, in root: NSView, context: CGContext) {
         guard let layer = view.layer else { return }
         let rect = view.convert(view.bounds, to: root)
-        context.saveGState()
-        // The root context is bottom-up; the layer is drawn top-down inside its rect.
-        context.translateBy(x: rect.minX, y: rect.maxY)
-        context.scaleBy(x: 1, y: -1)
-        layer.render(in: context)
-        context.restoreGState()
+        let scale: CGFloat = 2
+        let width = Int(rect.width * scale), height = Int(rect.height * scale)
+        guard width > 0, height > 0, let layerContext = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return }
+        // The layer is drawn top-down; the bitmap context is bottom-up.
+        layerContext.translateBy(x: 0, y: CGFloat(height))
+        layerContext.scaleBy(x: scale, y: -scale)
+        layer.render(in: layerContext)
+        guard let image = layerContext.makeImage() else { return }
+        context.draw(image, in: rect)
     }
 
     /// Lets the window live outside the visible screens.

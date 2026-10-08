@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if CommandLine.arguments.contains("--check-composer") {
+            exit(ComposerInteractionCheck.run())
+        }
         #endif
         installDefaultAgents()
         viewModel.reloadAgents()

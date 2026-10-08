@@ -244,15 +244,20 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 **Feito**
 - Núcleo (`Sources/NotchestraCore/Composer/`). `RunComposer` (campos, critérios em lista com adicionar, remover e colar lista, contador de caracteres, carregar e gerar modelo, bloqueios e avisos), `ProjectReadiness` (pasta, branch, limpa, suja, sem commits, não é repositório, não existe, pasta do Notchestra também em subpasta) e `AgentAvailability` (instalado com caminho ou não encontrado). `RecentProjects.suggestions(runs:)` e `record(_:)`. 20 testes novos, 230 no total, verdes.
 - App (`App/Notchestra/Main/Composer/`). O compositor ocupa o detalhe da janela e substitui o formulário antigo (`NewRunView` e a janela "Nova execução" foram removidos). Projeto com recentes e "Escolher pasta", nome, caminho, branch e estado (verde limpa, vermelho bloqueado com os arquivos pendentes, laranja se for o Notchestra). Tarefa num editor grande com contador. Critérios editáveis (Return cria a linha de baixo). Pickers de executor e revisor com instalado ou não encontrado. Stepper de rodadas. Menu Modelos (carregar, salvar como modelo com nome e opção de guardar a pasta, apagar). Botão Iniciar com ⌘↩; ao iniciar vai direto para o detalhe da execução. ⌘N e "Nova execução…" da barra de menu abrem o compositor na janela principal. A pasta é verificada de novo quando a janela volta para a frente.
-- Snapshots 20 a 24 (vazio com recentes, pronto com modelo, pasta suja com revisor não encontrado, repositório do Notchestra, folha de salvar modelo), claro e escuro. Os anteriores foram gerados de novo.
+- Snapshots 20 a 24 (vazio com recentes, pronto com modelo, pasta suja com revisor não encontrado, repositório do Notchestra, folha de salvar modelo), claro e escuro.
 
 **Decisões**
 - Agente não encontrado bloqueia o início (a execução falharia de qualquer forma). Pasta do Notchestra só avisa.
 - Pasta, agentes e rodadas são lembrados entre aberturas. Tarefa e critérios são limpos quando a execução começa.
 - O botão Iniciar usa o mesmo estilo cheio do "Nova execução" da sidebar, porque o `.borderedProminent` vira vidro no macOS 26.
 
+**Revisão (rodada 2)**
+- Sidebar clara no modo escuro dos snapshots. O conteúdo do vidro era desenhado direto no contexto da janela, e a máscara `destIn` do scroll pocket apagava o fundo escuro que estava embaixo. Agora cada camada é renderizada numa imagem própria e depois composta. Os snapshots 01 a 23 foram gerados de novo e conferidos (o 24, a folha, não mudou).
+- `scripts/check-composer.sh` (`--check-composer`, só em debug) abre o compositor de demonstração e manda eventos de mouse e teclado sintéticos pela fila do AppKit: clique num recente, digitar a tarefa, Return num critério, adicionar e remover critério, stepper, ⌘↩ (inicia com o que foi composto e não faz nada com a pasta suja), "Escolher pasta…" abre o painel e a folha de modelo salva com Return. 11 passos, todos passam. O início é interceptado (`ComposerModel.launchOverride`), então nenhum agente é chamado. Como a árvore de acessibilidade do SwiftUI fica vazia sem um cliente assistivo, os controles são achados por `checkAnchor` (no-op em release).
+
 **Não verificado**
-- Seletor de pasta, menus, folha de modelo e ⌘↩ com teclado e mouse de verdade. Só conferi nos snapshots (a folha foi renderizada sozinha).
+- Menus pop-up (Modelos, Trocar, pickers de agente): o loop de rastreamento bloqueia o teste. O conteúdo do painel de pastas roda em outro processo, então o teste só confere que ele abre.
+- Mouse e teclado físicos. Os eventos sintéticos passam pela mesma fila do AppKit, mas não pelo window server.
 
 **Próximo passo**
 - Passo 7, página de agentes com teste.

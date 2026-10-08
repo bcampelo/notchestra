@@ -37,6 +37,7 @@ struct ComposerCriteriaSection: View {
                 } label: {
                     Label("Adicionar critério", systemImage: "plus")
                 }
+                .checkAnchor("add-criterion")
                 Spacer()
                 Text("O revisor confere cada critério antes de aprovar.")
                     .font(.caption)
@@ -63,6 +64,7 @@ struct ComposerCriteriaSection: View {
             .focused($focusedRow, equals: index)
             .onSubmit { focusedRow = model.composer.addCriterion(after: index) }
             .accessibilityLabel("Critério \(index + 1)")
+            .checkAnchor("criterion:\(index)")
 
             Button {
                 model.composer.removeCriterion(at: index)
@@ -74,6 +76,7 @@ struct ComposerCriteriaSection: View {
             .buttonStyle(.borderless)
             .help("Remover critério")
             .accessibilityLabel("Remover critério \(index + 1)")
+            .checkAnchor("remove:\(index)")
             .opacity(criteria.count == 1 && criteria[index].isEmpty ? 0 : 1)
             .disabled(criteria.count == 1 && criteria[index].isEmpty)
         }

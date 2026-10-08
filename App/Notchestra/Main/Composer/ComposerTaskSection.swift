@@ -42,6 +42,7 @@ struct ComposerTaskSection: View {
                         .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.1), lineWidth: focused ? 2 : 0.5)
                 )
                 .accessibilityLabel("Tarefa")
+                .checkAnchor("task")
         }
     }
 }

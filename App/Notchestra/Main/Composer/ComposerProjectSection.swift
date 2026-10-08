@@ -46,6 +46,7 @@ struct ComposerProjectSection: View {
                     ForEach(Array(recents.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider().padding(.leading, 40) }
                         RecentProjectRow(entry: entry) { model.chooseProject(entry.path) }
+                            .checkAnchor("recent:\(entry.name)")
                     }
                 }
                 .background(
@@ -59,6 +60,7 @@ struct ComposerProjectSection: View {
             }
         }
         Button("Escolher pasta…") { choosingFolder = true }
+            .checkAnchor("choose-folder")
     }
 
     // MARK: Chosen

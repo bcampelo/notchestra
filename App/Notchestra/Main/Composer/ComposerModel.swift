@@ -45,6 +45,8 @@ final class ComposerModel {
         try? RecentProjects.record(path)
     }
     @ObservationIgnored var templateStore = TemplateStore()
+    /// Replaces `run.start` in the debug interaction check, which must not call agents.
+    @ObservationIgnored var launchOverride: ((ReviewLoopConfig) -> Void)?
     /// Off for the demo, whose catalog is given to the run view model directly.
     @ObservationIgnored var reloadsAgents = true
     /// Remembers folder, agents and rounds between launches. Nil for the demo.
@@ -175,7 +177,7 @@ final class ComposerModel {
         startError = nil
         isStarting = true
         recordRecent(config.workingDirectory)
-        run.start(config)
+        if let launchOverride { launchOverride(config) } else { run.start(config) }
     }
 
     /// The live run state changed. A precondition failure keeps the composer open with the error.
