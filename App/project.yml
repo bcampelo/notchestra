@@ -1,0 +1,52 @@
+# Generate the Xcode project with `xcodegen generate --spec App/project.yml`.
+# Never edit Notchestra.xcodeproj by hand; it is not committed.
+name: Notchestra
+
+options:
+  bundleIdPrefix: dev.notchestra
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+
+packages:
+  # Root Package.swift: the app uses only the NotchestraCore library.
+  NotchestraPackage:
+    path: ..
+
+targets:
+  Notchestra:
+    type: application
+    platform: macOS
+    sources:
+      - path: Notchestra
+      # Copied to ~/Library/Application Support/Notchestra/agents.json on first launch.
+      - path: ../examples/agents.json
+        buildPhase: resources
+    dependencies:
+      - package: NotchestraPackage
+        product: NotchestraCore
+    settings:
+      base:
+        PRODUCT_NAME: Notchestra
+        PRODUCT_BUNDLE_IDENTIFIER: dev.notchestra.Notchestra
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        # Menu bar app: no Dock icon, no main menu.
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Notchestra
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSHumanReadableCopyright: "MIT License"
+        # Distributed outside the App Store and runs agent CLIs, so no App Sandbox.
+        ENABLE_APP_SANDBOX: NO
+        # Ad hoc signing for local builds; real signing comes with the release (phase 5).
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+        SWIFT_STRICT_CONCURRENCY: complete

@@ -20,3 +20,4 @@ runs/
 # Segredos
 .env
 *.local.json
+App/build/
