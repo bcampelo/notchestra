@@ -63,10 +63,13 @@ Detalhes em `docs/ideias/controle-remoto.md`.
 - Interceptar permissões de ferramenta dos agentes via hooks
 - App iOS fica para depois do lançamento
 
-## Fase 4 · Mais fluxos
-- `plan-execute-review`, `dual-review`, `parallel-best-of`
-- Templates de prompt editáveis
-- Fila de tarefas
+## Fase 4 · Orquestra
+Detalhes em `docs/ORQUESTRA.md`.
+- Maestro planeja o pedido em tarefas, roteador escolhe agente e modelo por tarefa
+- Aprovação do plano na janela e na ilha, pronta para Discord e celular
+- Execução em paralelo com git worktrees, review-loop por tarefa e merge na integração
+- Revisão final do maestro e ondas de correção
+- Tela da partitura
 
 ## Fase 5 · Lançamento open source
 - README em inglês com GIF, screenshots e guia de instalação

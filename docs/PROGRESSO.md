@@ -360,3 +360,18 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir a lista acima. Depois, revisão da Fase 3.2 e Fase 3.3 (limites de uso).
+
+---
+
+## 2026-10-08 · Orquestra planejada e ordem das fases (Claude)
+
+**Decisões do Breno**
+- O produto deve ser uma orquestra de verdade. Um maestro divide o pedido em tarefas, escolhe agente e modelo por tarefa, e elas rodam com revisão automática. Especificação em `docs/ORQUESTRA.md`, prompt em `docs/prompts/08-kiro-fase-4.md`.
+- O plano espera aprovação do Breno, pela janela ou pela ilha, já pronto para Discord e celular depois.
+- Tarefas independentes rodam em paralelo, com git worktrees.
+
+**Ordem das próximas fases**
+1. Terminar a Fase 3.3 (`~/Projetos/.kickoff-fase3-3b.txt`), que inclui a proteção contra revisor que altera arquivos.
+2. Fase 4 · Orquestra.
+3. Fase 3.4 · Identidade visual, já com a tela da partitura.
+4. Fase 3.5 · Controle remoto.
