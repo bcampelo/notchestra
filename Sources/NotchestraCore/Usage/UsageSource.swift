@@ -19,7 +19,7 @@ public enum UsageReading: Sendable, Equatable {
 }
 
 /// Why there is no snapshot. The app turns these into text.
-public enum UsageProblem: Sendable, Equatable {
+public enum UsageProblem: Error, Sendable, Equatable {
     /// No known way to read this agent's quota.
     case unsupported
     /// Claude: the Notchestra status line is not set up in `~/.claude/settings.json`.
