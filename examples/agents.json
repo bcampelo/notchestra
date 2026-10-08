@@ -29,7 +29,8 @@
       ],
       "output": {
         "format": "json",
-        "textPath": "result"
+        "textPath": "result",
+        "errorPath": "is_error"
       },
       "timeoutSeconds": 900
     },

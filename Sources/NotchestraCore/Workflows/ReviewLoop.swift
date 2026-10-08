@@ -125,8 +125,8 @@ private final class Execution: Sendable {
             try store?.write(executorPrompt, runId: runId, round: round, file: "executor-prompt.md")
             let executorRun = try await runAgent(executor, role: .executor, prompt: executorPrompt, directory: directory)
             try store?.write(executorRun.text, runId: runId, round: round, file: "executor-output.txt")
-            if let failure = executorRun.failure {
-                return Ending(outcome: .executorFailed, detail: "Executor '\(executor.id)' \(failure) in round \(round).")
+            if let detail = executorRun.failureDetail("Executor '\(executor.id)'", round: round) {
+                return Ending(outcome: .executorFailed, detail: detail)
             }
 
             if config.gitCheckpoints { try await checkpoint(git, round: round) }
@@ -168,8 +168,8 @@ private final class Execution: Sendable {
             if case .json = reviewer.output, let raw = run.raw {
                 try store?.write(raw, runId: runId, round: round, file: "\(prefix)-raw-output.txt")
             }
-            if let failure = run.failure {
-                return .failure(Ending(outcome: .reviewerFailed, detail: "Reviewer '\(reviewer.id)' \(failure) in round \(round)."))
+            if let detail = run.failureDetail("Reviewer '\(reviewer.id)'", round: round) {
+                return .failure(Ending(outcome: .reviewerFailed, detail: detail))
             }
             do {
                 return .success(try VerdictParser.parse(run.text))
@@ -204,19 +204,42 @@ private final class Execution: Sendable {
         let raw: String?
         /// Nil on success; otherwise a phrase like "exited with code 3".
         let failure: String?
+        /// What the agent said about the failure, if anything.
+        let reason: String?
+
+        /// "Executor 'kiro' exited with code 1 in round 2: Failed to authenticate."
+        func failureDetail(_ label: String, round: Int) -> String? {
+            guard let failure else { return nil }
+            let base = "\(label) \(failure) in round \(round)"
+            return reason.map { "\(base): \($0)" } ?? "\(base)."
+        }
     }
 
     /// Runs an agent and emits its events. Cancellation propagates; other runner errors become failures.
+    ///
+    /// For JSON agents the raw stdout is not useful live (usually one huge line at the end), so their
+    /// stdout lines are held back and the extracted text is emitted, line by line, when the agent finishes.
+    /// stderr is always emitted live.
     private func runAgent(_ agent: AgentDefinition, role: AgentRole, prompt: String, directory: URL) async throws -> AgentRun {
         try sink.emit(.agentStarted(agentId: agent.id, role: role))
         let sink = sink
+        let isJSON = if case .json = agent.output { true } else { false }
         do {
             let result = try await context.runner.run(agent, prompt: prompt, workingDirectory: directory) { line in
+                if isJSON && line.stream == .stdout { return }
                 try? sink.emit(.agentOutput(agentId: agent.id, line: line.text))
             }
+            if isJSON {
+                for line in result.text.split(separator: "\n", omittingEmptySubsequences: false) {
+                    try sink.emit(.agentOutput(agentId: agent.id, line: String(line)))
+                }
+            }
             try sink.emit(.agentFinished(agentId: agent.id, exitCode: result.exitCode, duration: result.duration))
-            let failure = result.exitCode == 0 ? nil : "exited with code \(result.exitCode)"
-            return AgentRun(text: result.text, raw: result.rawOutput, failure: failure)
+            var failure: String?
+            if result.failed {
+                failure = result.exitCode != 0 ? "exited with code \(result.exitCode)" : "reported an error"
+            }
+            return AgentRun(text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage)
         } catch let error as AgentRunnerError {
             let partial: String
             let failure: String
@@ -231,7 +254,7 @@ private final class Execution: Sendable {
                 partial = ""
                 failure = "could not start: \(reason)"
             }
-            return AgentRun(text: partial, raw: nil, failure: failure)
+            return AgentRun(text: partial, raw: nil, failure: failure, reason: nil)
         }
     }
 }

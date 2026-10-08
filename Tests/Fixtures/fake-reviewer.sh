@@ -10,6 +10,9 @@
 #   FAKE_APPROVE_AT   call number that approves (default 1). 0 never approves.
 #   FAKE_OUTPUT_JSON  if 1, wraps the answer as {"result": "..."} like `claude --output-format json`
 #   FAKE_BROKEN_CALLS the first N calls answer without a verdict block (default 0)
+#   FAKE_ERROR_MESSAGE if set, fails with this message and exit code $FAKE_EXIT_CODE (default 1).
+#                     With FAKE_OUTPUT_JSON=1 it prints {"is_error": true, "result": "<message>"}
+#                     like `claude` does when the login expired; otherwise prints it to stderr.
 set -u
 
 state="${FAKE_STATE_FILE:?FAKE_STATE_FILE is required}"
@@ -17,6 +20,16 @@ approve_at="${FAKE_APPROVE_AT:-1}"
 
 count=$(($(cat "$state" 2>/dev/null || echo 0) + 1))
 echo "$count" > "$state"
+
+if [[ -n "${FAKE_ERROR_MESSAGE:-}" ]]; then
+    if [[ "${FAKE_OUTPUT_JSON:-0}" == "1" ]]; then
+        printf '{"type": "result", "is_error": true, "result": "%s"}\n' "$FAKE_ERROR_MESSAGE"
+    else
+        echo "fake-reviewer: starting"
+        echo "$FAKE_ERROR_MESSAGE" >&2
+    fi
+    exit "${FAKE_EXIT_CODE:-1}"
+fi
 
 if [[ "$count" -le "${FAKE_BROKEN_CALLS:-0}" ]]; then
     echo "I forgot the verdict block on call $count."

@@ -113,6 +113,57 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("reviewer-raw-output.txt").path))
     }
 
+    @Test func jsonAgentOutputIsTheExtractedText() async throws {
+        let f = try ReviewLoopFixture()
+        let catalog = f.catalog(reviewerEnv: ["FAKE_OUTPUT_JSON": "1"], reviewerOutput: .json(textPath: "result"))
+        let events = try await f.run(f.config(), catalog)
+
+        let lines = events.compactMap { event -> String? in
+            if case .agentOutput("rev", let line) = event { line } else { nil }
+        }
+        #expect(lines.first == "Looks good to me.")
+        #expect(lines.contains("NOTCHESTRA_VERDICT>>>"))
+        #expect(!lines.contains { $0.contains(#""result""#) }, "raw JSON must not reach the event stream")
+        // Extracted lines come before the agent finishes.
+        let lastOutput = try #require(events.lastIndex { if case .agentOutput("rev", _) = $0 { true } else { false } })
+        let finished = try #require(events.firstIndex { if case .agentFinished("rev", _, _) = $0 { true } else { false } })
+        #expect(lastOutput < finished)
+    }
+
+    @Test func jsonReviewerFailureShowsTheReason() async throws {
+        let f = try ReviewLoopFixture()
+        let catalog = f.catalog(
+            reviewerEnv: ["FAKE_OUTPUT_JSON": "1", "FAKE_ERROR_MESSAGE": "Failed to authenticate. API Error: 401"],
+            reviewerOutput: .json(textPath: "result", errorPath: "is_error")
+        )
+        let events = try await f.run(f.config(), catalog)
+        #expect(events.last == .runFinished(.reviewerFailed))
+        #expect(f.reviewerCalls == 1, "an agent failure is not retried like a bad verdict")
+        #expect(try f.store.record(runId: "20261007-120000-test").detail
+            == "Reviewer 'rev' exited with code 1 in round 1: Failed to authenticate. API Error: 401")
+    }
+
+    @Test func jsonErrorFlagFailsEvenWithExitZero() async throws {
+        let f = try ReviewLoopFixture()
+        let catalog = f.catalog(
+            reviewerEnv: ["FAKE_OUTPUT_JSON": "1", "FAKE_ERROR_MESSAGE": "Session expired", "FAKE_EXIT_CODE": "0"],
+            reviewerOutput: .json(textPath: "result", errorPath: "is_error")
+        )
+        let events = try await f.run(f.config(), catalog)
+        #expect(events.last == .runFinished(.reviewerFailed))
+        #expect(try f.store.record(runId: "20261007-120000-test").detail
+            == "Reviewer 'rev' reported an error in round 1: Session expired")
+    }
+
+    @Test func textReviewerFailureUsesLastStderrLine() async throws {
+        let f = try ReviewLoopFixture()
+        let catalog = f.catalog(reviewerEnv: ["FAKE_ERROR_MESSAGE": "not logged in", "FAKE_EXIT_CODE": "4"])
+        let events = try await f.run(f.config(), catalog)
+        #expect(events.last == .runFinished(.reviewerFailed))
+        #expect(try f.store.record(runId: "20261007-120000-test").detail
+            == "Reviewer 'rev' exited with code 4 in round 1: not logged in")
+    }
+
     @Test func executorNonZeroExitStopsRun() async throws {
         let f = try ReviewLoopFixture()
         let events = try await f.run(f.config(), f.catalog(executorEnv: ["FAKE_EXIT_CODE": "2"]))
@@ -122,7 +173,7 @@ import Testing
         ])
         #expect(f.reviewerCalls == 0)
         let record = try f.store.record(runId: "20261007-120000-test")
-        #expect(record.detail == "Executor 'exec' exited with code 2 in round 1.")
+        #expect(record.detail == "Executor 'exec' exited with code 2 in round 1: fake-executor: working")
         #expect(try f.shell("git rev-list --count HEAD") == "1", "no checkpoint for a failed round")
     }
 

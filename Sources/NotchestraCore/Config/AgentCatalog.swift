@@ -44,8 +44,9 @@ public struct AgentCatalog: Codable, Sendable, Equatable {
                 problems.append("\(label): arguments must contain \(AgentDefinition.promptPlaceholder).")
             }
             if agent.timeoutSeconds <= 0 { problems.append("\(label): timeoutSeconds must be greater than zero.") }
-            if case .json(let path) = agent.output, path.isEmpty {
-                problems.append("\(label): output.textPath is empty.")
+            if case .json(let path, let errorPath) = agent.output {
+                if path.isEmpty { problems.append("\(label): output.textPath is empty.") }
+                if errorPath?.isEmpty == true { problems.append("\(label): output.errorPath is empty.") }
             }
         }
         return problems

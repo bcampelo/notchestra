@@ -110,11 +110,15 @@ public struct AgentRunner: Sendable {
         let exitCode: Int32 = process.terminationReason == .uncaughtSignal
             ? 128 + process.terminationStatus
             : process.terminationStatus
+        let stderr = monitor.stderrText()
         return AgentResult(
             exitCode: exitCode,
             text: Self.extractText(from: raw, spec: agent.output),
             rawOutput: raw,
-            duration: duration
+            duration: duration,
+            stderr: stderr,
+            reportedError: Self.reportedError(in: raw, spec: agent.output),
+            failureMessage: Self.failureMessage(stdout: raw, stderr: stderr, spec: agent.output)
         )
     }
 
@@ -160,11 +164,47 @@ public struct AgentRunner: Sendable {
         switch spec {
         case .text:
             return clean.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .json(let textPath):
+        case .json(let textPath, _):
             return JSONTextExtractor.extract(path: textPath, from: clean)
                 ?? clean.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
+
+    /// True when the JSON output has `true` at `errorPath`.
+    static func reportedError(in raw: String, spec: OutputSpec) -> Bool {
+        guard case .json(_, let errorPath?) = spec else { return false }
+        return JSONTextExtractor.extract(path: errorPath, from: ANSI.strip(raw)) == "true"
+    }
+
+    /// Longest reason kept in `failureMessage`.
+    static let failureMessageLimit = 300
+
+    /// One line explaining a failure. For JSON agents the text at `textPath` (where CLIs like
+    /// `claude` put their error message); otherwise the last stderr line, then the last stdout line.
+    static func failureMessage(stdout: String, stderr: String, spec: OutputSpec) -> String? {
+        let cleanStdout = ANSI.strip(stdout)
+        var candidate: String?
+        if case .json(let textPath, _) = spec {
+            candidate = JSONTextExtractor.extract(path: textPath, from: cleanStdout)
+        }
+        if candidate?.isBlank ?? true { candidate = lastLine(of: ANSI.strip(stderr)) }
+        if candidate?.isBlank ?? true { candidate = lastLine(of: cleanStdout) }
+        guard let candidate, !candidate.isBlank else { return nil }
+
+        let singleLine = candidate.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard singleLine.count > failureMessageLimit else { return singleLine }
+        return String(singleLine.prefix(failureMessageLimit - 1)) + "…"
+    }
+
+    private static func lastLine(of text: String) -> String? {
+        text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .last { !$0.isEmpty }
+    }
+}
+
+private extension String {
+    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 // MARK: - Process plumbing
@@ -217,6 +257,8 @@ private final class ProcessMonitor: @unchecked Sendable {
     private let onLine: @Sendable (AgentOutputLine) -> Void
     private var buffers: [AgentOutputLine.Stream: Data] = [:]
     private var stdoutData = Data()
+    private var stderrData = Data()
+    private static let stderrLimit = 64 * 1024
     private var handles: [FileHandle] = []
     private let events: AsyncStream<Event>
     private let eventContinuation: AsyncStream<Event>.Continuation
@@ -279,9 +321,17 @@ private final class ProcessMonitor: @unchecked Sendable {
         lock.withLock { String(decoding: stdoutData, as: UTF8.self) }
     }
 
+    func stderrText() -> String {
+        lock.withLock { String(decoding: stderrData, as: UTF8.self) }
+    }
+
     private func append(_ data: Data, stream: AgentOutputLine.Stream) {
         let lines: [String] = lock.withLock {
             if stream == .stdout { stdoutData.append(data) }
+            if stream == .stderr {
+                stderrData.append(data)
+                if stderrData.count > Self.stderrLimit { stderrData = Data(stderrData.suffix(Self.stderrLimit)) }
+            }
             var buffer = buffers[stream, default: Data()]
             buffer.append(data)
             var lines: [String] = []

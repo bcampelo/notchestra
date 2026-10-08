@@ -8,13 +8,33 @@ public struct AgentResult: Sendable {
     /// Exact stdout.
     public let rawOutput: String
     public let duration: Duration
+    /// Exact stderr (only the last 64 KB are kept).
+    public let stderr: String
+    /// True when JSON output flagged an error at `OutputSpec.json(errorPath:)`.
+    public let reportedError: Bool
+    /// One line explaining what went wrong, taken from the output. Meaningful only when `failed`.
+    public let failureMessage: String?
 
-    public init(exitCode: Int32, text: String, rawOutput: String, duration: Duration) {
+    public init(
+        exitCode: Int32,
+        text: String,
+        rawOutput: String,
+        duration: Duration,
+        stderr: String = "",
+        reportedError: Bool = false,
+        failureMessage: String? = nil
+    ) {
         self.exitCode = exitCode
         self.text = text
         self.rawOutput = rawOutput
         self.duration = duration
+        self.stderr = stderr
+        self.reportedError = reportedError
+        self.failureMessage = failureMessage
     }
+
+    /// Exit code other than zero, or an error flagged in the JSON output.
+    public var failed: Bool { exitCode != 0 || reportedError }
 }
 
 /// One line printed by an agent, already without ANSI sequences.

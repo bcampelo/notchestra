@@ -44,4 +44,39 @@ import Testing
     @Test func jsonSpecFallsBackToCleanTextWhenPathIsMissing() {
         #expect(AgentRunner.extractText(from: "plain answer\n", spec: .json(textPath: "result")) == "plain answer")
     }
+
+    @Test func reportedErrorReadsTheErrorPath() {
+        let spec = OutputSpec.json(textPath: "result", errorPath: "is_error")
+        #expect(AgentRunner.reportedError(in: #"{"is_error": true, "result": "x"}"#, spec: spec))
+        #expect(!AgentRunner.reportedError(in: #"{"is_error": false, "result": "x"}"#, spec: spec))
+        #expect(!AgentRunner.reportedError(in: #"{"result": "x"}"#, spec: spec))
+        #expect(!AgentRunner.reportedError(in: #"{"is_error": true}"#, spec: .json(textPath: "result")))
+        #expect(!AgentRunner.reportedError(in: #"{"is_error": true}"#, spec: .text))
+    }
+
+    @Test func failureMessagePrefersJSONTextThenStderrThenStdout() {
+        let json = OutputSpec.json(textPath: "result")
+        #expect(AgentRunner.failureMessage(stdout: #"{"result": "Login expired"}"#, stderr: "noise", spec: json) == "Login expired")
+        #expect(AgentRunner.failureMessage(stdout: "not json", stderr: "warn\nboom\n\n", spec: json) == "boom")
+        #expect(AgentRunner.failureMessage(stdout: "a\nlast words\n", stderr: "", spec: .text) == "last words")
+        #expect(AgentRunner.failureMessage(stdout: "", stderr: " \n", spec: .text) == nil)
+    }
+
+    @Test func failureMessageIsOneShortLine() throws {
+        let message = try #require(AgentRunner.failureMessage(
+            stdout: #"{"result": "first\n\nsecond   line"}"#, stderr: "", spec: .json(textPath: "result")
+        ))
+        #expect(message == "first second line")
+
+        let long = String(repeating: "x", count: 1000)
+        let truncated = try #require(AgentRunner.failureMessage(stdout: long, stderr: "", spec: .text))
+        #expect(truncated.count == AgentRunner.failureMessageLimit)
+        #expect(truncated.hasSuffix("…"))
+    }
+
+    @Test func decodesOptionalErrorPath() throws {
+        let decode = { (json: String) in try JSONDecoder().decode(OutputSpec.self, from: Data(json.utf8)) }
+        #expect(try decode(#"{"format": "json", "textPath": "result"}"#) == .json(textPath: "result", errorPath: nil))
+        #expect(try decode(#"{"format": "json", "textPath": "r", "errorPath": "is_error"}"#) == .json(textPath: "r", errorPath: "is_error"))
+    }
 }

@@ -7,7 +7,7 @@ import Testing
         let catalog = try AgentCatalog.load(from: TestSupport.repoRoot.appendingPathComponent("examples/agents.json"))
         #expect(Array(catalog.agents.map(\.id).prefix(3)) == ["kiro", "claude", "codex"])
         let claude = try catalog.agent(id: "claude")
-        #expect(claude.output == .json(textPath: "result"))
+        #expect(claude.output == .json(textPath: "result", errorPath: "is_error"))
         #expect(claude.arguments.contains("{prompt}"))
         #expect(try catalog.agent(id: "kiro").output == .text)
         #expect(try catalog.agent(id: "kiro").environment == nil)
@@ -24,7 +24,7 @@ import Testing
         let catalog = AgentCatalog(agents: [
             AgentDefinition(
                 id: "a", name: "A", executable: "a", arguments: ["{prompt}"],
-                output: .json(textPath: "x.y"), timeoutSeconds: 3, environment: ["K": "V"]
+                output: .json(textPath: "x.y", errorPath: "is_error"), timeoutSeconds: 3, environment: ["K": "V"]
             ),
         ])
         let data = try JSONEncoder().encode(catalog)

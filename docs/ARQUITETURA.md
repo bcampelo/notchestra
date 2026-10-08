@@ -33,13 +33,15 @@ struct AgentDefinition: Codable, Sendable, Identifiable {
     let name: String            // "Kiro"
     let executable: String      // "kiro-cli"
     let arguments: [String]     // "{prompt}" é substituído pelo prompt
-    let output: OutputSpec      // .text ou .json(textPath:)
+    let output: OutputSpec      // .text ou .json(textPath:, errorPath:)
     let timeoutSeconds: Int
     let environment: [String: String]?
 }
 ```
 
 Nenhum agente tem código próprio. Se um fornecedor mudar a CLI, muda só o JSON.
+
+`errorPath` é opcional. Quando o valor nesse caminho é `true` (o `is_error` do `claude --output-format json`), a execução conta como falha mesmo com exit 0.
 
 ### AgentRunner
 
@@ -61,8 +63,13 @@ struct AgentResult: Sendable {
     let text: String        // já extraído conforme OutputSpec
     let rawOutput: String
     let duration: Duration
+    let stderr: String          // últimos 64 KB
+    let reportedError: Bool     // errorPath == true
+    let failureMessage: String? // uma linha explicando a falha
 }
 ```
+
+`failureMessage` vem, nesta ordem, do texto em `textPath` (agentes JSON), da última linha de stderr ou da última linha de stdout. Fica em uma linha e com no máximo 300 caracteres.
 
 ## Fluxos
 
@@ -206,7 +213,8 @@ A UI do notch só precisa desses eventos. Não acoplar a UI ao ReviewLoop.
 
 Notas
 - `.reviewerFailed` cobre revisor com exit != 0, timeout ou executável ausente. Sem ele esses casos virariam `.invalidVerdict`, que significa outra coisa (o revisor respondeu, mas fora do formato).
-- O motivo legível do fim (por exemplo "Executor 'kiro' timed out after 1800 s.") fica no campo `detail` do `run.json`. O evento continua só com o enum.
+- O motivo legível do fim (por exemplo "Executor 'kiro' timed out after 1800 s.") fica no campo `detail` do `run.json`. O evento continua só com o enum. Quando o agente falha, o `detail` termina com o `failureMessage` ("Reviewer 'claude' exited with code 1 in round 1: Failed to authenticate...").
+- Para agentes com saída JSON, as linhas de stdout não viram `agentOutput` ao vivo (seria uma linha enorme de JSON cru). Ao terminar, o texto extraído é emitido linha a linha, antes de `agentFinished`. stderr continua ao vivo.
 - Erros de pré-condição (config inválida, pasta inexistente, repositório sujo) são lançados pelo stream antes de `runStarted` e não criam pasta de execução.
 - Em `events.jsonl` cada linha tem `at` (ISO 8601), `type` (nome do caso) e os campos do caso. `Duration` vira `durationSeconds`.
 
