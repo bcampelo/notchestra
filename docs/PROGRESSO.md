@@ -261,3 +261,24 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 7, página de agentes com teste.
+
+---
+
+## 2026-10-07 · Fase 3, passo 7 (Kiro)
+
+**Feito**
+- Núcleo. `AgentDraft` (campos como texto, argumentos um por linha, ambiente `NOME=valor`, validação por campo), `AgentCatalogFile.save` (relê o agents.json, troca só o agente editado, mantém chaves desconhecidas e valida antes de gravar), `AgentVersion` (primeira linha do `--version`), `AgentCheck` (prompt curto pedindo "OK" numa pasta git temporária vazia, limite de 120 s, reconhece sessão expirada) e `AgentHealth`. `ConfigError.unwritable`. 32 testes novos, 262 no total, verdes.
+- CLI. `notchestra agents check [ids]`, do backlog da Fase 1 (chama as CLIs reais, sai com 1 se alguma falhar).
+- App (`App/Notchestra/Main/Agents/`). Sidebar "Agentes" mostra a lista (nome, comando, encontrado com caminho, não encontrado, respondeu, falhou, "Alterado"). Detalhe com executável (caminho, versão, comando), Teste (Testar, Parar, resultado com a mensagem do agente e dica de login) e Configuração (campos com o erro embaixo de cada um, Desfazer, Salvar com ⌘S). Botão agents.json abre no editor (ou TextEdit) e mostra no Finder. O arquivo é lido de novo quando a janela volta para a frente. Arquivo inválido mostra o erro com "Abrir no editor".
+- Snapshots 25 a 30 (respondeu, sessão expirada, não encontrado, testando, edição inválida, arquivo inválido), claro e escuro.
+
+**Decisões**
+- O id não é editável (execuções, modelos e o compositor apontam para ele).
+- O teste usa a versão salva, não o rascunho. Salvar apaga o resultado do teste anterior.
+- Edições não salvas ficam guardadas ao trocar de agente.
+
+**Não verificado**
+- Edição e salvamento com mouse e teclado de verdade (só snapshots e testes do núcleo). Teste com as CLIs reais.
+
+**Próximo passo**
+- Passo 8, integrações.

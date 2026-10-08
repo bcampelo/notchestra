@@ -325,6 +325,7 @@ Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app s�
 | `RunSession`: roda o fluxo, adiciona o `detail` do `run.json` e garante `runFinished(.cancelled)` depois que o agente parou de verdade | `RunComposerView` e `ComposerModel`: compositor no detalhe da janela principal |
 | `ReviewLoopDraft` e `RunComposer`: campos da nova execução e validação | `RunNotifier`: notificação do sistema no fim |
 | `AgentCatalog.installDefaultIfNeeded`: primeiro uso | `AppDelegate`: copia `agents.json` do bundle na primeira abertura |
+| `AgentDraft` (campos editáveis e validação), `AgentCatalogFile.save` (troca só o agente editado e mantém chaves desconhecidas), `AgentVersion` (`--version`), `AgentCheck` (prompt curto numa pasta git temporária vazia) e `AgentHealth` | `AgentsModel`, `AgentListView` e `AgentDetailView`: página de agentes |
 
 - Barra de menu (`MenuBarExtra`): status da execução, "Abrir Notchestra" (⌘0), "Nova execução…" (⌘N, abre o compositor na janela principal), cancelar, mostrar `agents.json` no Finder, abrir a pasta de execuções.
 - Ilha

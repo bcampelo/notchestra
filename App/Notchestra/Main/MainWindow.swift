@@ -17,9 +17,7 @@ struct MainWindow: View {
             SidebarView(model: model)
         } content: {
             if model.sidebarSelection == .agents {
-                ContentUnavailableView("Agentes", systemImage: "person.2", description: Text("Lista de agentes do agents.json."))
-                    .navigationTitle("Agentes")
-                    .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
+                AgentListView(model: model.agents)
             } else {
                 RunListView(model: model)
             }
@@ -30,19 +28,35 @@ struct MainWindow: View {
         .task { await model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             Task { await model.refresh() }
+            // agents.json may have been edited in a text editor meanwhile.
+            if model.sidebarSelection == .agents { model.agents.reload() }
         }
         .onAppear { if managesDock { DockPolicy.windowOpened(Self.windowID) } }
         .onDisappear { if managesDock { DockPolicy.windowClosed(Self.windowID) } }
     }
 }
 
-/// Detail column: composer, selected run, or an empty state.
+/// Detail column: composer, selected agent, selected run, or an empty state.
 struct DetailColumn: View {
     @Bindable var model: MainWindowModel
 
     var body: some View {
         if model.isComposing {
             RunComposerView(model: model.composer, runs: model.records)
+        } else if model.sidebarSelection == .agents {
+            if let agent = model.agents.selectedAgent {
+                AgentDetailView(model: model.agents, agent: agent)
+            } else if model.agents.loadError != nil {
+                ContentUnavailableView {
+                    Label("agents.json tem um problema", systemImage: "doc.badge.ellipsis")
+                } description: {
+                    Text("Corrija o arquivo no editor. A lista é lida de novo quando você volta para esta janela.")
+                } actions: {
+                    Button("Mostrar no Finder") { model.agents.showInFinder() }
+                }
+            } else {
+                ContentUnavailableView("Nenhum agente selecionado", systemImage: "person.2", description: Text("Escolha um agente na lista."))
+            }
         } else if let detail = model.selectedDetail {
             RunDetailView(model: model, detail: detail)
         } else if model.selectedRunId != nil {

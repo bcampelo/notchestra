@@ -21,13 +21,20 @@ final class MainWindowModel {
     let terminal: TerminalController
     /// Composer of a new run (shown in the detail column while `isComposing`).
     let composer: ComposerModel
+    /// Agents page (sidebar "Agentes").
+    let agents: AgentsModel
 
     private(set) var records: [RunRecord] = []
     /// Last write to each run folder, to tell running from interrupted.
     private(set) var activity: [String: Date] = [:]
     private(set) var hasLoaded = false
 
-    var sidebarSelection: SidebarItem? = .all
+    var sidebarSelection: SidebarItem? = .all {
+        didSet {
+            // Picking "Agentes" leaves the composer; ⌘N from the agents page opens it again.
+            if sidebarSelection == .agents, oldValue != .agents { isComposing = false }
+        }
+    }
     var selectedRunId: String? {
         didSet {
             guard selectedRunId != oldValue else { return }
@@ -66,6 +73,8 @@ final class MainWindowModel {
         self.store = store ?? run.store
         terminal = TerminalController()
         composer = ComposerModel(run: run, defaults: defaults)
+        agents = AgentsModel()
+        agents.onSaved = { [weak run] _ in run?.reloadAgents() }
     }
 
     // MARK: Derived

@@ -163,7 +163,45 @@ enum WindowSnapshots {
             ) { model in
                 model.composer.prepare(runs: [])
             },
+            // Agents page: found, with version, and the last test answered.
+            Screen(name: "25-agentes-respondeu", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                showAgent("kiro", in: model)
+                model.agents.test("kiro")
+            },
+            // Session expired: the message from the JSON and how to fix it.
+            Screen(name: "26-agentes-sessao-expirada", size: CGSize(width: 1280, height: 1400), playsLive: false) { model in
+                showAgent("claude", in: model)
+                model.agents.test("claude")
+            },
+            Screen(name: "27-agentes-nao-encontrado", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                showAgent("codex", in: model)
+            },
+            Screen(name: "28-agentes-testando", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                showAgent("gemini", in: model)
+                model.agents.test("gemini")
+            },
+            // Edits with problems under each field; Save stays disabled.
+            Screen(name: "29-agentes-edicao-invalida", size: CGSize(width: 1280, height: 1400), playsLive: false) { model in
+                showAgent("gemini", in: model)
+                guard let agent = model.agents.selectedAgent else { return }
+                var draft = model.agents.draft(for: agent)
+                draft.name = "Gemini"
+                draft.argumentsText = "-p\n--mode\nplan"
+                draft.timeoutText = "15 min"
+                draft.environmentText = "GEMINI_MODEL=gemini-2.5-pro\nDEBUG"
+                model.agents.update(draft)
+            },
+            Screen(name: "30-agentes-arquivo-invalido", playsLive: false) { model in
+                DemoAgents.useBrokenFile(model.agents)
+                showAgent(nil, in: model)
+            },
         ]
+    }
+
+    private static func showAgent(_ id: String?, in model: MainWindowModel) {
+        model.sidebarSelection = .agents
+        model.agents.reload()
+        if let id { model.agents.selectedId = id }
     }
 
     static func render(to directory: URL, only filter: String? = nil) {
@@ -179,6 +217,7 @@ enum WindowSnapshots {
                 model.changesProvider = DemoFixtures.changes
                 model.diffProvider = DemoDiffs.diff
                 DemoComposer.configure(model, root: fixture.root)
+                DemoAgents.configure(model, root: fixture.root)
                 screen.setup(model)
                 let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")
                 if let content = screen.content {
