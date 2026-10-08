@@ -333,3 +333,93 @@ No app, `SessionsModel` (dono das sessões, vive o app inteiro) e `SessionTermin
 - `IslandMode.limits`. Sem execução na tela (parada, ou resultado já dispensado), o ponteiro parado no notch (`pointerAtNotch`) ou sobre a ilha abre a ilha com os limites.
 
 No app (`App/Notchestra/Usage/`), `UsageModel` (um por app, dono do `UsageBoard`) lê os arquivos a cada minuto em segundo plano e os comandos só quando os limites aparecem na tela (sidebar, compositor, ilha, janela que volta para a frente), no máximo a cada 10 min. "Atualizar limites" no menu de contexto força a leitura. Sem o modelo do app (snapshots e verificações de debug) nada é lido (`UsageModel.inert()`). Seção "Limites" no fim da sidebar (janela mais usada de cada agente, `UsageBar`), ilha com todas as janelas (`IslandLimitsView`) e aviso no compositor (`UsageAlert`, texto em `UsageText`). O ponteiro no notch é visto por monitores de `mouseMoved` (global e local, sem permissão de Acessibilidade) em `NotchPointerWatcher`: 0,25 s parado no notch para abrir, 0,4 s fora para soltar. Só em telas com notch.
+
+## Armazenamento das execuções
+
+`~/Library/Application Support/Notchestra/runs/<runId>/`
+```
+run.json                  config, horários, resultado e detail
+events.jsonl              todos os eventos, um por linha
+round-01/
+  executor-prompt.md
+  executor-output.txt     texto extraído conforme OutputSpec
+  reviewer-prompt.md
+  reviewer-output.txt
+  reviewer-raw-output.txt só quando o OutputSpec é json (stdout original)
+  executor-raw-output.txt idem, para o executor
+  reviewer-retry-prompt.md e reviewer-retry-output.txt se houve nova tentativa
+  verdict.json
+round-02/ ...
+```
+
+`runId` no formato `20261007-194500-ab12` para ordenar por data.
+
+## CLI
+
+```bash
+notchestra agents list --agents examples/agents.json
+notchestra run --config examples/review-loop.json --agents examples/agents.json
+notchestra run --executor kiro --reviewer claude --task "..." --dir . --max-rounds 3
+notchestra review --reviewer gemini --task "..." --dir . [--since <commit>]
+notchestra agents check [ids]
+notchestra runs list
+notchestra runs show <runId>
+notchestra usage [ids]
+```
+
+`review` roda o `ReviewOnce` (o "Mandar para revisão" das sessões) e grava em `reviews/`. `agents check` usa o mesmo `AgentCheck` do botão Testar; resposta vazia é falha (`emptyAnswer`, com o que o agente disse no stderr). `usage` lê os limites pelo `UsageReader.standard()`: uma linha por janela (percentual, reset, há quanto tempo e plano) ou o motivo de não ter dado. Acima de 80% aparece `!`.
+
+Saída no terminal mostra rodada, agente ativo, veredito e resultado final. Com `--verbose` mostra a saída dos agentes ao vivo.
+
+## Testes sem gastar tokens
+
+`Tests/Fixtures/` contém agentes falsos em shell
+- `fake-executor.sh` cria ou altera um arquivo e imprime um resumo.
+- `fake-reviewer.sh` reprova até a rodada definida em `FAKE_APPROVE_AT` e depois aprova, sempre imprimindo um bloco de veredito válido.
+- `fake-broken-reviewer.sh` responde sem bloco de veredito.
+- `fake-slow.sh` dorme para testar timeout e cancelamento.
+
+Casos mínimos
+- aprova na rodada 2
+- atinge maxRounds
+- veredito inválido
+- executor com exit != 0
+- timeout
+- cancelamento
+- parser de veredito (bloco válido, vários blocos, JSON quebrado, sem bloco)
+- substituição de `{prompt}` e extração de `textPath`
+
+## App (fase 2 em diante)
+
+Projeto em `App/project.yml` (XcodeGen). O `.xcodeproj` é gerado e não vai para o git. Target macOS 14, sem sandbox, `LSUIElement` (sem ícone no Dock), assinatura ad hoc para builds locais. Depende do produto `NotchestraCore` do pacote da raiz, do DynamicNotchKit 1.1.0 (`docs/decisoes/0002`) e do SwiftTerm 1.20.0 para os terminais interativos (`docs/decisoes/0004`).
+
+Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app só desenha e encaminha ações.
+
+| Núcleo (`NotchestraCore`) | App |
+|---|---|
+| `RunState`: o que mostrar, a partir dos eventos | `RunViewModel` (`@Observable`): guarda o `RunState`, hover e timer do resultado |
+| `IslandMode.resolve`: escondida, compacta, expandida ou resultado | `NotchController`: aplica o modo no DynamicNotchKit, uma animação por vez |
+| `RunSession`: roda o fluxo, adiciona o `detail` do `run.json` e garante `runFinished(.cancelled)` depois que o agente parou de verdade | `RunComposerView` e `ComposerModel`: compositor no detalhe da janela principal |
+| `ReviewLoopDraft` e `RunComposer`: campos da nova execução e validação | `RunNotifier`: notificação do sistema no fim |
+| `AgentCatalog.installDefaultIfNeeded`: primeiro uso | `AppDelegate`: copia `agents.json` do bundle na primeira abertura |
+| `AgentDraft` (campos editáveis e validação), `AgentCatalogFile.save` (troca só o agente editado e mantém chaves desconhecidas), `AgentVersion` (`--version`), `AgentCheck` (prompt curto numa pasta git temporária vazia) e `AgentHealth` | `AgentsModel`, `AgentListView` e `AgentDetailView`: página de agentes |
+| `HotKey`, `AppSettings` e `MainWindowRoute` | `GlobalHotKey` (registro no Carbon), `ShortcutSettingsModel` e `SettingsView` (Ajustes), `MainWindowOpener` e `DockPolicy` (ícone no Dock só com janela aberta), `opensWindowOnClick` na ilha |
+
+- Barra de menu (`MenuBarExtra`): status da execução, "Abrir Notchestra" (⌘0), "Nova execução…" (⌘N, abre o compositor na janela principal), cancelar, mostrar `agents.json` no Finder, abrir a pasta de execuções.
+- Ilha
+  - **compacta**. Monograma do agente ativo (primeira letra do nome, `agents.json` ainda não tem ícone) e "rodada 2/5".
+  - **expandida** (hover). Agente ativo e papel, rodada, tempo decorrido, última linha de saída, último veredito e botão de cancelar.
+  - **resultado**. Ícone com animação curta (verde aprovado, vermelho reprovado ou falha, cinza cancelado) e resumo. Some depois de 5 s. O tempo recomeça quando o ponteiro sai de cima.
+  - Erro antes de `runStarted` (repositório sujo etc.) aparece no compositor, não na ilha.
+- Macs sem notch. O DynamicNotchKit mostra a ilha flutuando e não tem estado compacto. O app mostra o layout compacto dentro da janela flutuante.
+- Clique na ilha (compacta, expandida fora dos botões, resultado) abre a janela na execução. A ilha não fica key, então o clique é pego por uma `NSView` que aceita o primeiro clique.
+- Atalho global configurável em Ajustes (padrão ⌥⌘N). Com a janela principal ou os Ajustes abertos o app aparece no Dock; ao fechar volta a ser só barra de menu.
+- Uma execução por vez.
+- Em Debug: `--demo approve|reject` toca uma execução falsa e `--snapshot <pasta>` renderiza as views da ilha em PNG. O menu tem "Demonstração".
+- Futuro (Fase 3): janela principal no estilo dos Ajustes do macOS, com sidebar para Agentes, Fluxos e Histórico. Botão de pausar.
+
+## Fluxos futuros
+
+- `plan-execute-review`. Um agente planeja, outro executa, um terceiro revisa.
+- `dual-review`. Dois revisores precisam aprovar.
+- `parallel-best-of`. Dois executores fazem a mesma tarefa em worktrees separados e o revisor escolhe a melhor.
