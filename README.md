@@ -13,7 +13,7 @@ Qualquer CLI que aceite prompt em modo não interativo. Configs de exemplo para 
 ## Requisitos
 
 - macOS 14 ou superior
-- Xcode 16 ou superior
+- Xcode 16 ou superior, com o componente Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`)
 - As CLIs dos agentes instaladas e logadas
 
 ## Rodando o app

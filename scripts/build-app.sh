@@ -15,6 +15,7 @@ xcodebuild \
     -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath App/build \
     -quiet \
+    -skipPackagePluginValidation \
     build
 
 echo "Built App/build/Build/Products/$configuration/Notchestra.app"

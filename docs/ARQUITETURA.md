@@ -321,7 +321,7 @@ Casos mínimos
 
 ## App (fase 2 em diante)
 
-Projeto em `App/project.yml` (XcodeGen). O `.xcodeproj` é gerado e não vai para o git. Target macOS 14, sem sandbox, `LSUIElement` (sem ícone no Dock), assinatura ad hoc para builds locais. Depende do produto `NotchestraCore` do pacote da raiz e do DynamicNotchKit 1.1.0 (`docs/decisoes/0002`).
+Projeto em `App/project.yml` (XcodeGen). O `.xcodeproj` é gerado e não vai para o git. Target macOS 14, sem sandbox, `LSUIElement` (sem ícone no Dock), assinatura ad hoc para builds locais. Depende do produto `NotchestraCore` do pacote da raiz, do DynamicNotchKit 1.1.0 (`docs/decisoes/0002`) e do SwiftTerm 1.20.0 para os terminais interativos (`docs/decisoes/0004`).
 
 Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app só desenha e encaminha ações.
 

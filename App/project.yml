@@ -23,6 +23,10 @@ packages:
   DynamicNotchKit:
     url: https://github.com/MrKai77/DynamicNotchKit
     exactVersion: 1.1.0
+  # See docs/decisoes/0004-swiftterm.md
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.20.0
 
 targets:
   Notchestra:
@@ -37,6 +41,7 @@ targets:
       - package: NotchestraPackage
         product: NotchestraCore
       - package: DynamicNotchKit
+      - package: SwiftTerm
     settings:
       base:
         PRODUCT_NAME: Notchestra
