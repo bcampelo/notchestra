@@ -352,6 +352,14 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - `Maestro.plan`. Roda o agente na pasta do projeto entre snapshots do `WorkspaceGuard` (maestro que altera arquivos falha e tem as mudanças desfeitas). Bloco ausente, JSON quebrado ou plano inválido ganham uma nova tentativa com o erro; depois disso `.invalid`. Agente que falha ou responde vazio dá `.failed`. Devolve as tentativas (prompt, texto, saída crua) para os logs.
 - `Tests/Fixtures/fake-planner.sh`. Plano padrão de 3 tarefas (t1 e t2 independentes, t3 depende das duas), `FAKE_SCORE`, `FAKE_BROKEN_CALLS`, `FAKE_PROMPT_FILE`, `FAKE_SIDE_EFFECT`.
 
+### Roteador
+
+- `RoutingPolicy` em `Application Support/Notchestra/routing.json` (sem arquivo, o padrão `RoutingPolicy.standard`; arquivo quebrado é erro, para não ignorar a edição do usuário; chave ausente usa o padrão). `maestro`, `executors` e `reviewers` (regras com `kinds` e `complexity` opcionais e `agents` em ordem de preferência; toda regra que casa adiciona os agentes, então as específicas vêm antes), `conflictResolvers`, `maxParallel` (3), `maxPerAgent` (2), `agentLimits` por id, `quotaLimitPercent` (80) e `followMaestroSuggestions`. `unknownAgents(in:)` lista ids que não estão no agents.json (não é erro: o roteador pula).
+- Padrão. Executores são os que escrevem (Kiro e suas variantes, depois Gemini). Claude e Codex do agents.json padrão são só leitura (`--allowedTools`, `--sandbox read-only`), então revisam. Opus para complexidade 3, Sonnet para 2, Haiku para 1, Gemini Flash para docs e pesquisa. Os ids das variantes vêm antes dos ids base, então um agents.json antigo continua funcionando.
+- `Router` com `AgentStatus` por agente (instalado, falhou no último teste, `UsageSnapshot`). Pula agente fora do catálogo, não instalado, que falhou no teste, com janela de cota acima do limite (janela já resetada conta 0) ou excluído pelo chamador. Executor: sugestão do maestro se a política lista o agente como executor, senão o primeiro candidato. Agente com o limite de tarefas simultâneas vai para o fim da fila; se todos estão no limite, fica o primeiro (`overLimit`, a tarefa espera vaga). Revisor: nunca o executor, primeiro de outra família (`AgentFamily`), senão o primeiro que sobrou.
+- `route(_ score:)` roteia todas as tarefas; as da mesma profundidade contam juntas para o limite por agente. Tarefas com agentes escolhidos pelo usuário (`executorSource == .user`) ficam como estão. `maestro()` e `conflictResolver(excluding:)`.
+- `RoutingReason` (guardado em `ScoreTask.routing`): de onde veio o executor e o revisor (`maestro`, `policy`, `user`), se o revisor é de outra família, `overLimit` e os agentes pulados com o motivo. `description` em inglês para a CLI; o app traduz.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`

@@ -1,7 +1,7 @@
 /// One task of a score (the orchestra plan). Mutable so the plan can be edited before approval.
 ///
 /// The maestro fills the plan fields and may suggest an agent (`suggestedAgent`). The router fills
-/// `executor`, `reviewer` and `reason`.
+/// `executor`, `reviewer` and `routing`.
 public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var title: String
@@ -17,13 +17,13 @@ public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
     public var suggestedAgent: String?
     public var executor: String?
     public var reviewer: String?
-    /// Why the router picked these agents, shown on screen.
-    public var reason: String?
+    /// Why these agents were picked, shown on screen.
+    public var routing: RoutingReason?
 
     public init(
         id: String, title: String, description: String = "", criteria: [String] = [],
         dependsOn: [String] = [], kind: TaskKind = .code, complexity: Int = 2, files: [String] = [],
-        suggestedAgent: String? = nil, executor: String? = nil, reviewer: String? = nil, reason: String? = nil
+        suggestedAgent: String? = nil, executor: String? = nil, reviewer: String? = nil, routing: RoutingReason? = nil
     ) {
         self.id = id
         self.title = title
@@ -36,13 +36,13 @@ public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
         self.suggestedAgent = suggestedAgent
         self.executor = executor
         self.reviewer = reviewer
-        self.reason = reason
+        self.routing = routing
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, title, description, criteria, dependsOn, kind, complexity, files
         case suggestedAgent = "agent"
-        case executor, reviewer, reason
+        case executor, reviewer, routing
     }
 
     /// Lenient on optional fields, because the maestro writes this JSON: missing lists are empty,
@@ -60,7 +60,7 @@ public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
         suggestedAgent = try c.decodeIfPresent(String.self, forKey: .suggestedAgent)
         executor = try c.decodeIfPresent(String.self, forKey: .executor)
         reviewer = try c.decodeIfPresent(String.self, forKey: .reviewer)
-        reason = try c.decodeIfPresent(String.self, forKey: .reason)
+        routing = try c.decodeIfPresent(RoutingReason.self, forKey: .routing)
     }
 
     /// The task as the executor's review-loop sees it: title, description and likely files.

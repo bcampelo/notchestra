@@ -98,7 +98,7 @@ import Testing
         var score = Score(request: "r", summary: "s", tasks: [ScoreTask(id: "t1", title: "a", suggestedAgent: "kiro")])
         score.tasks[0].executor = "kiro"
         score.tasks[0].reviewer = "claude"
-        score.tasks[0].reason = "because"
+        score.tasks[0].routing = RoutingReason(executorSource: .user, skipped: [.init(agentId: "x", reason: .overQuota(percent: 90, window: .week))])
         let data = try JSONEncoder().encode(score)
         #expect(try JSONDecoder().decode(Score.self, from: data) == score)
     }
