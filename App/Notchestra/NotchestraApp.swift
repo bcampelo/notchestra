@@ -6,7 +6,7 @@ struct NotchestraApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent()
+            MenuBarContent(viewModel: appDelegate.viewModel)
         } label: {
             Image(systemName: "music.quarternote.3")
                 .accessibilityLabel("Notchestra")

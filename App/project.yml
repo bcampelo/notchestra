@@ -17,6 +17,10 @@ packages:
   # Root Package.swift: the app uses only the NotchestraCore library.
   NotchestraPackage:
     path: ..
+  # See docs/decisoes/0002-dynamicnotchkit.md
+  DynamicNotchKit:
+    url: https://github.com/MrKai77/DynamicNotchKit
+    exactVersion: 1.1.0
 
 targets:
   Notchestra:
@@ -30,6 +34,7 @@ targets:
     dependencies:
       - package: NotchestraPackage
         product: NotchestraCore
+      - package: DynamicNotchKit
     settings:
       base:
         PRODUCT_NAME: Notchestra
