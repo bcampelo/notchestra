@@ -14,6 +14,8 @@
 #   FAKE_ERROR_MESSAGE if set, fails with this message and exit code $FAKE_EXIT_CODE (default 1).
 #                     With FAKE_OUTPUT_JSON=1 it prints {"is_error": true, "result": "<message>"}
 #                     like `claude` does when the login expired; otherwise prints it to stderr.
+#   FAKE_AGY_DENIED   if 1, answers like `agy -p --output-format json` when headless mode refused a
+#                     tool: exit 0, empty "response", a denied_actions list and the notice on stderr.
 set -u
 
 state="${FAKE_STATE_FILE:?FAKE_STATE_FILE is required}"
@@ -30,6 +32,12 @@ if [[ -n "${FAKE_ERROR_MESSAGE:-}" ]]; then
         echo "$FAKE_ERROR_MESSAGE" >&2
     fi
     exit "${FAKE_EXIT_CODE:-1}"
+fi
+
+if [[ "${FAKE_AGY_DENIED:-0}" == "1" ]]; then
+    printf '{"conversation_id":"c1","status":"SUCCESS","response":"","num_turns":1,"denied_actions":[{"action":"command","display_name":"RunCommand"}]}\n'
+    echo 'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.' >&2
+    exit 0
 fi
 
 if [[ "$count" -le "${FAKE_BROKEN_CALLS:-0}" ]]; then

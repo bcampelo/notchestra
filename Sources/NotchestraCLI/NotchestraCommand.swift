@@ -8,7 +8,7 @@ struct NotchestraCommand: AsyncParsableCommand {
         commandName: "notchestra",
         abstract: "Coordinate command-line AI agents.",
         version: Notchestra.version,
-        subcommands: [AgentsCommand.self, RunCommand.self, RunsCommand.self]
+        subcommands: [AgentsCommand.self, RunCommand.self, ReviewCommand.self, RunsCommand.self]
     )
 }
 

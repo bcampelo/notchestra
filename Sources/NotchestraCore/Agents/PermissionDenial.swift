@@ -19,11 +19,12 @@ public struct PermissionDenial: Codable, Sendable, Equatable {
         guard let list = JSONTextExtractor.extractValue(path: path, from: ANSI.strip(output)) as? [Any] else { return [] }
         return list.map { item in
             guard let dict = item as? [String: Any] else { return PermissionDenial(tool: "?", detail: compact(item)) }
-            let tool = (dict["tool_name"] ?? dict["tool"] ?? dict["name"]) as? String ?? "?"
+            // `claude`: tool_name and tool_input. `agy`: display_name ("RunCommand") and action ("command").
+            let tool = (dict["tool_name"] ?? dict["tool"] ?? dict["name"] ?? dict["display_name"]) as? String ?? "?"
             let input = (dict["tool_input"] ?? dict["input"]) as? [String: Any]
             let detail = ["command", "file_path", "path", "url", "pattern"].lazy
                 .compactMap { input?[$0] as? String }.first
-                ?? input.map(compact) ?? compact(dict)
+                ?? input.map(compact) ?? (dict["action"] as? String) ?? compact(dict)
             return PermissionDenial(tool: tool, detail: detail)
         }
     }

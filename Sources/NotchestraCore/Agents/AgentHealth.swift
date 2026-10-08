@@ -17,7 +17,7 @@ public enum AgentHealth: Sendable, Equatable {
         switch check {
         case .responded: return .responded
         case .notFound: return .notFound
-        case .failed, .timedOut, .couldNotStart: return .failed
+        case .failed, .emptyAnswer, .timedOut, .couldNotStart: return .failed
         case nil: break
         }
         switch availability {

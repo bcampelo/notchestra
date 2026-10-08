@@ -246,8 +246,10 @@ private struct TestResultBox: View {
 
     /// The agent's own words are shown in monospace; explanations written by the app are not.
     private func isMessage(_ result: AgentCheck.Result) -> Bool {
-        if case .failed(_, let message) = result { return message != nil }
-        return false
+        switch result {
+        case .failed(_, let message), .emptyAnswer(let message): message != nil
+        default: false
+        }
     }
 }
 

@@ -48,6 +48,12 @@ struct WorkflowSteps: Sendable {
             if let detail = run.failureDetail("Reviewer '\(reviewer.id)'", round: round) {
                 return .failed(detail)
             }
+            // An empty answer is not a format problem: asking again gets the same nothing (agy, for
+            // example, answers with nothing when headless mode refused a tool). Say why instead.
+            if run.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let base = "Reviewer '\(reviewer.id)' answered with nothing in round \(round)"
+                return .failed(run.reason.map { "\(base): \($0)" } ?? "\(base).")
+            }
             do {
                 return .verdict(try VerdictParser.parse(run.text))
             } catch {

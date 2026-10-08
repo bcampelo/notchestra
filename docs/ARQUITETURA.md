@@ -193,6 +193,8 @@ Approve only if every acceptance criterion is met.
 
 Sem `gitCheckpoints` não existe commit base. A linha do `git diff` vira "Inspect the current state of the files in the working directory and run the checks you need."
 
+Resposta vazia (exit 0 sem texto) não ganha nova tentativa: vira `.reviewerFailed` com o motivo ("Reviewer 'gemini' answered with nothing in round 1: …", a última linha de stderr). É o que o `agy -p` faz quando o modo sem interface recusa uma ferramenta, e pedir o formato de novo daria o mesmo vazio.
+
 Nova tentativa do revisor (veredito fora do formato): o mesmo prompt do revisor seguido de
 ```
 A previous answer to this request did not end with a valid NOTCHESTRA_VERDICT block ({erro}).
@@ -338,9 +340,13 @@ round-02/ ...
 notchestra agents list --agents examples/agents.json
 notchestra run --config examples/review-loop.json --agents examples/agents.json
 notchestra run --executor kiro --reviewer claude --task "..." --dir . --max-rounds 3
+notchestra review --reviewer gemini --task "..." --dir . [--since <commit>]
+notchestra agents check [ids]
 notchestra runs list
 notchestra runs show <runId>
 ```
+
+`review` roda o `ReviewOnce` (o "Mandar para revisão" das sessões) e grava em `reviews/`. `agents check` usa o mesmo `AgentCheck` do botão Testar; resposta vazia é falha (`emptyAnswer`, com o que o agente disse no stderr).
 
 Saída no terminal mostra rodada, agente ativo, veredito e resultado final. Com `--verbose` mostra a saída dos agentes ao vivo.
 

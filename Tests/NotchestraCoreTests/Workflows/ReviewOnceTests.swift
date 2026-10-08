@@ -103,6 +103,25 @@ import Testing
         #expect(record.detail == "Reviewer 'rev' exited with code 2 in round 1: Session expired")
     }
 
+    /// agy answers with nothing (exit 0) when headless mode refused a tool. Asking again for the
+    /// format would get the same nothing, so it fails right away with what agy said.
+    @Test func emptyAnswerFailsWithTheReasonInsteadOfRetrying() async throws {
+        let f = try ReviewLoopFixture()
+        try f.shell("echo hi > greeting.txt")
+        let catalog = f.catalog(
+            reviewerEnv: ["FAKE_AGY_DENIED": "1"],
+            reviewerOutput: .json(textPath: "response", permissionDenialsPath: "denied_actions")
+        )
+        let events = try await run(f, config(f), catalog)
+        #expect(events.last == .runFinished(.reviewerFailed))
+        #expect(f.reviewerCalls == 1)
+        #expect(events.contains(.warning(.permissionDenied(
+            agentId: "rev", role: .reviewer, round: 1, denials: [PermissionDenial(tool: "RunCommand", detail: "command")]
+        ))))
+        let record = try ReviewOnce.record(reviewId: runId, in: f.store)
+        #expect(record.detail == #"Reviewer 'rev' answered with nothing in round 1: jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied."#)
+    }
+
     @Test func cancellationStopsTheReviewer() async throws {
         let f = try ReviewLoopFixture()
         try f.shell("echo hi > greeting.txt")

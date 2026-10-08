@@ -27,8 +27,8 @@ enum DemoAgents {
         },
         {
           "id": "gemini", "name": "Gemini (Antigravity CLI)", "executable": "agy",
-          "arguments": ["-p", "{prompt}", "--mode", "plan"],
-          "output": {"format": "text"}, "timeoutSeconds": 900
+          "arguments": ["-p", "{prompt}", "--output-format", "json", "--dangerously-skip-permissions"],
+          "output": {"format": "json", "textPath": "response", "permissionDenialsPath": "denied_actions"}, "timeoutSeconds": 900
         }
       ]
     }

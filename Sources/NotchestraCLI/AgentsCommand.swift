@@ -62,6 +62,8 @@ struct AgentsCommand: AsyncParsableCommand {
                     "✓ answered in \(String(format: "%.1f", seconds)) s: \(reply.isEmpty ? "(empty)" : reply)"
                 case .failed(let code, let message):
                     "✗ exited with code \(code)" + (message.map { ": \($0)" } ?? "")
+                case .emptyAnswer(let message):
+                    "✗ answered with nothing" + (message.map { ": \($0)" } ?? "")
                 case .timedOut(let seconds):
                     "✗ no answer after \(seconds) s"
                 case .notFound(let executable):

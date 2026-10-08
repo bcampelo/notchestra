@@ -17,6 +17,9 @@ public enum AgentCheck {
         case responded(reply: String, seconds: Double)
         /// Exit code other than 0 or an error in the JSON output. `message` is the reason found in the output.
         case failed(exitCode: Int32, message: String?)
+        /// Exit code 0 but nothing on stdout. `message` is what the agent said on stderr, if anything
+        /// (agy, for example, explains that headless mode refused a tool it needed).
+        case emptyAnswer(message: String?)
         case timedOut(seconds: Int)
         case notFound(executable: String)
         case couldNotStart(reason: String)
@@ -30,6 +33,14 @@ public enum AgentCheck {
             guard case .failed(_, let message?) = self else { return false }
             let text = message.lowercased()
             return AgentCheck.loginHints.contains { text.contains($0) }
+        }
+
+        /// The agent answered with nothing because headless mode refused a tool (agy: "a tool required
+        /// the \"command\" permission that headless mode cannot prompt for, so it was auto-denied").
+        public var looksLikePermissionProblem: Bool {
+            guard case .emptyAnswer(let message?) = self else { return false }
+            let text = message.lowercased()
+            return text.contains("permission") || text.contains("denied")
         }
     }
 
@@ -67,6 +78,9 @@ public enum AgentCheck {
     static func interpret(_ result: AgentResult) -> Result {
         guard !result.failed else {
             return .failed(exitCode: result.exitCode, message: result.failureMessage)
+        }
+        if result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .emptyAnswer(message: result.failureMessage)
         }
         let components = result.duration.components
         let seconds = Double(components.seconds) + Double(components.attoseconds) / 1e18

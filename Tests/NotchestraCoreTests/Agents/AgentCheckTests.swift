@@ -62,6 +62,25 @@ import Testing
         #expect(result == .failed(exitCode: 3, message: "fake-executor: working"))
     }
 
+    @Test func emptyAnswerIsAFailureWithTheReason() async throws {
+        let tmp = try TempDir()
+        let agent = TestSupport.agent(
+            script: "fake-reviewer.sh", output: .json(textPath: "response", permissionDenialsPath: "denied_actions"),
+            env: ["FAKE_STATE_FILE": tmp.file("state").path, "FAKE_AGY_DENIED": "1"]
+        )
+        let result = try await AgentCheck.run(agent, runner: TestSupport.runner())
+        guard case .emptyAnswer(let message?) = result else {
+            Issue.record("Expected emptyAnswer, got \(result)")
+            return
+        }
+        #expect(message.contains("headless mode cannot prompt for"))
+        #expect(!result.succeeded)
+        #expect(result.looksLikePermissionProblem)
+        #expect(!result.looksLikeLoginProblem)
+        #expect(AgentHealth.resolve(availability: nil, check: result, isTesting: false) == .failed)
+        #expect(!AgentCheck.Result.emptyAnswer(message: nil).looksLikePermissionProblem)
+    }
+
     @Test func missingExecutable() async throws {
         let agent = AgentDefinition(id: "x", name: "X", executable: "notchestra-missing-cli", arguments: ["{prompt}"], timeoutSeconds: 5)
         let result = try await AgentCheck.run(agent, runner: TestSupport.runner())

@@ -42,6 +42,8 @@ extension AgentCheck.Result {
             "Respondeu em \(Formatters.seconds(seconds))"
         case .failed(let code, _):
             looksLikeLoginProblem ? "A sessão parece ter expirado" : "Saiu com código \(code)"
+        case .emptyAnswer:
+            "Respondeu sem texto"
         case .timedOut(let seconds):
             "Sem resposta em \(seconds) s"
         case .notFound(let executable):
@@ -56,6 +58,7 @@ extension AgentCheck.Result {
         switch self {
         case .responded(let reply, _): reply.isEmpty ? "A resposta veio vazia." : reply
         case .failed(_, let message): message
+        case .emptyAnswer(let message): message ?? "O agente terminou sem escrever nada na saída."
         case .timedOut: "O agente não terminou a tempo. Pode estar esperando uma confirmação ou um login."
         case .notFound: "Instale a CLI ou informe o caminho completo no campo Executável."
         case .couldNotStart(let reason): reason
@@ -66,6 +69,9 @@ extension AgentCheck.Result {
     func hint(executable: String) -> String? {
         if looksLikeLoginProblem {
             return "Rode \(executable) no Terminal e entre de novo. Depois teste outra vez."
+        }
+        if looksLikePermissionProblem {
+            return "O modo sem interface recusou uma ferramenta. Libere a ferramenta nos ajustes da CLI ou adicione o argumento que aprova as permissões (no agy, --dangerously-skip-permissions)."
         }
         return nil
     }

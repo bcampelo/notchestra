@@ -21,6 +21,15 @@ import Testing
         ])
     }
 
+    /// Shape of `agy -p --output-format json` (1.3.1) when headless mode refused tools.
+    @Test func readsAgyDeniedActions() {
+        let output = #"{"status":"SUCCESS","response":"","denied_actions":[{"action":"command","display_name":"RunCommand"},{"action":"write_file","display_name":"WriteToFile"}]}"#
+        #expect(PermissionDenial.extract(path: "denied_actions", from: output) == [
+            PermissionDenial(tool: "RunCommand", detail: "command"),
+            PermissionDenial(tool: "WriteToFile", detail: "write_file"),
+        ])
+    }
+
     @Test func emptyOrMissingListGivesNothing() {
         #expect(PermissionDenial.extract(path: "permission_denials", from: #"{"permission_denials": []}"#).isEmpty)
         #expect(PermissionDenial.extract(path: "permission_denials", from: #"{"result": "x"}"#).isEmpty)
