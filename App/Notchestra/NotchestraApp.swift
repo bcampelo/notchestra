@@ -6,38 +6,35 @@ struct NotchestraApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent(viewModel: appDelegate.viewModel, mainModel: appDelegate.mainModel)
+            MenuBarContent(viewModel: appDelegate.viewModel, opener: appDelegate.opener)
         } label: {
+            // Always on screen: hands `openWindow` to the opener used by the island and the global shortcut.
             Image(systemName: appDelegate.viewModel.state.isActive ? "music.quarternote.3" : "music.note")
                 .accessibilityLabel("Notchestra")
+                .providesOpenWindow(to: appDelegate.opener)
         }
 
         Window("Notchestra", id: MainWindow.windowID) {
             MainWindow(model: appDelegate.mainModel)
+                .providesOpenWindow(to: appDelegate.opener)
         }
         .defaultSize(width: 1280, height: 820)
-        .commands { MainCommands(model: appDelegate.mainModel) }
+        .commands { MainCommands(opener: appDelegate.opener) }
 
         Settings {
-            SettingsView()
+            SettingsView(shortcuts: appDelegate.shortcuts)
         }
     }
 }
 
 /// Menu bar commands of the main window.
 struct MainCommands: Commands {
-    let model: MainWindowModel
-
-    @Environment(\.openWindow) private var openWindow
+    let opener: MainWindowOpener
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Nova execução") {
-                openWindow(id: MainWindow.windowID)
-                NSApp.activate(ignoringOtherApps: true)
-                model.compose()
-            }
-            .keyboardShortcut("n")
+            Button("Nova execução") { opener.open(.composer) }
+                .keyboardShortcut("n")
         }
     }
 }

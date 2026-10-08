@@ -17,6 +17,7 @@ struct IslandCompactLeadingView: View {
             }
         }
         .frame(height: 20)
+        .opensWindowOnClick(viewModel)
     }
 }
 
@@ -32,5 +33,6 @@ struct IslandCompactTrailingView: View {
             .contentTransition(.numericText())
             .animation(.spring(duration: 0.3), value: viewModel.state.round)
             .fixedSize()
+            .opensWindowOnClick(viewModel)
     }
 }

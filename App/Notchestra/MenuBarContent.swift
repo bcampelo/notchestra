@@ -4,33 +4,29 @@ import SwiftUI
 /// Items of the menu bar menu.
 struct MenuBarContent: View {
     let viewModel: RunViewModel
-    let mainModel: MainWindowModel
-
-    @Environment(\.openWindow) private var openWindow
+    let opener: MainWindowOpener
 
     var body: some View {
         if viewModel.state.isActive {
             Text(statusLine)
+            Button("Ver execução") { opener.open(.islandClick(state: viewModel.state)) }
             Button("Cancelar execução") { viewModel.cancel() }
                 .disabled(viewModel.state.isCancelling)
             Divider()
         }
 
-        Button("Abrir Notchestra") {
-            openWindow(id: MainWindow.windowID)
-            NSApp.activate(ignoringOtherApps: true)
-        }
-        .keyboardShortcut("0")
+        Button("Abrir Notchestra") { opener.open() }
+            .keyboardShortcut("0")
 
-        Button("Nova execução…") {
-            openWindow(id: MainWindow.windowID)
-            NSApp.activate(ignoringOtherApps: true)
-            mainModel.compose()
-        }
-        .keyboardShortcut("n")
-        .disabled(viewModel.state.isActive)
+        Button("Nova execução…") { opener.open(.composer) }
+            .keyboardShortcut("n")
+            .disabled(viewModel.state.isActive)
 
         Divider()
+        SettingsLink {
+            Text("Ajustes…")
+        }
+        .keyboardShortcut(",")
         Button("Mostrar agents.json no Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([AgentCatalog.defaultURL])
         }

@@ -195,7 +195,35 @@ enum WindowSnapshots {
                 DemoAgents.useBrokenFile(model.agents)
                 showAgent(nil, in: model)
             },
+            // Ajustes: the global shortcut with its default (⌥⌘N).
+            settings("31-ajustes-atalho") { _ in },
+            settings("32-ajustes-gravando") { $0.startRecording() },
+            // ⌘K pressed while recording: refused with the reason, still recording.
+            settings("33-ajustes-atalho-recusado") { shortcuts in
+                shortcuts.startRecording()
+                shortcuts.record(keyCode: KeyCode.k, modifiers: [.command])
+            },
+            settings("34-ajustes-atalho-em-uso", registrar: FakeHotKeyRegistrar(inUse: true)) { _ in },
+            settings("35-ajustes-atalho-desligado") { $0.setEnabled(false) },
+            // The window as the island click leaves it: it was on the agents page, now on the live run.
+            Screen(name: "36-janela-aberta-pela-ilha") { model in
+                model.sidebarSelection = .agents
+                model.open(.islandClick(state: model.run.state))
+            },
         ]
+    }
+
+    private static func settings(
+        _ name: String, registrar: FakeHotKeyRegistrar = FakeHotKeyRegistrar(),
+        setup: @escaping (ShortcutSettingsModel) -> Void
+    ) -> Screen {
+        Screen(name: name, size: CGSize(width: 500, height: 360), playsLive: false, content: { _ in
+            let shortcuts = ShortcutSettingsModel(registrar: registrar, url: nil)
+            shortcuts.activate()
+            setup(shortcuts)
+            return AnyView(SettingsView(shortcuts: shortcuts, managesDock: false)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top))
+        }) { _ in }
     }
 
     private static func showAgent(_ id: String?, in model: MainWindowModel) {

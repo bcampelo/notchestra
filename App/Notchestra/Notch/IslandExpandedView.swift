@@ -10,6 +10,7 @@ struct IslandExpandedView: View {
     var body: some View {
         content
             .padding(.top, presentation.hasNotch ? 4 : 0)
+            .checkAnchor("island")
             // The notch is drawn black to blend with the hardware; keep text legible in light mode too.
             .environment(\.colorScheme, presentation.hasNotch ? .dark : colorScheme)
     }
@@ -22,6 +23,7 @@ struct IslandExpandedView: View {
         case .result:
             RunResultView(viewModel: viewModel)
                 .frame(width: 340, alignment: .leading)
+                .opensWindowOnClick(viewModel)
                 .transition(.blurReplace)
         case .compact:
             IslandCompactPill(viewModel: viewModel)

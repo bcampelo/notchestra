@@ -179,15 +179,24 @@ final class MainWindowModel {
         }
     }
 
-    /// Selects a run in the list, switching the sidebar to a section that contains it.
+    /// Selects a run in the list, switching the sidebar to a section that contains it (the live run
+    /// goes to "Em andamento").
     func show(runId: String) {
-        if let record = records.first(where: { $0.runId == runId }), !listedRuns.contains(record) {
-            sidebarSelection = .all
-        } else if sidebarSelection == .agents || sidebarSelection == nil {
-            sidebarSelection = .all
+        let isListed = listedRuns.contains { $0.runId == runId }
+        if !isListed || sidebarSelection == .agents || sidebarSelection == nil {
+            sidebarSelection = runId == liveRunId && run.state.isActive ? .running : .all
         }
         selectedRunId = runId
         isComposing = false
+    }
+
+    /// The window was opened from the island, the global shortcut or the menu bar.
+    func open(_ route: MainWindowRoute) {
+        switch route {
+        case .run(let runId): show(runId: runId)
+        case .composer: compose()
+        case .current: break
+        }
     }
 
     /// Opens the composer in the detail column. The list selection is cleared so it does not look selected.

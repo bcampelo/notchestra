@@ -6,6 +6,9 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let viewModel: RunViewModel
     let mainModel: MainWindowModel
+    let opener: MainWindowOpener
+    /// Global shortcut that opens the main window (Ajustes).
+    let shortcuts: ShortcutSettingsModel
     private var notchController: NotchController?
     private let notifier = RunNotifier()
     private let log = Logger(subsystem: "dev.notchestra.Notchestra", category: "app")
@@ -13,6 +16,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         viewModel = RunViewModel()
         mainModel = MainWindowModel(run: viewModel)
+        opener = MainWindowOpener(model: mainModel)
+        #if DEBUG
+        // The debug check must not change (or fight over) the shortcut saved by the user.
+        if CommandLine.arguments.contains("--check-integrations") {
+            shortcuts = ShortcutSettingsModel(
+                registrar: IntegrationCheck.registrar, url: nil,
+                settings: AppSettings(openWindowShortcut: IntegrationCheck.hotKey)
+            )
+            super.init()
+            return
+        }
+        #endif
+        shortcuts = ShortcutSettingsModel(registrar: GlobalHotKey())
         super.init()
     }
 
@@ -42,12 +58,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await mainModel.refresh() }
         }
         viewModel.onRunStarted = { [mainModel] runId in mainModel.liveRunStarted(runId) }
+        // Deferred out of the island's tap gesture: `openWindow` called while another hosting view
+        // (the notch panel) is handling the click does nothing.
+        viewModel.onOpenWindow = { [opener] route in Task { opener.open(route) } }
+        shortcuts.onPress = { [opener] in opener.open() }
+        shortcuts.activate()
+        #if DEBUG
+        // The check hosts the island views in its own window; the real notch would answer to the
+        // same check anchors.
+        if !CommandLine.arguments.contains("--check-integrations") {
+            notchController = NotchController(viewModel: viewModel)
+        }
+        #else
         notchController = NotchController(viewModel: viewModel)
+        #endif
         #if DEBUG
         // `open Notchestra.app --args --demo approve|reject` plays a fake run (no agents called).
         if let index = CommandLine.arguments.firstIndex(of: "--demo") {
             let mode = CommandLine.arguments.dropFirst(index + 1).first
             DemoRun.play(on: viewModel, approve: mode != "reject")
+        }
+        if CommandLine.arguments.contains("--check-integrations") {
+            IntegrationCheck.start(app: self)
         }
         #endif
     }

@@ -1,0 +1,48 @@
+import Foundation
+
+/// App preferences in `settings.json`. Missing keys take their default, so older files keep working.
+public struct AppSettings: Sendable, Equatable, Codable {
+    /// Global shortcut that opens the main window from any app.
+    public var openWindowShortcut: HotKey
+    public var openWindowShortcutEnabled: Bool
+
+    public init(openWindowShortcut: HotKey = .defaultOpenWindow, openWindowShortcutEnabled: Bool = true) {
+        self.openWindowShortcut = openWindowShortcut
+        self.openWindowShortcutEnabled = openWindowShortcutEnabled
+    }
+
+    /// The shortcut to register with the system, nil when it is off.
+    public var activeOpenWindowShortcut: HotKey? {
+        openWindowShortcutEnabled ? openWindowShortcut : nil
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case openWindowShortcut, openWindowShortcutEnabled
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AppSettings()
+        // An invalid saved shortcut (edited by hand) falls back to the default instead of failing.
+        let shortcut: HotKey? = try? container.decodeIfPresent(HotKey.self, forKey: .openWindowShortcut)
+        openWindowShortcut = shortcut.flatMap { $0.problem == nil ? $0 : nil } ?? defaults.openWindowShortcut
+        let enabled: Bool? = try? container.decodeIfPresent(Bool.self, forKey: .openWindowShortcutEnabled)
+        openWindowShortcutEnabled = enabled ?? defaults.openWindowShortcutEnabled
+    }
+
+    // MARK: Disk
+
+    public static var defaultURL: URL {
+        NotchestraPaths.applicationSupport.appendingPathComponent("settings.json")
+    }
+
+    /// Defaults when the file does not exist or cannot be read: a broken preference is not worth an error.
+    public static func load(from url: URL = defaultURL) -> AppSettings {
+        guard let data = try? Data(contentsOf: url) else { return AppSettings() }
+        return (try? JSONFiles.decoder().decode(AppSettings.self, from: data)) ?? AppSettings()
+    }
+
+    public func save(to url: URL = defaultURL) throws {
+        try JSONFiles.write(self, to: url)
+    }
+}

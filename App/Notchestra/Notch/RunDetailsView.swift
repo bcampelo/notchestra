@@ -9,11 +9,15 @@ struct RunDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
-            outputLine
-            if let last = state.lastVerdict {
-                verdictLine(last)
+            VStack(alignment: .leading, spacing: 10) {
+                header
+                outputLine
+                if let last = state.lastVerdict {
+                    verdictLine(last)
+                }
             }
+            .opensWindowOnClick(viewModel)
+            .checkAnchor("island-info")
             footer
         }
     }
@@ -85,6 +89,14 @@ struct RunDetailsView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button {
+                viewModel.openInWindow()
+            } label: {
+                Label("Abrir", systemImage: "macwindow")
+            }
+            .controlSize(.small)
+            .help("Abre esta execução na janela do Notchestra")
+            .checkAnchor("island-open")
             Button(role: .destructive) {
                 viewModel.cancel()
             } label: {
@@ -93,6 +105,7 @@ struct RunDetailsView: View {
             .controlSize(.small)
             .disabled(state.isCancelling)
             .help("Para o agente atual e encerra a execução")
+            .checkAnchor("island-cancel")
         }
     }
 }

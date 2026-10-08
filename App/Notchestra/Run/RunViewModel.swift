@@ -163,6 +163,16 @@ final class RunViewModel {
         resultDismissed = true
     }
 
+    /// Opens the main window on what the island shows. Set by `AppDelegate`.
+    @ObservationIgnored var onOpenWindow: ((MainWindowRoute) -> Void)?
+
+    /// Click on the island. The result is dismissed: the window now shows it.
+    func openInWindow() {
+        let route = MainWindowRoute.islandClick(state: state)
+        if state.isFinished { dismissResult() }
+        onOpenWindow?(route)
+    }
+
     /// The result hides after `IslandMode.resultDuration`, counted again after the pointer leaves.
     private func restartResultTimerIfNeeded() {
         resultTimer?.cancel()

@@ -32,7 +32,6 @@ struct RunResultView: View {
         }
         .accessibilityElement(children: .combine)
         .contentShape(Rectangle())
-        .onTapGesture { viewModel.dismissResult() }
         .onAppear {
             withAnimation(.spring(duration: 0.45, bounce: 0.45)) { appeared = true }
         }
