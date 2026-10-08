@@ -203,3 +203,15 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 5, diff dos arquivos.
+
+---
+
+## 2026-10-07 · Fase 3, passo 4, correção da revisão (Kiro)
+
+**Feito**
+- Ir para um resultado da busca pausa a rolagem automática (`TerminalFollow.pause()`). A rolagem até o resultado não conta como rolagem do usuário, então nem a primeira notificação depois de anexar nem o relayout levam a tela de volta ao fim. O botão "Ir para o fim" aparece e retoma.
+- Snapshots 09 (só a rodada 2 ao vivo) e 14 (aba do executor na execução que falhou) agora mostram cenas diferentes de 05 e 07. Snapshot 12 mostra "1 de 8" com o resultado atual visível e destacado.
+- 202 testes verdes, app compila.
+
+**Próximo passo**
+- Passo 5, diff dos arquivos.

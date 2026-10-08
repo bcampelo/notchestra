@@ -25,6 +25,8 @@ final class TerminalController {
     /// UTF-16 length of each line on screen (newline included), to trim the oldest ones.
     @ObservationIgnored private var lineLengths: [Int] = []
     @ObservationIgnored private var lastOrigin: CGPoint?
+    /// Scrolling to a search match; bounds changes meanwhile are not the user's.
+    @ObservationIgnored private var isRevealing = false
     @ObservationIgnored private var content: (key: String, total: Int, lines: (Int) -> [TerminalLine])?
     @ObservationIgnored private var copyReset: Task<Void, Never>?
 
@@ -96,7 +98,7 @@ final class TerminalController {
 
     /// Clip view bounds changed. Only a change of origin is a scroll; a resize keeps following.
     func boundsChanged() {
-        guard let textView, let scrollView = textView.enclosingScrollView else { return }
+        guard !isRevealing, let textView, let scrollView = textView.enclosingScrollView else { return }
         let visible = scrollView.contentView.bounds
         defer { lastOrigin = visible.origin }
         guard let lastOrigin, lastOrigin != visible.origin else {
@@ -181,9 +183,16 @@ final class TerminalController {
         }
     }
 
+    /// Scrolls to the current match and pauses auto-scroll, so new lines or a relayout do not take the
+    /// view back to the end. The scroll is ours, not the user's: it does not resume following.
     private func revealCurrentMatch() {
         guard let textView, let range = search.currentRange else { return }
+        follow.pause()
+        textView.layoutManager?.ensureLayout(for: textView.textContainer!)
+        isRevealing = true
         textView.scrollRangeToVisible(range)
+        isRevealing = false
+        lastOrigin = textView.enclosingScrollView?.contentView.bounds.origin
         if textView.window?.isVisible == true { textView.showFindIndicator(for: range) }
     }
 

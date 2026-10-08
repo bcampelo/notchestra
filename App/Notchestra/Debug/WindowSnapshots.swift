@@ -51,9 +51,11 @@ enum WindowSnapshots {
                 model.sidebarSelection = .project("\(DemoFixtures.home)/api-pagamentos")
                 model.selectedRunId = "20261003-110102-41b9"
             },
+            // Live round only: the executor tab follows the running agent, stderr in red.
             Screen(name: "09-terminal-ao-vivo") { model in
                 model.sidebarSelection = .running
                 model.selectedRunId = DemoFixtures.liveRunId
+                model.selectedRound = 2
             },
             Screen(name: "10-terminal-revisor") { model in
                 model.sidebarSelection = .all
@@ -79,9 +81,11 @@ enum WindowSnapshots {
                 model.terminal.selectedTab = .agent(agentId: "kiro", role: .executor)
                 model.terminal.debugStartAtTop = true
             },
+            // Failed run, executor tab: what ran before the reviewer failed (07 shows the reviewer tab).
             Screen(name: "14-terminal-falha") { model in
                 model.sidebarSelection = .project("\(DemoFixtures.home)/site-pessoal")
                 model.selectedRunId = "20261005-093011-a3f0"
+                model.terminal.selectedTab = .agent(agentId: "kiro", role: .executor)
             },
         ]
     }
