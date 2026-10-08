@@ -39,9 +39,15 @@ struct RunDetailView: View {
             Divider()
 
             HSplitView {
-                TerminalView(model: model, detail: detail)
-                    .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(1)
+                Group {
+                    if let path = model.selectedFile {
+                        DiffView(model: model, detail: detail, record: record, path: path)
+                    } else {
+                        TerminalView(model: model, detail: detail)
+                    }
+                }
+                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {

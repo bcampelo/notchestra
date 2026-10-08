@@ -215,3 +215,24 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 5, diff dos arquivos.
+
+---
+
+## 2026-10-07 · Fase 3, passo 5 (Kiro)
+
+**Feito**
+- Núcleo. `RunChanges.diff(record:round:path:inspector:)` usa o mesmo intervalo dos arquivos alterados (execução inteira ou rodada) e os mesmos estados (sem branch, sem commit, git indisponível). `DiffRows` monta as linhas da tela, separa o intervalo `@@ … @@` do contexto e corta em 5.000 linhas. 8 testes novos, 210 no total, verdes.
+- App (`App/Notchestra/Main/Diff/DiffView.swift`). Clicar num arquivo do painel abre o diff no lugar do terminal. O arquivo fica marcado no painel e um segundo clique fecha. Barra com "‹ Terminal" (Esc), nome e pasta, intervalo ("Todas as rodadas" ou "Rodada N") e +/−. Colunas com o número antigo e o novo, marcador + ou −, fundo verde nas linhas adicionadas e vermelho nas removidas. Mostra também cabeçalho de trecho e "No newline at end of file". Para binário, arquivo sem mudança na rodada, sem commit ou git indisponível aparece uma mensagem própria. Filtrar uma rodada na linha do tempo mantém o arquivo aberto e recarrega o diff.
+- Demo. `DemoDiffs` tem diffs escritos à mão e o painel pega deles a contagem +/−, para os números baterem.
+- Snapshots 15 a 19 (arquivo novo, rodada, vários trechos, binário, sem mudança na rodada), claro e escuro. Os anteriores foram gerados de novo.
+
+**Decisões**
+- O diff segue a aparência do sistema, como o editor do Xcode. O terminal continua sempre escuro.
+- Linhas longas quebram em vez de rolar na horizontal, porque o painel é estreito.
+- O diff só lê commits, igual ao painel.
+
+**Não verificado**
+- Clique, hover e Esc com mouse e teclado de verdade. Só conferi nos snapshots.
+
+**Próximo passo**
+- Passo 6, compositor de nova execução (outra sessão, prompt 05).

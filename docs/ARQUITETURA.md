@@ -249,6 +249,7 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 `Projects/`, sem UI.
 - `GitInspector`. `status()` (repositório, raiz, branch, se tem commits, arquivos sujos), `changedFiles(from:to:)` (`--numstat` e `--name-status`, `-z`, sem renames), `diff(from:to:path:)` com `FileDiff.parse` (hunks e números de linha) e `roundCommits(base:branch:)` (commits `notchestra: round N`). `GitInspector.range(round:...)` dá o intervalo de uma rodada ou da execução inteira.
 - `RunChanges.load(record:round:inspector:)`. Arquivos alterados da execução (base → branch) ou de uma rodada (commits `notchestra: round N`). Sem branch ainda dá `.notStarted`, rodada sem commit dá `.noCommit` e erro de git dá `.unavailable`. Só lê o que já foi commitado; a rodada em andamento aparece quando o executor termina.
+- `RunChanges.diff(record:round:path:inspector:)`. Diff de um arquivo no mesmo intervalo do `load`, com os mesmos estados. Arquivo que não mudou no intervalo dá um `FileDiff` sem hunks. `DiffRows` transforma o diff nas linhas que a tela desenha (cabeçalho de trecho separado do contexto, largura da coluna de números) e corta em 5.000 linhas, contando as que ficaram de fora.
 - `ProjectCheck.isNotchestraRepository`. Avisa quando a pasta escolhida é o próprio Notchestra.
 - `RecentProjects` em `recent-projects.json` (até 10, mais recente primeiro, completa com as pastas do histórico).
 - `RunTemplate` e `TemplateStore` em `templates.json` (`{"templates": [...]}`), mesmo nome substitui.

@@ -87,6 +87,37 @@ enum WindowSnapshots {
                 model.selectedRunId = "20261005-093011-a3f0"
                 model.terminal.selectedTab = .agent(agentId: "kiro", role: .executor)
             },
+            // Diff of a file created by the run: all green, line numbers on the new side only.
+            Screen(name: "15-diff-arquivo-novo") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.selectedFile = "fizzbuzz.py"
+            },
+            // Same file in round 2: the fix, red and green.
+            Screen(name: "16-diff-rodada") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.selectedRound = 2
+                model.selectedFile = "fizzbuzz.py"
+            },
+            // Live run, a modified file with two hunks and "No newline at end of file" (taller, to show both).
+            Screen(name: "17-diff-varios-trechos", size: CGSize(width: 1280, height: 1500)) { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+                model.selectedFile = "src/signup/validate.ts"
+            },
+            Screen(name: "18-diff-binario") { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+                model.selectedFile = "public/icons/error.png"
+            },
+            // The file did not change in the filtered round.
+            Screen(name: "19-diff-sem-mudanca-na-rodada") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.selectedRound = 2
+                model.selectedFile = "test_fizzbuzz.py"
+            },
         ]
     }
 
@@ -101,6 +132,7 @@ enum WindowSnapshots {
                 DemoFixtures.playLive(on: run)
                 let model = MainWindowModel(run: run)
                 model.changesProvider = DemoFixtures.changes
+                model.diffProvider = DemoDiffs.diff
                 screen.setup(model)
                 let view = MainWindow(model: model, managesDock: false)
                 let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")

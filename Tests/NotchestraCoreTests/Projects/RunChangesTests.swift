@@ -39,6 +39,55 @@ import Testing
         }
     }
 
+    @Test func diffOfAFileForTheRunAndForARound() async throws {
+        let f = try ReviewLoopFixture()
+        _ = try await f.run(f.config(), f.catalog(reviewerEnv: ["FAKE_APPROVE_AT": "2"]))
+        let record = try f.store.record(runId: runId)
+        let git = GitInspector(directory: f.repo.url, runner: TestSupport.runner())
+
+        guard case .diff(let whole) = await RunChanges.diff(record: record, round: nil, path: "fake-output.txt", inspector: git) else {
+            Issue.record("expected a diff for the whole run")
+            return
+        }
+        #expect(whole.path == "fake-output.txt")
+        #expect(whole.hunks.first?.lines.map(\.kind) == [.added, .added])
+        #expect(whole.additions == 2 && whole.deletions == 0)
+
+        guard case .diff(let second) = await RunChanges.diff(record: record, round: 2, path: "fake-output.txt", inspector: git) else {
+            Issue.record("expected a diff for round 2")
+            return
+        }
+        #expect(second.hunks.flatMap(\.lines).map(\.kind) == [.context, .added])
+        #expect(second.hunks.flatMap(\.lines).last?.newNumber == 2)
+
+        #expect(await RunChanges.diff(record: record, round: 3, path: "fake-output.txt", inspector: git) == .noCommit(round: 3))
+    }
+
+    @Test func diffOfAFileThatDidNotChangeIsEmpty() async throws {
+        let f = try ReviewLoopFixture()
+        _ = try await f.run(f.config(), f.catalog(reviewerEnv: ["FAKE_APPROVE_AT": "1"]))
+        let record = try f.store.record(runId: runId)
+        let git = GitInspector(directory: f.repo.url, runner: TestSupport.runner())
+        #expect(await RunChanges.diff(record: record, round: 1, path: "README.md", inspector: git)
+            == .diff(FileDiff(path: "README.md", isBinary: false, hunks: [])))
+    }
+
+    @Test func diffWithoutCheckpointOrBranch() async throws {
+        let f = try ReviewLoopFixture()
+        let git = GitInspector(directory: f.repo.url, runner: TestSupport.runner())
+        let notStarted = RunRecord(runId: runId, workflow: ReviewLoop.name, config: f.config(), startedAt: Date())
+        #expect(await RunChanges.diff(record: notStarted, round: nil, path: "a", inspector: git) == .notStarted)
+
+        let missing = RunRecord(
+            runId: runId, workflow: ReviewLoop.name, config: f.config(), startedAt: Date(),
+            branch: "notchestra/missing", baseCommit: try f.shell("git rev-parse HEAD")
+        )
+        guard case .unavailable = await RunChanges.diff(record: missing, round: nil, path: "a", inspector: git) else {
+            Issue.record("expected .unavailable")
+            return
+        }
+    }
+
     @Test func totalsIgnoreBinaryFiles() {
         let files = [
             ChangedFile(path: "a", status: .modified, additions: 3, deletions: 1),

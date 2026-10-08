@@ -39,11 +39,14 @@ struct ChangedFilesPanel: View {
             case .files(let files) where files.isEmpty:
                 PanelEmptyText(model.selectedRound == nil ? "Nenhum arquivo alterado desde o commit base." : "Nenhum arquivo alterado nesta rodada.")
             case .files(let files):
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(files) { file in
-                        ChangedFileRow(file: file)
+                        ChangedFileRow(file: file, isSelected: model.selectedFile == file.path) {
+                            model.toggleFile(file.path)
+                        }
                     }
                 }
+                .padding(.horizontal, -6)
             case .notStarted:
                 PanelEmptyText("A execução não chegou a criar o branch de trabalho.")
             case .noCommit(let round):
@@ -61,25 +64,41 @@ struct ChangedFilesPanel: View {
     }
 }
 
+/// One file; clicking it opens its diff in place of the terminal (clicking again closes it).
 private struct ChangedFileRow: View {
     let file: ChangedFile
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
 
     private var name: String { (file.path as NSString).lastPathComponent }
     private var folder: String { (file.path as NSString).deletingLastPathComponent }
 
     var body: some View {
+        Button(action: action) { label }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+            .help(isSelected ? "Fechar o diff de \(file.path)" : "Ver o diff de \(file.path)")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(file.path), \(statusTitle)")
+            .accessibilityValue(file.isBinary ? "binário" : "\(file.additions ?? 0) linhas adicionadas, \(file.deletions ?? 0) removidas")
+            .accessibilityHint(isSelected ? "Fecha o diff" : "Abre o diff do arquivo")
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var label: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                 .frame(width: 16)
-                .help(statusTitle)
             HStack(spacing: 4) {
                 Text(name)
                     .lineLimit(1)
                     .layoutPriority(1)
                 if !folder.isEmpty {
                     Text(folder)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
                         .lineLimit(1)
                         .truncationMode(.head)
                 }
@@ -89,14 +108,19 @@ private struct ChangedFileRow: View {
             if file.isBinary {
                 Text("binário")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
             } else {
-                LineCounts(additions: file.additions ?? 0, deletions: file.deletions ?? 0)
+                LineCounts(additions: file.additions ?? 0, deletions: file.deletions ?? 0, onAccent: isSelected)
             }
         }
-        .help(file.path)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(file.path), \(statusTitle)")
+        .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(isHovered ? 0.06 : 0)))
+        )
+        .contentShape(Rectangle())
     }
 
     private var symbol: String {
@@ -116,17 +140,19 @@ private struct ChangedFileRow: View {
     }
 }
 
-/// "+12 −3", green and red.
+/// "+12 −3", green and red. On the accent background of a selected row both turn white.
 struct LineCounts: View {
     let additions: Int
     let deletions: Int
+    var onAccent = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("+\(additions)").foregroundStyle(StatusColor.success)
-            Text("−\(deletions)").foregroundStyle(StatusColor.failure)
+            Text("+\(additions)").foregroundStyle(onAccent ? Color.white : StatusColor.success)
+            Text("−\(deletions)").foregroundStyle(onAccent ? Color.white.opacity(0.8) : StatusColor.failure)
         }
         .font(.system(.caption, design: .monospaced).weight(.medium))
+        .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(additions) linhas adicionadas, \(deletions) removidas")
     }

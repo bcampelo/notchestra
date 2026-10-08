@@ -31,16 +31,25 @@ final class MainWindowModel {
             guard selectedRunId != oldValue else { return }
             isComposing = false
             selectedRound = nil
+            selectedFile = nil
             terminal.selectedTab = nil
             loadSelected()
         }
     }
     /// Round picked in the timeline; nil shows the whole run.
     var selectedRound: Int?
+    /// File picked in "Arquivos alterados": its diff replaces the terminal. Kept when the round changes,
+    /// so the same file can be compared round by round.
+    var selectedFile: String?
     /// Reads the files changed by a run. Replaced by the demo, whose projects do not exist on disk.
     @ObservationIgnored var changesProvider: @Sendable (RunRecord, Int?) async -> RunChanges.Result = { record, round in
         let inspector = GitInspector(directory: URL(fileURLWithPath: record.config.workingDirectory))
         return await RunChanges.load(record: record, round: round, inspector: inspector)
+    }
+    /// Reads the diff of one file (whole run or round). Replaced by the demo.
+    @ObservationIgnored var diffProvider: @Sendable (RunRecord, Int?, String) async -> RunChanges.DiffResult = { record, round, path in
+        let inspector = GitInspector(directory: URL(fileURLWithPath: record.config.workingDirectory))
+        return await RunChanges.diff(record: record, round: round, path: path, inspector: inspector)
     }
     /// The composer (new run) replaces the detail column.
     var isComposing = false
@@ -132,6 +141,11 @@ final class MainWindowModel {
     /// Clicking the selected round again goes back to the whole run.
     func toggleRound(_ round: Int) {
         selectedRound = selectedRound == round ? nil : round
+    }
+
+    /// Clicking the open file again goes back to the terminal.
+    func toggleFile(_ path: String) {
+        selectedFile = selectedFile == path ? nil : path
     }
 
     /// Reads the run list from disk, off the main thread.

@@ -174,7 +174,11 @@ enum DemoFixtures {
     /// Changed files of the demo runs (their project folders do not exist). Same shape as `RunChanges.load`.
     nonisolated static func changes(record: RunRecord, round: Int?) async -> RunChanges.Result {
         func file(_ path: String, _ status: ChangedFile.Status, _ add: Int?, _ del: Int?) -> ChangedFile {
-            ChangedFile(path: path, status: status, additions: add, deletions: del)
+            // Files with a hand-written demo diff take their counts from it.
+            if let counts = DemoDiffs.counts(runId: record.runId, round: round, path: path) {
+                return ChangedFile(path: path, status: status, additions: counts.0, deletions: counts.1)
+            }
+            return ChangedFile(path: path, status: status, additions: add, deletions: del)
         }
         let byRound: [Int: [ChangedFile]]
         switch record.runId {
