@@ -270,6 +270,32 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `AppSettings` em `settings.json`. Atalho e se está ligado. Chave ausente usa o padrão e arquivo ilegível volta ao padrão.
 - `MainWindowRoute`. Para onde a janela vai quando é aberta de fora (ilha, atalho, barra de menu). `islandClick(state:)` abre a execução que a ilha mostra.
 
+### ReviewOnce (Fase 3.2)
+
+Roda só o revisor, uma vez, sobre as mudanças de uma pasta. É o "Mandar para revisão" das sessões interativas, onde o trabalho foi feito à mão.
+
+```swift
+struct ReviewOnceConfig: Codable, Sendable {
+    let reviewer: String
+    let workingDirectory: String
+    let task: String
+    let acceptanceCriteria: [String]
+    let scope: ReviewScope   // .uncommitted ou .commits(since: base)
+}
+```
+
+- Pré-condições (erro antes de `runStarted`, nada gravado): config válida (revisor e tarefa), revisor no catálogo, pasta existe, repositório git com commits. `.uncommitted` exige mudanças (incluindo arquivos não rastreados); `.commits(since:)` exige que o commit exista e tenha commits depois dele até HEAD. O base é guardado como hash completo.
+- Não cria branch nem commit e não muda nada na pasta.
+- Eventos: `runStarted("review-once")`, `roundStarted(1, 1)`, os do revisor, `verdict` e `runFinished`. Reprovar termina com `.maxRoundsReached` (a única rodada reprovou), que a UI mostra como "Reprovada". Mesma nova tentativa do review-loop quando o veredito vem fora do formato.
+- Prompt: o do revisor do review-loop, com "Task the developer worked on" e a linha de inspeção trocada por "Inspect the uncommitted changes (use git status and git diff HEAD, and read the untracked files)…" ou "Inspect the commits since {base} (use git log {base}..HEAD and git diff {base} HEAD)…". Sem critérios, aprova se as mudanças fazem o que a tarefa pede.
+- Logs em `~/Library/Application Support/Notchestra/reviews/<id>/` (`review.json` com config, HEAD, resultado, `detail` e veredito, `events.jsonl` e `round-01/`), fora do histórico de execuções.
+- `WorkflowSteps` (interno) tem o que os dois fluxos compartilham: rodar um agente emitindo os eventos e pedir o veredito ao revisor com uma nova tentativa.
+- `GitInspector.workingChanges()` (mudanças contra HEAD com não rastreados, que contam todas as linhas como adicionadas, binário sem contagem) e `recentCommits(limit:)` (`CommitSummary`).
+- `ReviewDraft` (Sessions/). Campos do painel: tarefa, critérios um por linha (com ou sem `-`), revisor (padrão: outro agente instalado que não o da sessão), escopo e commit base (padrão: o anterior ao mais novo). `blockers` e `makeConfig`.
+- `TypedInput` (Sessions/). Reconstrói as linhas enviadas na sessão a partir dos bytes digitados (ignora sequências de escape, Backspace apaga, Ctrl-U e Ctrl-C limpam, Return envia, Ctrl-J e colagem ficam na linha). `suggestedTask` junta os pedidos, sem comandos `/` nem respostas de uma palavra, e preenche a tarefa do painel. O texto que o app escreve no terminal não entra.
+
+No app, `SessionReviewModel` (um por sessão) lê o git, roda o `ReviewOnce` e guarda o `RunState`. `SessionReviewPanel` fica à direita do terminal, que continua usável durante a revisão.
+
 ### Sessões interativas (Fase 3.2)
 
 `Sessions/`, sem UI. O app desenha o terminal com o SwiftTerm (`docs/decisoes/0004`) em `App/Notchestra/Main/Sessions/`.

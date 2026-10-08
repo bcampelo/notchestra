@@ -9,13 +9,15 @@ import SwiftTerm
 final class SessionTerminal: NSObject {
     /// Hosted by `SessionTerminalView`; the terminal view fills it.
     let container = NSView()
-    private(set) var view: LocalProcessTerminalView
+    private(set) var view: InputTerminalView
     /// pid of the current process, 0 before the start.
     private(set) var pid: pid_t = 0
     private(set) var hasExited = true
 
     var onExit: ((SessionExit) -> Void)?
     var onTitle: ((String) -> Void)?
+    /// What the user typed (and pasted) in this launch, to suggest the review task.
+    private(set) var typed = TypedInput()
 
     /// Seconds between SIGTERM and SIGKILL when the session is closed.
     static let killGracePeriod: Duration = .seconds(3)
@@ -32,6 +34,7 @@ final class SessionTerminal: NSObject {
     @discardableResult
     func start(_ launch: SessionLaunch) -> Bool {
         if pid != 0 { replaceView() }
+        typed = TypedInput()
         hasExited = false
         view.startProcess(
             executable: launch.executable, args: launch.arguments, environment: launch.environment,
@@ -69,8 +72,11 @@ final class SessionTerminal: NSObject {
     // MARK: Input
 
     /// Writes `text` to the program as if typed. Must run on the main thread (SwiftTerm contract).
+    /// Not recorded in `typed`: it was written by the app, not by the user.
     func send(_ text: String) {
+        view.recordsInput = false
         view.send(txt: text)
+        view.recordsInput = true
     }
 
     /// The program asked for bracketed paste (`ESC[?2004h`): pasted text is not taken as typed keys.
@@ -94,8 +100,9 @@ final class SessionTerminal: NSObject {
         install(view)
     }
 
-    private func install(_ view: LocalProcessTerminalView) {
+    private func install(_ view: InputTerminalView) {
         view.processDelegate = self
+        view.onInput = { [weak self] bytes in self?.typed.feed(bytes) }
         view.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(view)
         NSLayoutConstraint.activate([
@@ -108,8 +115,8 @@ final class SessionTerminal: NSObject {
         container.layer?.backgroundColor = TerminalStyle.background.cgColor
     }
 
-    private static func makeView() -> LocalProcessTerminalView {
-        let view = LocalProcessTerminalView(frame: CGRect(x: 0, y: 0, width: 800, height: 500))
+    private static func makeView() -> InputTerminalView {
+        let view = InputTerminalView(frame: CGRect(x: 0, y: 0, width: 800, height: 500))
         view.font = TerminalStyle.sessionFont
         view.nativeBackgroundColor = TerminalStyle.background
         view.nativeForegroundColor = TerminalStyle.text
@@ -120,6 +127,17 @@ final class SessionTerminal: NSObject {
         // Like Terminal.app: Option types the characters of the keyboard layout.
         view.optionAsMetaKey = false
         return view
+    }
+}
+
+/// Terminal view that reports the bytes the user sends to the program (keys and pastes).
+final class InputTerminalView: LocalProcessTerminalView {
+    var onInput: ((ArraySlice<UInt8>) -> Void)?
+    var recordsInput = true
+
+    override func send(source: SwiftTerm.TerminalView, data: ArraySlice<UInt8>) {
+        if recordsInput { onInput?(data) }
+        super.send(source: source, data: data)
     }
 }
 

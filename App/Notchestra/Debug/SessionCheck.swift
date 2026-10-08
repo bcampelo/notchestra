@@ -22,7 +22,11 @@ enum SessionCheck {
         let projectPath = NotchestraPaths.resolve(project.path).path
 
         let script = repo.appendingPathComponent("Tests/Fixtures/fake-interactive.sh").path
+        let reviewerScript = repo.appendingPathComponent("Tests/Fixtures/fake-reviewer.sh").path
+        let reviewerState = fixture.root.appendingPathComponent("reviewer-state").path
         let catalog = AgentCatalog(agents: [
+            AgentDefinition(id: "rev", name: "Fake reviewer", executable: reviewerScript, arguments: ["{prompt}"], timeoutSeconds: 20,
+                            environment: ["FAKE_STATE_FILE": reviewerState, "FAKE_APPROVE_AT": "2"]),
             AgentDefinition(id: "fake", name: "Fake", executable: script, arguments: ["{prompt}"], timeoutSeconds: 10,
                             interactiveArguments: ["--hello", "two words"]),
             AgentDefinition(id: "gone", name: "Gone", executable: "notchestra-missing-cli", arguments: ["{prompt}"], timeoutSeconds: 10),
@@ -38,6 +42,16 @@ enum SessionCheck {
         sessions.availabilityProvider = { catalog in
             AgentAvailability.check(catalog, searchPath: "/usr/bin:/bin")
         }
+        let path = "/usr/bin:/bin:/usr/sbin:/sbin"
+        let runner = AgentRunner(path: { path })
+        let reviews = RunStore(root: fixture.root.appendingPathComponent("reviews"))
+        sessions.configureReview = { review in
+            review.folderProvider = { await SessionReviewModel.readFolder($0, runner: runner) }
+            review.availabilityProvider = { AgentAvailability.check($0, searchPath: path) }
+            review.contextProvider = { RunContext(agents: $0, runner: runner, store: reviews) }
+        }
+        shell("git init -q -b main && git config user.name Test && git config user.email t@example.com"
+            + " && echo hi > README.md && git add -A && git commit -q -m init", in: projectPath)
 
         // New session form, keyboard: ⌘↩ opens it.
         model.sidebarSelection = .newSession
@@ -78,6 +92,38 @@ enum SessionCheck {
         window = makeWindow(model)
         expect("reopening the window shows the same terminal", terminal.container.window === window && text(terminal).contains("got: hello"))
 
+        // Mandar para revisão: the panel with the changes, the typed task, and the reviewer run once.
+        type("add a greeting file", in: window)
+        press(keyCode: 36, characters: "\r", in: window)
+        shell("echo hello > greeting.txt", in: projectPath)
+        click("review-toggle", in: window)
+        let review = sessions.reviews[id]
+        expect("“Mandar para revisão” opens the panel", review != nil && sessions.isReviewPanelOpen(id))
+        // "hello" (one word) and the text the app sent ("still here") are not requests.
+        expect("the task comes from what was typed in the session", review?.draft.task == "add a greeting file")
+        if review?.draft.task != "add a greeting file" { print("  task: \(review?.draft.task ?? "-")") }
+        expect("the panel lists the uncommitted files with +/-", waitUntil {
+            review?.folder?.changes.map(\.path) == ["greeting.txt"] && review?.folder?.changes.first?.additions == 1
+        })
+        expect("the reviewer defaults to an agent other than the session's", review?.draft.reviewer == "rev")
+        _ = waitUntil { review?.availability["rev"] != nil }
+        click("review-start", in: window)
+        expect("“Revisar” runs only the reviewer, once, and shows the verdict", waitUntil {
+            review?.phase == .done && review?.verdict?.approved == false
+        } && (try? String(contentsOfFile: reviewerState, encoding: .utf8))?.hasPrefix("1") == true)
+        expect("the review leaves the folder as it was", shell("git status --porcelain", in: projectPath) == "?? greeting.txt")
+        click("review-again", in: window)
+        review?.draft.scopeKind = .commits
+        shell("git add -A && git commit -q -m greeting", in: projectPath)
+        review?.refresh()
+        expect("“Commits desde…” picks the commit before the newest as base", waitUntil {
+            review?.commitsAfterBase.map(\.subject) == ["greeting"]
+        })
+        click("review-start", in: window)
+        expect("reviewing commits since the base shows the new verdict", waitUntil { review?.phase == .done && review?.verdict?.approved == true })
+        click("review-toggle", in: window)
+        expect("the button closes the panel again", !sessions.isReviewPanelOpen(id))
+
         // The agent exits with a code.
         let firstPid = terminal.pid
         terminal.send("exit 3\r")
@@ -115,6 +161,38 @@ enum SessionCheck {
         return finish()
     }
 
+    @discardableResult
+    private static func shell(_ command: String, in directory: String) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", command]
+        process.currentDirectoryURL = URL(fileURLWithPath: directory)
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try? process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func click(_ id: String, in window: NSWindow) {
+        settle(0.3)
+        guard let frame = CheckAnchors.frames[id], let host = window.contentView else {
+            print("  control not found: \(id)")
+            return
+        }
+        let location = host.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(
+                with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )
+            if let event { NSApp.postEvent(event, atStart: false) }
+        }
+        settle()
+    }
+
     private static func finish() -> Int32 {
         print(failures == 0 ? "OK: all session checks passed" : "FAILED: \(failures) step(s)")
         return failures == 0 ? 0 : 1
@@ -145,7 +223,7 @@ enum SessionCheck {
     }
 
     private static let keyCodes: [Character: UInt16] = [
-        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, " ": 49, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
         "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
     ]
 

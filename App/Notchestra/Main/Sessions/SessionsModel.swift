@@ -23,6 +23,13 @@ final class SessionsModel {
     /// Branch of each session folder (nil: not a repository or detached HEAD).
     private(set) var branches: [UUID: String] = [:]
 
+    /// Sessions whose review panel is open.
+    private(set) var reviewPanels = Set<UUID>()
+    /// "Mandar para revisão" of each session, created when the panel first opens.
+    private(set) var reviews: [UUID: SessionReviewModel] = [:]
+    /// Lets the demo and the debug check replace the review providers.
+    @ObservationIgnored var configureReview: ((SessionReviewModel) -> Void)?
+
     @ObservationIgnored private(set) var terminals: [UUID: SessionTerminal] = [:]
     /// Sessions waiting for the old process to end before starting again.
     @ObservationIgnored private var pendingRestarts = Set<UUID>()
@@ -155,6 +162,34 @@ final class SessionsModel {
         terminals[id]?.stop()
     }
 
+    // MARK: Review
+
+    func isReviewPanelOpen(_ id: UUID) -> Bool { reviewPanels.contains(id) }
+
+    /// Opens or closes the review panel of a session.
+    func toggleReview(_ id: UUID) {
+        if reviewPanels.contains(id) {
+            reviewPanels.remove(id)
+        } else {
+            openReview(id)
+        }
+    }
+
+    @discardableResult
+    func openReview(_ id: UUID) -> SessionReviewModel? {
+        guard let session = list[id] else { return nil }
+        let review = reviews[id] ?? {
+            let review = SessionReviewModel(sessionId: id, directory: session.workingDirectory, sessionAgent: session.agentId)
+            review.catalogProvider = { [weak self] in self?.catalog }
+            configureReview?(review)
+            reviews[id] = review
+            return review
+        }()
+        reviewPanels.insert(id)
+        review.prepare(suggestedTask: terminals[id]?.typed.suggestedTask ?? "")
+        return review
+    }
+
     /// Removes the session from the sidebar, stopping it first. Returns the session to select next.
     func close(_ id: UUID) -> UUID? {
         pendingRestarts.remove(id)
@@ -165,6 +200,9 @@ final class SessionsModel {
         }
         terminals[id] = nil
         branches[id] = nil
+        reviews[id]?.close()
+        reviews[id] = nil
+        reviewPanels.remove(id)
         return list.remove(id)
     }
 

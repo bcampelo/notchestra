@@ -229,6 +229,22 @@ enum WindowSnapshots {
                 model.sessions.draft = NewSessionDraft(agentId: "kiro", directory: "\(DemoFixtures.home)/api-pagamentos")
                 model.sidebarSelection = .newSession
             },
+            // Mandar para revisão: uncommitted files, task typed in the session, criteria and reviewer.
+            Screen(name: "05-revisao-painel", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoSessions.showReview(model, .editing)
+            },
+            Screen(name: "06-revisao-commits", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoSessions.showReview(model, .commits)
+            },
+            Screen(name: "07-revisao-rodando", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoSessions.showReview(model, .reviewing)
+            },
+            Screen(name: "08-revisao-reprovada", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoSessions.showReview(model, .rejected)
+            },
+            Screen(name: "09-revisao-revisor-falhou", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoSessions.showReview(model, .failed)
+            },
         ]
     }
 
@@ -365,7 +381,7 @@ enum WindowSnapshots {
             }
         }
         // SwiftTerm draws in `draw(_:)`, which the layer pass leaves blank: draw the terminals directly.
-        for terminal in views(in: view, named: "LocalProcessTerminalView") {
+        for terminal in views(in: view, named: "InputTerminalView") {
             drawDirectly(terminal, in: view, context: context)
         }
         // Toolbar items sit next to their glass platter, not inside it: draw them again on top.

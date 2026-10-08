@@ -10,7 +10,8 @@ struct SessionHeaderView: View {
     let executable: String?
     let onRestart: () -> Void
     let onStop: () -> Void
-    var canReview = true
+    /// The review panel is open: the button shows as pressed.
+    var isReviewOpen = false
     let onReview: () -> Void
 
     private var folder: URL { URL(fileURLWithPath: session.workingDirectory, isDirectory: true) }
@@ -81,10 +82,10 @@ struct SessionHeaderView: View {
             .disabled(!session.canStop)
             .help("Encerrar o processo do agente")
             Button(action: onReview) {
-                Label("Mandar para revisão", systemImage: "checkmark.seal")
+                Label("Mandar para revisão", systemImage: isReviewOpen ? "checkmark.seal.fill" : "checkmark.seal")
             }
-            .disabled(!canReview)
-            .help("Rodar um revisor uma vez sobre as mudanças da pasta")
+            .checkAnchor("review-toggle")
+            .help(isReviewOpen ? "Fechar o painel de revisão" : "Rodar um revisor uma vez sobre as mudanças da pasta")
         }
         .controlSize(.regular)
         .fixedSize()

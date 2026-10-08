@@ -54,6 +54,36 @@ public struct GitInspector: Sendable {
         return ChangedFile.parse(numstat: numstat, nameStatus: nameStatus)
     }
 
+    /// Uncommitted changes against HEAD: staged, unstaged and untracked files, with +/- counts.
+    /// Untracked files count every line as added (nil for binary files).
+    public func workingChanges() async throws -> [ChangedFile] {
+        let numstat = try await git.runRaw(["diff", "--numstat", "-z", "--no-renames", "HEAD", "--"])
+        let nameStatus = try await git.runRaw(["diff", "--name-status", "-z", "--no-renames", "HEAD", "--"])
+        var files = ChangedFile.parse(numstat: numstat, nameStatus: nameStatus)
+        let untracked = try await git.runRaw(["ls-files", "--others", "--exclude-standard", "-z"])
+            .split(separator: "\0", omittingEmptySubsequences: true).map(String.init)
+        let root = URL(fileURLWithPath: (try? await git.run(["rev-parse", "--show-toplevel"])) ?? directory.path)
+        for path in untracked {
+            let lines = Self.lineCount(of: root.appendingPathComponent(path))
+            files.append(ChangedFile(path: path, status: .added, additions: lines, deletions: lines.map { _ in 0 }))
+        }
+        return files.sorted { $0.path < $1.path }
+    }
+
+    /// Lines of a text file; nil for binary (a NUL byte in the first 8 KB) or unreadable files.
+    static func lineCount(of url: URL) -> Int? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        if data.prefix(8192).contains(0) { return nil }
+        let newlines = data.reduce(0) { $1 == 0x0A ? $0 + 1 : $0 }
+        return newlines + (data.last.map { $0 == 0x0A ? 0 : 1 } ?? 0)
+    }
+
+    /// Latest commits of HEAD, newest first (the base commit picker of "Mandar para revisão").
+    public func recentCommits(limit: Int = 30) async throws -> [CommitSummary] {
+        let log = try await git.runRaw(["log", "-n", String(limit), "--format=%H%x1f%h%x1f%s%x1f%cI%x1e"])
+        return CommitSummary.parse(log)
+    }
+
     /// Unified diff of one file between two commits.
     public func diff(from base: String, to head: String, path: String) async throws -> FileDiff {
         let text = try await git.runRaw(["diff", "--no-color", "--no-renames", "--no-ext-diff", base, head, "--", path])

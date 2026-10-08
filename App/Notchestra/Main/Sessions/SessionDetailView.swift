@@ -16,14 +16,21 @@ struct SessionDetailView: View {
                 executable: sessions.agent(of: session)?.executable,
                 onRestart: { sessions.restart(session.id) },
                 onStop: { sessions.stop(session.id) },
-                canReview: false, // The review panel comes in the next step.
-                onReview: {}
+                isReviewOpen: sessions.isReviewPanelOpen(session.id),
+                onReview: { sessions.toggleReview(session.id) }
             )
             Divider()
-            ZStack {
-                Color(nsColor: TerminalStyle.background)
-                if let terminal = sessions.terminals[session.id] {
-                    SessionTerminalView(terminal: terminal)
+            HStack(spacing: 0) {
+                ZStack {
+                    Color(nsColor: TerminalStyle.background)
+                    if let terminal = sessions.terminals[session.id] {
+                        SessionTerminalView(terminal: terminal)
+                    }
+                }
+                if sessions.isReviewPanelOpen(session.id), let review = sessions.reviews[session.id] {
+                    Divider()
+                    SessionReviewPanel(review: review) { sessions.toggleReview(session.id) }
+                        .transition(.move(edge: .trailing))
                 }
             }
         }

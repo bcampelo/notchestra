@@ -33,6 +33,11 @@ enum DemoSessions {
             terminal.feed(session.agentId == "kiro" ? kiroScreen : claudeScreen)
         }
 
+        sessions.configureReview = { review in
+            review.availabilityProvider = { _ in availability }
+            review.folderProvider = { _ in demoFolder(now: now) }
+        }
+
         var claude = TerminalSession(id: claudeId, agentId: "claude", agentName: "Claude Code",
                                      workingDirectory: "\(home)/site-pessoal", at: now.addingTimeInterval(-754))
         claude.started(claudeLaunch)
@@ -51,6 +56,67 @@ enum DemoSessions {
         exited.ended(.exited(code: 1), at: now.addingTimeInterval(-3_600))
         sessions.addDemo(exited, branch: "main")
         sessions.terminals[exitedId]?.feed(exitedScreen)
+    }
+
+    nonisolated static func demoFolder(now: Date) -> SessionReviewModel.FolderChanges {
+        SessionReviewModel.FolderChanges(
+            isRepository: true,
+            changes: [
+                ChangedFile(path: "src/components/Header.astro", status: .modified, additions: 14, deletions: 2),
+                ChangedFile(path: "src/components/ThemeToggle.astro", status: .added, additions: 27, deletions: 0),
+                ChangedFile(path: "src/scripts/theme.ts", status: .added, additions: 31, deletions: 0),
+                ChangedFile(path: "public/icons/moon.png", status: .added, additions: nil, deletions: nil),
+            ],
+            commits: [
+                CommitSummary(hash: "9f2c1a7e", shortHash: "9f2c1a7", subject: "Add theme tokens", date: now.addingTimeInterval(-1_800)),
+                CommitSummary(hash: "41b07d3c", shortHash: "41b07d3", subject: "Split header into components", date: now.addingTimeInterval(-7_200)),
+                CommitSummary(hash: "e88a0b12", shortHash: "e88a0b1", subject: "Initial site", date: now.addingTimeInterval(-86_400)),
+            ]
+        )
+    }
+
+    static let task = "Add a dark mode toggle to the header that remembers the choice"
+
+    /// Opens the review panel of the Claude session in a given state (snapshots).
+    static func showReview(_ model: MainWindowModel, _ state: ReviewDemo, now: Date = Date()) {
+        model.sidebarSelection = .session(claudeId)
+        guard let review = model.sessions.openReview(claudeId) else { return }
+        review.draft = ReviewDraft(
+            task: task, criteriaText: "Follows the system setting by default\nChoice survives a reload",
+            reviewer: "kiro", scopeKind: state == .commits ? .commits : .uncommitted
+        )
+        let verdictReject = Verdict(approved: false, summary: "The toggle works, but the stored choice is read after the first paint.", issues: [
+            Verdict.Issue(severity: .high, description: "The page flashes light before switching to dark on reload.", file: "src/scripts/theme.ts"),
+            Verdict.Issue(severity: .medium, description: "The toggle has no accessible label.", file: "src/components/ThemeToggle.astro"),
+            Verdict.Issue(severity: .low, description: "Unused CSS variable --header-shadow."),
+        ])
+        let start = now.addingTimeInterval(-48)
+        let begin: [RunEvent] = [
+            .runStarted(runId: "demo-review", workflow: ReviewOnce.name), .roundStarted(round: 1, maxRounds: 1),
+            .agentStarted(agentId: "kiro", role: .reviewer),
+            .agentOutput(agentId: "kiro", line: "Reading src/scripts/theme.ts"),
+            .agentOutput(agentId: "kiro", line: "Running git diff HEAD"),
+            .agentOutput(agentId: "kiro", line: "Checking the stored value on reload…"),
+        ]
+        switch state {
+        case .editing, .commits:
+            break
+        case .reviewing:
+            review.playDemo(begin, at: start)
+        case .rejected:
+            review.playDemo(begin + [
+                .agentFinished(agentId: "kiro", exitCode: 0, duration: .seconds(48)),
+                .verdict(round: 1, verdictReject), .runFinished(.maxRoundsReached),
+            ], at: start)
+        case .failed:
+            review.playDemo(begin + [
+                .agentFinished(agentId: "kiro", exitCode: 1, duration: .seconds(3)), .runFinished(.reviewerFailed),
+            ], at: start)
+        }
+    }
+
+    enum ReviewDemo {
+        case editing, commits, reviewing, rejected, failed
     }
 
     private static let esc = "\u{1B}"
