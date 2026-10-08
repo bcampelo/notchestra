@@ -338,6 +338,20 @@ No app, `SessionsModel` (dono das sessões, vive o app inteiro) e `SessionTermin
 
 No app (`App/Notchestra/Usage/`), `UsageModel` (um por app, dono do `UsageBoard`) lê os arquivos a cada minuto em segundo plano e os comandos só quando os limites aparecem na tela (sidebar, compositor, ilha, janela que volta para a frente), no máximo a cada 10 min. "Atualizar limites" no menu de contexto força a leitura. Sem o modelo do app (snapshots e verificações de debug) nada é lido (`UsageModel.inert()`). Seção "Limites" no fim da sidebar (janela mais usada de cada agente, `UsageBar`), ilha com todas as janelas (`IslandLimitsView`) e aviso no compositor (`UsageAlert`, texto em `UsageText`). O ponteiro no notch é visto por monitores de `mouseMoved` (global e local, sem permissão de Acessibilidade) em `NotchPointerWatcher`: 0,25 s parado no notch para abrir, 0,4 s fora para soltar. Só em telas com notch.
 
+## Orquestra (Fase 4)
+
+Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/NotchestraCore/Orchestra/`, sem UI.
+
+### Partitura e maestro
+
+- `Score` (pedido, resumo, `tasks`) e `ScoreTask` (`id`, `title`, `description`, `criteria`, `dependsOn`, `kind` em `TaskKind`, `complexity` 1 a 3, `files`, `agent` sugerido pelo maestro, e `executor`, `reviewer` e `reason`, preenchidos pelo roteador). Campos opcionais faltando no JSON do maestro viram listas vazias, `code` e complexidade 2.
+- `Score.problems` (`ScoreProblem`): sem tarefas, id vazio ou repetido, título vazio, complexidade fora de 1...3, dependência inexistente ou de si mesma, ciclo (com o caminho). `depths` dá a coluna de cada tarefa na tela e `topologicalOrder` a ordem de merge (dependências antes, ordem do plano no empate).
+- `ScoreParser`. Último bloco `<<<NOTCHESTRA_SCORE ... NOTCHESTRA_SCORE>>>`, JSON `{"summary", "tasks": [...]}`, e valida. Plano inválido também é erro de formato.
+- `ProjectContext.gather`. `git ls-files` (até 300) e o começo (4.000 caracteres) de README.md e AGENTS.md (CLAUDE.md só sem AGENTS.md).
+- `MaestroPrompts.plan`. Pedido, arquivos, guias, agentes disponíveis (id, nome, modelo) e regras: critérios verificáveis, `dependsOn` só quando precisa, tarefas paralelas sem os mesmos arquivos, 1 a 8 tarefas, não alterar arquivos.
+- `Maestro.plan`. Roda o agente na pasta do projeto entre snapshots do `WorkspaceGuard` (maestro que altera arquivos falha e tem as mudanças desfeitas). Bloco ausente, JSON quebrado ou plano inválido ganham uma nova tentativa com o erro; depois disso `.invalid`. Agente que falha ou responde vazio dá `.failed`. Devolve as tentativas (prompt, texto, saída crua) para os logs.
+- `Tests/Fixtures/fake-planner.sh`. Plano padrão de 3 tarefas (t1 e t2 independentes, t3 depende das duas), `FAKE_SCORE`, `FAKE_BROKEN_CALLS`, `FAKE_PROMPT_FILE`, `FAKE_SIDE_EFFECT`.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`

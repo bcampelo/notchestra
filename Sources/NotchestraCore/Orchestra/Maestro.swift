@@ -1,0 +1,154 @@
+import Foundation
+
+/// The planning agent. Asks for a score and retries once when the block is missing, broken or
+/// describes a plan that cannot run. Runs in the project folder between `WorkspaceGuard` snapshots:
+/// the maestro must not change the project, and anything it changes is undone.
+public struct Maestro: Sendable {
+    public let agent: AgentDefinition
+    let runner: AgentRunner
+
+    public init(agent: AgentDefinition, runner: AgentRunner = AgentRunner()) {
+        self.agent = agent
+        self.runner = runner
+    }
+
+    /// One call to the maestro, kept for the logs.
+    public struct Attempt: Sendable, Equatable {
+        public let prompt: String
+        public let text: String
+        public let raw: String?
+    }
+
+    public enum Outcome: Sendable, Equatable {
+        case score(Score)
+        /// The agent failed (exit != 0, timeout, not found, empty answer, changed files).
+        case failed(String)
+        /// No valid block even after the retry.
+        case invalid(String)
+    }
+
+    public struct Result: Sendable, Equatable {
+        public let outcome: Outcome
+        public let attempts: [Attempt]
+    }
+
+    /// Plans `request`. `onOutput` gets the maestro's live output (stderr and text agents' stdout).
+    public func plan(
+        request: String, directory: URL, context: ProjectContext, agents: [AgentDefinition],
+        onOutput: (@Sendable (AgentOutputLine) -> Void)? = nil
+    ) async throws -> Result {
+        let prompt = MaestroPrompts.plan(
+            request: request, workingDirectory: directory.path, context: context, agents: agents
+        )
+        let result = try await ask(
+            prompt: prompt, directory: directory, label: "Maestro '\(agent.id)'", what: "a valid score",
+            onOutput: onOutput,
+            parse: { text -> Swift.Result<Score, ScoreParser.ParseError> in
+                do throws(ScoreParser.ParseError) {
+                    return .success(try ScoreParser.parse(text, request: request))
+                } catch {
+                    return .failure(error)
+                }
+            },
+            retry: { MaestroPrompts.planRetry(original: prompt, error: $0) }
+        )
+        switch result.0 {
+        case .value(let score): return Result(outcome: .score(score), attempts: result.1)
+        case .failed(let detail): return Result(outcome: .failed(detail), attempts: result.1)
+        case .invalid(let detail): return Result(outcome: .invalid(detail), attempts: result.1)
+        }
+    }
+
+    enum Answer<T: Sendable>: Sendable {
+        case value(T)
+        case failed(String)
+        case invalid(String)
+    }
+
+    /// Runs the maestro with one retry when `parse` fails. Shared by planning and the final review.
+    func ask<T: Sendable, E: Error & CustomStringConvertible>(
+        prompt: String, directory: URL, label: String, what: String,
+        onOutput: (@Sendable (AgentOutputLine) -> Void)?,
+        parse: (String) -> Swift.Result<T, E>,
+        retry: (E) -> String
+    ) async throws -> (Answer<T>, [Attempt]) {
+        var attempts: [Attempt] = []
+        var current = prompt
+        var lastError: E?
+        for attempt in 1...2 {
+            let run = try await guardedRun(current, directory: directory, onOutput: onOutput)
+            attempts.append(Attempt(prompt: current, text: run.text, raw: run.raw))
+            if let failure = run.failure {
+                return (.failed("\(label) \(failure)"), attempts)
+            }
+            if run.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return (.failed("\(label) answered with nothing" + (run.reason.map { ": \($0)" } ?? ".")), attempts)
+            }
+            switch parse(run.text) {
+            case .success(let value): return (.value(value), attempts)
+            case .failure(let error):
+                lastError = error
+                if attempt == 1 { current = retry(error) }
+            }
+        }
+        return (.invalid("\(label) did not return \(what), even after a retry: \(lastError.map(\.description) ?? "")"), attempts)
+    }
+
+    private struct Run {
+        let text: String
+        let raw: String?
+        let failure: String?
+        let reason: String?
+    }
+
+    private func guardedRun(
+        _ prompt: String, directory: URL, onOutput: (@Sendable (AgentOutputLine) -> Void)?
+    ) async throws -> Run {
+        let workspace = WorkspaceGuard(git: Git(runner: runner, directory: directory))
+        let snapshot = try await workspace.snapshot()
+        let run: Run
+        do {
+            run = try await runOnce(prompt, directory: directory, onOutput: onOutput)
+        } catch {
+            if let snapshot { _ = try? await Task.detached { try await workspace.restore(snapshot) }.value }
+            throw error
+        }
+        guard let snapshot else { return run }
+        let report = try await Task.detached { try await workspace.restore(snapshot) }.value
+        if report.isClean { return run }
+        let paths = report.changes.map { "\($0.path) (\($0.kind.rawValue))" }
+        let what = paths.isEmpty ? "moved HEAD or changed the index" : "changed files: " + paths.joined(separator: ", ")
+        return Run(text: run.text, raw: run.raw, failure: "\(what). Its changes were undone.", reason: nil)
+    }
+
+    private func runOnce(
+        _ prompt: String, directory: URL, onOutput: (@Sendable (AgentOutputLine) -> Void)?
+    ) async throws -> Run {
+        let isJSON = if case .json = agent.output { true } else { false }
+        do {
+            let result = try await runner.run(agent, prompt: prompt, workingDirectory: directory) { line in
+                if isJSON && line.stream == .stdout { return }
+                onOutput?(line)
+            }
+            if isJSON {
+                for line in result.text.split(separator: "\n", omittingEmptySubsequences: false) {
+                    onOutput?(AgentOutputLine(stream: .stdout, text: String(line)))
+                }
+            }
+            var failure: String?
+            if result.failed {
+                let base = result.exitCode != 0 ? "exited with code \(result.exitCode)" : "reported an error"
+                failure = base + (result.failureMessage.map { ": \($0)" } ?? ".")
+            }
+            return Run(text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage)
+        } catch let error as AgentRunnerError {
+            let failure: String
+            switch error {
+            case .timedOut(_, let seconds, _): failure = "timed out after \(seconds) s."
+            case .executableNotFound(let name): failure = "could not start: '\(name)' not found in PATH."
+            case .launchFailed(_, let reason): failure = "could not start: \(reason)."
+            }
+            return Run(text: "", raw: nil, failure: failure, reason: nil)
+        }
+    }
+}
