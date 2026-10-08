@@ -55,3 +55,28 @@ cd ~/Projetos/Notchestra && swift build
   --criteria "fizzbuzz.py exists and handles multiples of 3, 5 and 15" \
   --criteria "test_fizzbuzz.py covers the three cases"
 ```
+
+---
+
+## 2026-10-07 · Teste real da Fase 1 (Breno + Claude)
+
+**Resultado**
+- Execução `20261007-180033-1109`, kiro → claude, aprovada na rodada 1. Kiro levou 21 s, Claude levou 2 min 27 s.
+- Fase 1 concluída.
+
+**Problemas encontrados no teste**
+1. Na primeira tentativa a sessão do Claude Code estava expirada. O Notchestra só mostrou "exited with code 1". O motivo estava no campo `result` do JSON (`Failed to authenticate...`).
+2. Com `-v`, a saída de agentes com `output.format = json` aparece como uma linha enorme de JSON cru. Deveria mostrar só o texto extraído (`textPath`).
+3. O revisor teve comandos negados (`permission_denials` no JSON) e não conseguiu rodar `python3 fizzbuzz.py`. Revisou lendo o código. A lista `--allowedTools` precisa ser ajustável por projeto.
+4. O checkpoint `git add -A` commitou `__pycache__/*.pyc` porque a pasta de teste não tinha `.gitignore`.
+5. A revisão do Claude custou cerca de US$ 0,34 em tokens (valor de tabela), bem mais que a execução. Reforça usar um revisor mais barato na primeira passada (agy, ou Claude com `--model sonnet`).
+
+**Backlog derivado**
+- Mostrar o motivo da falha quando o agente devolve JSON com `is_error` ou mensagem de erro (item 1). Fazer antes da Fase 2.
+- Em `-v`, imprimir o texto extraído para agentes JSON (item 2). Fazer antes da Fase 2.
+- Comando `notchestra agents check` que testa se cada agente está instalado e logado. Fase 3.
+- Mostrar `permission_denials` do Claude como aviso no resultado. Fase 3.
+- Permissões do revisor por projeto. Fase 3.
+
+**Próximo passo**
+- Kiro executa `docs/prompts/04-kiro-fase-2.md`, começando pelos dois itens marcados "antes da Fase 2".
