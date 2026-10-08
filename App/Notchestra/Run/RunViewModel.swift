@@ -71,6 +71,13 @@ final class RunViewModel {
         }
     }
 
+    /// Debug demo: agents given directly instead of read from agents.json.
+    func setCatalog(_ catalog: AgentCatalog) {
+        self.catalog = catalog
+        catalogError = nil
+        setAgentNames(Dictionary(catalog.agents.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }))
+    }
+
     /// Starts a review loop. Precondition errors end as `.failed` (shown by the composer, not the notch).
     func start(_ config: ReviewLoopConfig) {
         guard !state.isActive, let catalog else { return }

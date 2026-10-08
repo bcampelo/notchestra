@@ -6,7 +6,7 @@ struct NotchestraApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent(viewModel: appDelegate.viewModel)
+            MenuBarContent(viewModel: appDelegate.viewModel, mainModel: appDelegate.mainModel)
         } label: {
             Image(systemName: appDelegate.viewModel.state.isActive ? "music.quarternote.3" : "music.note")
                 .accessibilityLabel("Notchestra")
@@ -17,13 +17,6 @@ struct NotchestraApp: App {
         }
         .defaultSize(width: 1280, height: 820)
         .commands { MainCommands(model: appDelegate.mainModel) }
-
-        Window("Nova execução", id: NewRunView.windowID) {
-            NewRunView(viewModel: appDelegate.viewModel)
-        }
-        .windowResizability(.contentSize)
-        .windowStyle(.titleBar)
-        .defaultPosition(.center)
 
         Settings {
             SettingsView()
@@ -41,6 +34,7 @@ struct MainCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Nova execução") {
                 openWindow(id: MainWindow.windowID)
+                NSApp.activate(ignoringOtherApps: true)
                 model.compose()
             }
             .keyboardShortcut("n")

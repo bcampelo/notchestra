@@ -254,6 +254,14 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `RecentProjects` em `recent-projects.json` (até 10, mais recente primeiro, completa com as pastas do histórico).
 - `RunTemplate` e `TemplateStore` em `templates.json` (`{"templates": [...]}`), mesmo nome substitui.
 
+### Compositor (Fase 3)
+
+`Composer/`, sem UI.
+- `RunComposer`. Campos da nova execução (pasta, tarefa, critérios como lista com sempre uma linha, executor, revisor, rodadas). Adicionar, remover e colar uma lista que vira uma linha por item. Carregar e gerar `RunTemplate`. `blockers(...)` diz por que não dá para iniciar (execução em andamento, campos vazios, pasta ainda sendo verificada, pasta suja, sem commits, não é repositório, não existe, agente não encontrado) e `warnings(...)` avisa quando é o próprio Notchestra. `makeConfig` só devolve a config sem bloqueios.
+- `ProjectReadiness`. Estado da pasta escolhida a partir do `GitInspector.Status`, com branch e a detecção do Notchestra (também em subpasta). Segue as precondições do `ReviewLoop`.
+- `AgentAvailability.check`. Instalado (com caminho) ou não encontrado, no mesmo PATH do login shell que o runner usa.
+- `RecentProjects.suggestions(runs:)` e `record(_:)`. Lista do compositor e registro ao iniciar.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`
@@ -314,16 +322,16 @@ Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app s�
 |---|---|
 | `RunState`: o que mostrar, a partir dos eventos | `RunViewModel` (`@Observable`): guarda o `RunState`, hover e timer do resultado |
 | `IslandMode.resolve`: escondida, compacta, expandida ou resultado | `NotchController`: aplica o modo no DynamicNotchKit, uma animação por vez |
-| `RunSession`: roda o fluxo, adiciona o `detail` do `run.json` e garante `runFinished(.cancelled)` depois que o agente parou de verdade | `NewRunView`: janela "Nova execução" |
-| `ReviewLoopDraft`: campos do formulário, critérios um por linha, validação | `RunNotifier`: notificação do sistema no fim |
+| `RunSession`: roda o fluxo, adiciona o `detail` do `run.json` e garante `runFinished(.cancelled)` depois que o agente parou de verdade | `RunComposerView` e `ComposerModel`: compositor no detalhe da janela principal |
+| `ReviewLoopDraft` e `RunComposer`: campos da nova execução e validação | `RunNotifier`: notificação do sistema no fim |
 | `AgentCatalog.installDefaultIfNeeded`: primeiro uso | `AppDelegate`: copia `agents.json` do bundle na primeira abertura |
 
-- Barra de menu (`MenuBarExtra`): status da execução, "Nova execução…" (⌘N), cancelar, mostrar `agents.json` no Finder, abrir a pasta de execuções.
+- Barra de menu (`MenuBarExtra`): status da execução, "Abrir Notchestra" (⌘0), "Nova execução…" (⌘N, abre o compositor na janela principal), cancelar, mostrar `agents.json` no Finder, abrir a pasta de execuções.
 - Ilha
   - **compacta**. Monograma do agente ativo (primeira letra do nome, `agents.json` ainda não tem ícone) e "rodada 2/5".
   - **expandida** (hover). Agente ativo e papel, rodada, tempo decorrido, última linha de saída, último veredito e botão de cancelar.
   - **resultado**. Ícone com animação curta (verde aprovado, vermelho reprovado ou falha, cinza cancelado) e resumo. Some depois de 5 s. O tempo recomeça quando o ponteiro sai de cima.
-  - Erro antes de `runStarted` (repositório sujo etc.) aparece no formulário, não na ilha.
+  - Erro antes de `runStarted` (repositório sujo etc.) aparece no compositor, não na ilha.
 - Macs sem notch. O DynamicNotchKit mostra a ilha flutuando e não tem estado compacto. O app mostra o layout compacto dentro da janela flutuante.
 - Uma execução por vez.
 - Em Debug: `--demo approve|reject` toca uma execução falsa e `--snapshot <pasta>` renderiza as views da ilha em PNG. O menu tem "Demonstração".

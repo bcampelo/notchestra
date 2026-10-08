@@ -6,6 +6,11 @@ public struct RecentProjects: Codable, Sendable, Equatable {
         public let path: String
         public let lastUsed: Date
 
+        public init(path: String, lastUsed: Date) {
+            self.path = path
+            self.lastUsed = lastUsed
+        }
+
         public var id: String { path }
         public var name: String { URL(fileURLWithPath: path).lastPathComponent }
     }
@@ -57,5 +62,19 @@ public struct RecentProjects: Codable, Sendable, Equatable {
 
     public func save(to url: URL = defaultURL) throws {
         try JSONFiles.write(self, to: url)
+    }
+
+    /// What the composer offers: the saved list plus folders of past runs, only those that still exist.
+    public static func suggestions(runs: [RunRecord], from url: URL = defaultURL) -> [Entry] {
+        var recents = load(from: url)
+        recents.merge(runs: runs)
+        return recents.existing()
+    }
+
+    /// Moves `path` to the top of the saved list (used when a run starts).
+    public static func record(_ path: String, at date: Date = Date(), in url: URL = defaultURL) throws {
+        var recents = load(from: url)
+        recents.add(path, at: date)
+        try recents.save(to: url)
     }
 }

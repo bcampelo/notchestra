@@ -236,3 +236,23 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 6, compositor de nova execução (outra sessão, prompt 05).
+
+---
+
+## 2026-10-07 · Fase 3, passo 6 (Kiro)
+
+**Feito**
+- Núcleo (`Sources/NotchestraCore/Composer/`). `RunComposer` (campos, critérios em lista com adicionar, remover e colar lista, contador de caracteres, carregar e gerar modelo, bloqueios e avisos), `ProjectReadiness` (pasta, branch, limpa, suja, sem commits, não é repositório, não existe, pasta do Notchestra também em subpasta) e `AgentAvailability` (instalado com caminho ou não encontrado). `RecentProjects.suggestions(runs:)` e `record(_:)`. 20 testes novos, 230 no total, verdes.
+- App (`App/Notchestra/Main/Composer/`). O compositor ocupa o detalhe da janela e substitui o formulário antigo (`NewRunView` e a janela "Nova execução" foram removidos). Projeto com recentes e "Escolher pasta", nome, caminho, branch e estado (verde limpa, vermelho bloqueado com os arquivos pendentes, laranja se for o Notchestra). Tarefa num editor grande com contador. Critérios editáveis (Return cria a linha de baixo). Pickers de executor e revisor com instalado ou não encontrado. Stepper de rodadas. Menu Modelos (carregar, salvar como modelo com nome e opção de guardar a pasta, apagar). Botão Iniciar com ⌘↩; ao iniciar vai direto para o detalhe da execução. ⌘N e "Nova execução…" da barra de menu abrem o compositor na janela principal. A pasta é verificada de novo quando a janela volta para a frente.
+- Snapshots 20 a 24 (vazio com recentes, pronto com modelo, pasta suja com revisor não encontrado, repositório do Notchestra, folha de salvar modelo), claro e escuro. Os anteriores foram gerados de novo.
+
+**Decisões**
+- Agente não encontrado bloqueia o início (a execução falharia de qualquer forma). Pasta do Notchestra só avisa.
+- Pasta, agentes e rodadas são lembrados entre aberturas. Tarefa e critérios são limpos quando a execução começa.
+- O botão Iniciar usa o mesmo estilo cheio do "Nova execução" da sidebar, porque o `.borderedProminent` vira vidro no macOS 26.
+
+**Não verificado**
+- Seletor de pasta, menus, folha de modelo e ⌘↩ com teclado e mouse de verdade. Só conferi nos snapshots (a folha foi renderizada sozinha).
+
+**Próximo passo**
+- Passo 7, página de agentes com teste.

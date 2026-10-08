@@ -78,22 +78,21 @@ private struct SidebarLabelStyle: LabelStyle {
     }
 }
 
-/// Filled accent button for the main action of the sidebar. Drawn by hand: on macOS 26 the system
-/// prominent style turns into glass over the sidebar and loses the accent fill.
-private struct ProminentSidebarButtonStyle: ButtonStyle {
+/// Filled accent button for the main action of a screen (sidebar, composer). Drawn by hand: on macOS 26
+/// the system prominent style turns into glass and loses the accent fill.
+struct ProminentSidebarButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(isEnabled ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
             .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.accentColor)
+                    .fill(isEnabled ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.08)))
                     .brightness(configuration.isPressed ? -0.08 : 0)
             )
-            .opacity(isEnabled ? 1 : 0.5)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

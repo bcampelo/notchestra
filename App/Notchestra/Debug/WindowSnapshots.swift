@@ -14,6 +14,10 @@ enum WindowSnapshots {
     struct Screen {
         let name: String
         var size = CGSize(width: 1280, height: 800)
+        /// Plays the live demo run. Off for the composer, which cannot start while a run is active.
+        var playsLive = true
+        /// Renders this view instead of the main window (a sheet, which is not part of the window).
+        var content: ((MainWindowModel) -> AnyView)?
         let setup: (MainWindowModel) -> Void
     }
 
@@ -118,6 +122,47 @@ enum WindowSnapshots {
                 model.selectedRound = 2
                 model.selectedFile = "test_fizzbuzz.py"
             },
+            // Composer, nothing chosen yet: recent projects to pick from.
+            Screen(name: "20-compositor-vazio", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                model.composer.composer = RunComposer()
+                model.compose()
+            },
+            // Clean project, task and criteria from a template, both agents installed.
+            Screen(name: "21-compositor-pronto", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                model.composer.composer = RunComposer(directory: "\(DemoFixtures.home)/notchestra-teste")
+                model.composer.loadTemplate(DemoComposer.fizzTemplate)
+                model.compose()
+            },
+            // Dirty folder blocks the start; the reviewer is not installed.
+            Screen(name: "22-compositor-pasta-suja", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                model.composer.composer = RunComposer(
+                    directory: "\(DemoFixtures.home)/site-pessoal",
+                    task: "Add a dark mode toggle to the header that remembers the choice",
+                    criteria: ["Follows the system setting by default", "Choice survives a reload"],
+                    executor: "kiro", reviewer: "codex", maxRounds: 4
+                )
+                model.compose()
+            },
+            // The Notchestra repository itself: a warning, not a blocker.
+            Screen(name: "23-compositor-repositorio-notchestra", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                model.composer.composer = RunComposer(
+                    directory: DemoComposer.notchestra, task: "Rename the notch island views", criteria: [],
+                    executor: "kiro", reviewer: "claude", maxRounds: 2
+                )
+                model.compose()
+            },
+            Screen(
+                name: "24-compositor-salvar-modelo", size: CGSize(width: 440, height: 250), playsLive: false,
+                content: { model in
+                    AnyView(SaveTemplateSheet(
+                        suggestedName: "Validação de formulário", hasProject: true,
+                        existingNames: model.composer.templates.map(\.name)
+                    ) { _, _ in }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity))
+                }
+            ) { model in
+                model.composer.prepare(runs: [])
+            },
         ]
     }
 
@@ -129,14 +174,18 @@ enum WindowSnapshots {
         for screen in screens where filter.map({ screen.name.contains($0) }) ?? true {
             for dark in [false, true] {
                 let run = RunViewModel(store: fixture.store)
-                DemoFixtures.playLive(on: run)
-                let model = MainWindowModel(run: run)
+                if screen.playsLive { DemoFixtures.playLive(on: run) }
+                let model = MainWindowModel(run: run, defaults: nil)
                 model.changesProvider = DemoFixtures.changes
                 model.diffProvider = DemoDiffs.diff
+                DemoComposer.configure(model, root: fixture.root)
                 screen.setup(model)
-                let view = MainWindow(model: model, managesDock: false)
                 let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")
-                capture(view, size: screen.size, dark: dark, to: url)
+                if let content = screen.content {
+                    capture(content(model), size: screen.size, dark: dark, to: url)
+                } else {
+                    capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url)
+                }
             }
         }
     }

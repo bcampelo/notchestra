@@ -42,11 +42,7 @@ struct DetailColumn: View {
 
     var body: some View {
         if model.isComposing {
-            ScrollView {
-                NewRunView(viewModel: model.run)
-                    .padding(32)
-            }
-            .navigationTitle("Nova execução")
+            RunComposerView(model: model.composer, runs: model.records)
         } else if let detail = model.selectedDetail {
             RunDetailView(model: model, detail: detail)
         } else if model.selectedRunId != nil {

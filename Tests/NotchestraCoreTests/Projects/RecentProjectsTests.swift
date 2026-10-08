@@ -45,4 +45,21 @@ import Testing
         try "{broken".write(to: dir.file("r.json"), atomically: true, encoding: .utf8)
         #expect(RecentProjects.load(from: dir.file("r.json")).entries.isEmpty)
     }
+
+    @Test func recordsAndSuggestsExistingFoldersWithPastRuns() throws {
+        let dir = try TempDir()
+        let a = dir.file("a"), b = dir.file("b")
+        try FileManager.default.createDirectory(at: a, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: b, withIntermediateDirectories: true)
+        let url = dir.file("recent-projects.json")
+        try RecentProjects.record(a.path, at: Date(timeIntervalSince1970: 10), in: url)
+        try RecentProjects.record("/does/not/exist", at: Date(timeIntervalSince1970: 20), in: url)
+        let run = RunRecord(
+            runId: "r", workflow: "review-loop",
+            config: ReviewLoopConfig(executor: "a", reviewer: "b", workingDirectory: b.path, task: "t"),
+            startedAt: Date(timeIntervalSince1970: 30)
+        )
+        #expect(RecentProjects.suggestions(runs: [run], from: url).map(\.path) == [b.path, a.path])
+        #expect(RecentProjects.load(from: url).entries.map(\.path) == ["/does/not/exist", a.path])
+    }
 }

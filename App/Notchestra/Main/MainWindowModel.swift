@@ -19,6 +19,8 @@ final class MainWindowModel {
     @ObservationIgnored let store: RunStore
     /// Terminal of the detail (tab, search, scrolling). One per window.
     let terminal: TerminalController
+    /// Composer of a new run (shown in the detail column while `isComposing`).
+    let composer: ComposerModel
 
     private(set) var records: [RunRecord] = []
     /// Last write to each run folder, to tell running from interrupted.
@@ -58,10 +60,12 @@ final class MainWindowModel {
     private(set) var pastDetail: RunDetail?
     @ObservationIgnored private var poller: Task<Void, Never>?
 
-    init(run: RunViewModel, store: RunStore? = nil) {
+    /// `defaults` keeps the composer choices between launches; nil for the demo.
+    init(run: RunViewModel, store: RunStore? = nil, defaults: UserDefaults? = .standard) {
         self.run = run
         self.store = store ?? run.store
         terminal = TerminalController()
+        composer = ComposerModel(run: run, defaults: defaults)
     }
 
     // MARK: Derived
@@ -177,12 +181,15 @@ final class MainWindowModel {
         isComposing = false
     }
 
+    /// Opens the composer in the detail column. The list selection is cleared so it does not look selected.
     func compose() {
+        selectedRunId = nil
         isComposing = true
     }
 
-    /// The live run started: show it.
+    /// The live run started: go straight to its detail.
     func liveRunStarted(_ runId: String) {
+        composer.runStarted()
         Task {
             await refresh()
             show(runId: runId)

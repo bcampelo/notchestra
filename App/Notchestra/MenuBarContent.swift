@@ -4,6 +4,7 @@ import SwiftUI
 /// Items of the menu bar menu.
 struct MenuBarContent: View {
     let viewModel: RunViewModel
+    let mainModel: MainWindowModel
 
     @Environment(\.openWindow) private var openWindow
 
@@ -22,8 +23,9 @@ struct MenuBarContent: View {
         .keyboardShortcut("0")
 
         Button("Nova execução…") {
-            openWindow(id: NewRunView.windowID)
+            openWindow(id: MainWindow.windowID)
             NSApp.activate(ignoringOtherApps: true)
+            mainModel.compose()
         }
         .keyboardShortcut("n")
         .disabled(viewModel.state.isActive)
