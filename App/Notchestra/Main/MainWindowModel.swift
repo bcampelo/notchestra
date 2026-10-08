@@ -1,0 +1,165 @@
+import Foundation
+import NotchestraCore
+import Observation
+
+/// State of the main window: run history from disk, sidebar and list selection, and the detail shown.
+/// The live run comes from `RunViewModel`; past runs (and runs of other processes, like the CLI) are
+/// rebuilt from disk with `RunStore.detail`.
+@MainActor
+@Observable
+final class MainWindowModel {
+    enum SidebarItem: Hashable {
+        case running
+        case all
+        case project(String)
+        case agents
+    }
+
+    let run: RunViewModel
+    @ObservationIgnored let store: RunStore
+
+    private(set) var records: [RunRecord] = []
+    /// Last write to each run folder, to tell running from interrupted.
+    private(set) var activity: [String: Date] = [:]
+    private(set) var hasLoaded = false
+
+    var sidebarSelection: SidebarItem? = .all
+    var selectedRunId: String? {
+        didSet {
+            guard selectedRunId != oldValue else { return }
+            isComposing = false
+            loadSelected()
+        }
+    }
+    /// The composer (new run) replaces the detail column.
+    var isComposing = false
+
+    /// Detail of the selected run when it is not the live one.
+    private(set) var pastDetail: RunDetail?
+    @ObservationIgnored private var poller: Task<Void, Never>?
+
+    init(run: RunViewModel, store: RunStore? = nil) {
+        self.run = run
+        self.store = store ?? run.store
+    }
+
+    // MARK: Derived
+
+    var groups: [RunHistory.ProjectGroup] { RunHistory.groupByProject(records) }
+
+    var liveRunId: String? { run.state.runId }
+
+    func status(of record: RunRecord) -> RunHistory.Status {
+        if record.runId == liveRunId {
+            switch run.state.phase {
+            case .idle, .starting, .running: return .running
+            case .finished(let outcome): return .finished(outcome)
+            case .failed: return .failed
+            }
+        }
+        return RunHistory.status(of: record, lastActivity: activity[record.runId])
+    }
+
+    /// Current round for the list: live state for the live run, `run.json` for the others.
+    func rounds(of record: RunRecord) -> Int {
+        record.runId == liveRunId ? max(run.state.round, record.rounds) : record.rounds
+    }
+
+    var runningRuns: [RunRecord] { records.filter { status(of: $0) == .running } }
+
+    var listedRuns: [RunRecord] {
+        switch sidebarSelection {
+        case .running: runningRuns
+        case .all, nil: records
+        case .project(let path): records.filter { $0.config.workingDirectory == path }
+        case .agents: []
+        }
+    }
+
+    var listTitle: String {
+        switch sidebarSelection {
+        case .running: "Em andamento"
+        case .all, nil: "Todas as execuções"
+        case .project(let path): URL(fileURLWithPath: path).lastPathComponent
+        case .agents: "Agentes"
+        }
+    }
+
+    var selectedRecord: RunRecord? {
+        records.first { $0.runId == selectedRunId }
+    }
+
+    /// What the detail column shows for the selected run.
+    var selectedDetail: RunDetail? {
+        guard let selectedRunId else { return nil }
+        if selectedRunId == liveRunId { return run.detail }
+        return pastDetail
+    }
+
+    // MARK: Actions
+
+    /// Reads the run list from disk, off the main thread.
+    func refresh() async {
+        let store = store
+        let (records, activity) = await Task.detached(priority: .userInitiated) {
+            let records = store.list()
+            let activity = Dictionary(uniqueKeysWithValues: records.filter(\.isOpen).compactMap { record in
+                store.lastActivity(runId: record.runId).map { (record.runId, $0) }
+            })
+            return (records, activity)
+        }.value
+        self.records = records
+        self.activity = activity
+        hasLoaded = true
+        if let selectedRunId, selectedRunId != liveRunId, !records.contains(where: { $0.runId == selectedRunId }) {
+            self.selectedRunId = nil
+        }
+    }
+
+    /// Selects a run in the list, switching the sidebar to a section that contains it.
+    func show(runId: String) {
+        if let record = records.first(where: { $0.runId == runId }), !listedRuns.contains(record) {
+            sidebarSelection = .all
+        } else if sidebarSelection == .agents || sidebarSelection == nil {
+            sidebarSelection = .all
+        }
+        selectedRunId = runId
+        isComposing = false
+    }
+
+    func compose() {
+        isComposing = true
+    }
+
+    /// The live run started: show it.
+    func liveRunStarted(_ runId: String) {
+        Task {
+            await refresh()
+            show(runId: runId)
+        }
+    }
+
+    // MARK: Loading
+
+    private func loadSelected() {
+        poller?.cancel()
+        pastDetail = nil
+        guard let runId = selectedRunId, runId != liveRunId else { return }
+        let store = store
+        poller = Task { [weak self] in
+            var lastSeen: Date?
+            // Open runs of another process (the CLI) are re-read while they change.
+            while !Task.isCancelled {
+                let activity = store.lastActivity(runId: runId)
+                if lastSeen == nil || activity != lastSeen {
+                    lastSeen = activity
+                    let detail = await Task.detached { try? store.detail(runId: runId) }.value
+                    guard !Task.isCancelled, let self, self.selectedRunId == runId else { return }
+                    self.pastDetail = detail
+                    guard detail?.record?.isOpen == true else { return }
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+}

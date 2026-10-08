@@ -7,6 +7,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+  # The interface is written in Portuguese; system menus and panels follow it.
+  developmentLanguage: pt-BR
 
 settings:
   base:

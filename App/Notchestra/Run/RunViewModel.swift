@@ -2,12 +2,24 @@ import Foundation
 import NotchestraCore
 import Observation
 
-/// App-side state of the current run. Feeds `RunState` (core) and adds what only the UI cares about:
-/// hover and the result timer. Every decision lives in the core (`RunState`, `IslandMode`).
+/// App-side state of the current run. Feeds `RunDetail` (core) and adds what only the UI cares about:
+/// hover and the result timer. Every decision lives in the core (`RunState`, `RunDetail`, `IslandMode`).
 @MainActor
 @Observable
 final class RunViewModel {
-    private(set) var state = RunState()
+    /// The detail is mutated in place for every output line. Keeping it out of observation avoids copying
+    /// the whole transcript on each change; `revision` is what views observe.
+    @ObservationIgnored private var storage = RunDetail()
+    private(set) var revision = 0
+
+    /// Everything about the live run: state, full transcript, rounds and warnings.
+    var detail: RunDetail {
+        _ = revision
+        return storage
+    }
+
+    var state: RunState { detail.state }
+
     /// Agent display names by id, from agents.json.
     private(set) var agentNames: [String: String] = [:]
 
@@ -23,8 +35,15 @@ final class RunViewModel {
     private(set) var catalog: AgentCatalog?
     private(set) var catalogError: String?
     @ObservationIgnored private var session: RunSession?
+    @ObservationIgnored let store: RunStore
     /// Called once per run, after the last update (used for the system notification).
     @ObservationIgnored var onRunEnded: ((RunState) -> Void)?
+    /// Called when a run is accepted by the workflow (`runStarted`), with its id.
+    @ObservationIgnored var onRunStarted: ((String) -> Void)?
+
+    init(store: RunStore = RunStore()) {
+        self.store = store
+    }
 
     var islandMode: IslandMode {
         IslandMode.resolve(state: state, isHovering: isHovering, resultDismissed: resultDismissed)
@@ -52,11 +71,11 @@ final class RunViewModel {
         }
     }
 
-    /// Starts a review loop. Precondition errors end as `.failed` (shown by the form, not the notch).
+    /// Starts a review loop. Precondition errors end as `.failed` (shown by the composer, not the notch).
     func start(_ config: ReviewLoopConfig) {
         guard !state.isActive, let catalog else { return }
         begin()
-        let session = RunSession(workflow: ReviewLoop(config: config), context: RunContext(agents: catalog))
+        let session = RunSession(workflow: ReviewLoop(config: config), context: RunContext(agents: catalog, store: store))
         self.session = session
         onCancel = { session.cancel() }
         Task {
@@ -69,34 +88,58 @@ final class RunViewModel {
             }
             self.session = nil
             onCancel = nil
+            reloadRecord()
             onRunEnded?(state)
         }
     }
 
     // MARK: State updates
 
-    func begin() {
+    func begin(at date: Date = Date()) {
         resultTimer?.cancel()
         resultDismissed = false
-        state.start()
+        mutate { $0.start(at: date) }
     }
 
-    func apply(_ event: RunEvent) {
-        state.apply(event)
+    func apply(_ event: RunEvent, at date: Date = Date()) {
+        mutate { $0.apply(event, at: date) }
+        switch event {
+        case .runStarted(let runId, _):
+            reloadRecord()
+            onRunStarted?(runId)
+        case .roundStarted:
+            // Branch and base commit are saved right after `runStarted`.
+            if storage.record?.baseCommit == nil { reloadRecord() }
+        case .runFinished:
+            reloadRecord()
+        default:
+            break
+        }
         if state.isFinished { restartResultTimerIfNeeded() }
     }
 
     func fail(_ message: String) {
-        state.fail(message)
+        mutate { $0.fail(message) }
         restartResultTimerIfNeeded()
     }
 
     func setDetail(_ detail: String?) {
-        state.setDetail(detail)
+        mutate { $0.setDetail(detail) }
     }
 
-    func markCancelling() {
-        state.requestCancel()
+    /// Debug demo: the record is not on disk, so it is given directly.
+    func setRecord(_ record: RunRecord?) {
+        mutate { $0.record = record }
+    }
+
+    private func reloadRecord() {
+        guard let runId = storage.state.runId, let record = try? store.record(runId: runId) else { return }
+        mutate { $0.record = record }
+    }
+
+    private func mutate(_ change: (inout RunDetail) -> Void) {
+        change(&storage)
+        revision &+= 1
     }
 
     /// Set by whoever runs the workflow (the run controller, or the debug demo).
@@ -104,7 +147,7 @@ final class RunViewModel {
 
     func cancel() {
         guard state.isActive, !state.isCancelling else { return }
-        state.requestCancel()
+        mutate { $0.requestCancel() }
         onCancel?()
     }
 

@@ -123,6 +123,14 @@ public struct RunStore: Sendable {
         return text.split(separator: "\n").compactMap { try? decoder.decode(StoredEvent.self, from: Data($0.utf8)) }
     }
 
+    /// Last time anything was written for the run (`events.jsonl` or `run.json`).
+    public func lastActivity(runId: String) -> Date? {
+        let dir = directory(for: runId)
+        return ["events.jsonl", "run.json"].compactMap { name in
+            (try? FileManager.default.attributesOfItem(atPath: dir.appendingPathComponent(name).path))?[.modificationDate] as? Date
+        }.max()
+    }
+
     /// All readable runs, newest first. Folders without a valid `run.json` are skipped.
     public func list() -> [RunRecord] {
         let ids = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []

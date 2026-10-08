@@ -4,10 +4,17 @@ import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let viewModel = RunViewModel()
+    let viewModel: RunViewModel
+    let mainModel: MainWindowModel
     private var notchController: NotchController?
     private let notifier = RunNotifier()
     private let log = Logger(subsystem: "dev.notchestra.Notchestra", category: "app")
+
+    override init() {
+        viewModel = RunViewModel()
+        mainModel = MainWindowModel(run: viewModel)
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -16,11 +23,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if let index = CommandLine.arguments.firstIndex(of: "--snapshot-screens"), index + 1 < CommandLine.arguments.count {
+            let filter = CommandLine.arguments.firstIndex(of: "--snapshot-filter")
+                .flatMap { CommandLine.arguments.indices.contains($0 + 1) ? CommandLine.arguments[$0 + 1] : nil }
+            WindowSnapshots.render(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]), only: filter)
+            NSApp.terminate(nil)
+            return
+        }
         #endif
         installDefaultAgents()
         viewModel.reloadAgents()
         notifier.requestAuthorization()
-        viewModel.onRunEnded = { [notifier] state in notifier.notify(state) }
+        viewModel.onRunEnded = { [notifier, mainModel] state in
+            notifier.notify(state)
+            Task { await mainModel.refresh() }
+        }
+        viewModel.onRunStarted = { [mainModel] runId in mainModel.liveRunStarted(runId) }
         notchController = NotchController(viewModel: viewModel)
         #if DEBUG
         // `open Notchestra.app --args --demo approve|reject` plays a fake run (no agents called).

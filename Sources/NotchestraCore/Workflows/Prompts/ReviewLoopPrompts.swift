@@ -1,6 +1,7 @@
 /// Prompt templates for the review-loop workflow (docs/ARQUITETURA.md).
-enum ReviewLoopPrompts {
-    static func executor(config: ReviewLoopConfig, round: Int, feedback: Verdict?) -> String {
+/// Public so the app can show sample prompts in its debug demo.
+public enum ReviewLoopPrompts {
+    public static func executor(config: ReviewLoopConfig, round: Int, feedback: Verdict?) -> String {
         var lines = header(config)
         if let feedback, round > 1 {
             lines += [
@@ -16,7 +17,7 @@ enum ReviewLoopPrompts {
         return lines.joined(separator: "\n")
     }
 
-    static func reviewer(config: ReviewLoopConfig, baseCommit: String?) -> String {
+    public static func reviewer(config: ReviewLoopConfig, baseCommit: String?) -> String {
         let inspect = baseCommit.map {
             "Inspect the changes since commit \($0) (use git diff) and run the checks you need."
         } ?? "Inspect the current state of the files in the working directory and run the checks you need."

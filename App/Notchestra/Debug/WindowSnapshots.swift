@@ -1,0 +1,168 @@
+#if DEBUG
+import AppKit
+import NotchestraCore
+import SwiftUI
+
+/// Debug only: `--snapshot-screens <dir>` renders the main window with the demo history to PNG files
+/// (light and dark) and quits. Lets an agent review the layout without screen recording permission.
+///
+/// The window is real (AppKit views like lists and text views are drawn) but stays off screen.
+/// Liquid Glass (sidebar, toolbar buttons) samples what is behind the window, which off screen is
+/// nothing: it is replaced by a flat platter, and in dark mode the sidebar still comes out light.
+@MainActor
+enum WindowSnapshots {
+    struct Screen {
+        let name: String
+        var size = CGSize(width: 1280, height: 800)
+        let setup: (MainWindowModel) -> Void
+    }
+
+    static var screens: [Screen] {
+        [
+            Screen(name: "01-janela-todas") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+            },
+            Screen(name: "02-janela-em-andamento") { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+            },
+            Screen(name: "03-janela-projeto-sem-selecao") { model in
+                model.sidebarSelection = .project("\(DemoFixtures.home)/site-pessoal")
+            },
+        ]
+    }
+
+    static func render(to directory: URL, only filter: String? = nil) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fixture = DemoFixtures.make()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+        for screen in screens where filter.map({ screen.name.contains($0) }) ?? true {
+            for dark in [false, true] {
+                let run = RunViewModel(store: fixture.store)
+                DemoFixtures.playLive(on: run)
+                let model = MainWindowModel(run: run)
+                screen.setup(model)
+                let view = MainWindow(model: model, managesDock: false)
+                let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")
+                capture(view, size: screen.size, dark: dark, to: url)
+            }
+        }
+    }
+
+    /// Hosts `view` in an off-screen window, lets SwiftUI settle and writes the whole window (title bar
+    /// and toolbar included) to a PNG.
+    static func capture<V: View>(_ view: V, size: CGSize, dark: Bool, to url: URL, settle: TimeInterval = 1.2) {
+        let window = OffscreenWindow(
+            contentRect: CGRect(origin: CGPoint(x: -30000, y: -30000), size: size),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.title = "Notchestra"
+        let host = NSHostingView(rootView: view)
+        host.sceneBridgingOptions = [.all]
+        window.contentView = host
+        window.setContentSize(size)
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(settle))
+
+        if let frameView = window.contentView?.superview, let png = renderLayers(of: frameView, dark: dark) {
+            try? png.write(to: url)
+        }
+        window.orderOut(nil)
+        window.close()
+    }
+
+    /// Renders the layer tree. `cacheDisplay` skips content inside vibrancy views (the sidebar), the
+    /// layer tree does not. Materials have nothing behind them off screen, so a window background is
+    /// painted first.
+    private static func renderLayers(of view: NSView, dark: Bool) -> Data? {
+        view.layoutSubtreeIfNeeded()
+        view.displayIfNeeded()
+        guard let layer = view.layer else { return nil }
+        let scale: CGFloat = 2
+        let size = view.bounds.size
+        guard let context = CGContext(
+            data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        context.setFillColor(dark ? CGColor(gray: 0.16, alpha: 1) : CGColor(gray: 0.93, alpha: 1))
+        context.fill(CGRect(origin: .zero, size: size))
+        layer.render(in: context)
+        // Liquid Glass (macOS 26) renders through backdrop/portal layers that stay empty off screen.
+        // Paint a stand-in platter for each glass view and draw its content on top.
+        for glass in glassViews(in: view) {
+            let rect = glass.convert(glass.bounds, to: view)
+            let radius = min(rect.height / 2, glass.className.contains("Concentric") ? 18 : rect.height / 2)
+            context.saveGState()
+            let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            context.addPath(path)
+            context.setFillColor(dark ? CGColor(gray: 0.24, alpha: 1) : CGColor(gray: 0.985, alpha: 1))
+            context.fillPath()
+            context.addPath(path)
+            context.setStrokeColor(dark ? CGColor(gray: 1, alpha: 0.12) : CGColor(gray: 0, alpha: 0.08))
+            context.setLineWidth(0.5)
+            context.strokePath()
+            context.restoreGState()
+            for content in hostingViews(in: glass) {
+                drawLayer(of: content, in: view, context: context)
+                // List rows inside glass are not part of the hosting view's rendered layer tree.
+                for row in views(in: content, named: "ListTableRowView") {
+                    drawLayer(of: row, in: view, context: context)
+                }
+            }
+        }
+        // Toolbar items sit next to their glass platter, not inside it: draw them again on top.
+        for item in views(in: view, named: "ToolbarItemHostingView") {
+            drawLayer(of: item, in: view, context: context)
+        }
+        guard let image = context.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    }
+
+    private static func glassViews(in view: NSView) -> [NSView] {
+        if view.className.contains("GlassEffectView") { return view.isHidden ? [] : [view] }
+        return view.subviews.filter { !$0.isHidden }.flatMap { glassViews(in: $0) }
+    }
+
+    private static func views(in view: NSView, named name: String) -> [NSView] {
+        view.subviews.filter { !$0.isHidden }.flatMap { sub in
+            sub.className.contains(name) ? [sub] : views(in: sub, named: name)
+        }
+    }
+
+    /// Content inside a glass view: the SwiftUI hosting views (toolbar items, sidebar column).
+    private static func hostingViews(in view: NSView) -> [NSView] {
+        view.subviews.filter { !$0.isHidden }.flatMap { sub -> [NSView] in
+            let name = sub.className
+            // `_NSCoreHostingView` is the glass drawing itself, which would cover the content.
+            if name.contains("NSCoreHostingView") { return [] }
+            if name.contains("HostingView") { return [sub] }
+            return hostingViews(in: sub)
+        }
+    }
+
+    /// Draws one subview at its place in `root` from its layer tree (glass content keeps its layers,
+    /// but they are not reachable from the window's root layer).
+    private static func drawLayer(of view: NSView, in root: NSView, context: CGContext) {
+        guard let layer = view.layer else { return }
+        let rect = view.convert(view.bounds, to: root)
+        context.saveGState()
+        // The root context is bottom-up; the layer is drawn top-down inside its rect.
+        context.translateBy(x: rect.minX, y: rect.maxY)
+        context.scaleBy(x: 1, y: -1)
+        layer.render(in: context)
+        context.restoreGState()
+    }
+
+    /// Lets the window live outside the visible screens.
+    private final class OffscreenWindow: NSWindow {
+        override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    }
+}
+#endif

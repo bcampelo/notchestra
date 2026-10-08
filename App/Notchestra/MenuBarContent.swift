@@ -15,6 +15,12 @@ struct MenuBarContent: View {
             Divider()
         }
 
+        Button("Abrir Notchestra") {
+            openWindow(id: MainWindow.windowID)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        .keyboardShortcut("0")
+
         Button("Nova execução…") {
             openWindow(id: NewRunView.windowID)
             NSApp.activate(ignoringOtherApps: true)

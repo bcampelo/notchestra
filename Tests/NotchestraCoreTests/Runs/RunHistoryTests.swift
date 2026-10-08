@@ -37,4 +37,25 @@ import Testing
     @Test func projectNameIsTheFolderName() {
         #expect(record("1", "/Users/x/Projetos/notchestra-teste", minutes: 0).projectName == "notchestra-teste")
     }
+
+    @Test func statusOfOpenAndClosedRuns() {
+        let open = record("1", "/p", minutes: 0, finished: false)
+        let start = open.startedAt
+        #expect(RunHistory.status(of: open, lastActivity: start.addingTimeInterval(60), now: start.addingTimeInterval(120)) == .running)
+        #expect(RunHistory.status(of: open, lastActivity: nil, now: start.addingTimeInterval(RunHistory.staleAfter + 1)) == .interrupted)
+        #expect(RunHistory.status(of: record("2", "/p", minutes: 0), lastActivity: nil) == .finished(.approved))
+
+        var broken = open
+        broken.finishedAt = start.addingTimeInterval(5)
+        #expect(RunHistory.status(of: broken, lastActivity: nil) == .failed)
+    }
+
+    @Test func lastActivityIsTheNewestFileWrite() throws {
+        let dir = try TempDir()
+        let store = RunStore(root: dir.url)
+        #expect(store.lastActivity(runId: "none") == nil)
+        try store.save(record("a", "/p", minutes: 0, finished: false))
+        let activity = try #require(store.lastActivity(runId: "a"))
+        #expect(abs(activity.timeIntervalSinceNow) < 60)
+    }
 }

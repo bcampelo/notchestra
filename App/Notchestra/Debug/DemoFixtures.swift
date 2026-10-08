@@ -1,0 +1,296 @@
+#if DEBUG
+import Foundation
+import NotchestraCore
+
+/// Debug only: a fake run history written to a temporary `RunStore`, with transcripts, prompts,
+/// verdicts and warnings. Used by the window snapshots; no agent is called.
+@MainActor
+enum DemoFixtures {
+    static let agentNames = ["kiro": "Kiro", "claude": "Claude Code", "codex": "ChatGPT (Codex)"]
+    static let home = "/Users/breno/Projetos"
+    static let liveRunId = "20261007-201500-live"
+
+    struct Fixture {
+        let root: URL
+        let store: RunStore
+    }
+
+    /// Writes the demo history under a new temporary folder.
+    static func make(now: Date = Date()) -> Fixture {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("notchestra-demo-\(UUID().uuidString)", isDirectory: true)
+        let store = RunStore(root: root.appendingPathComponent("runs", isDirectory: true))
+        for run in pastRuns(now: now) { write(run, to: store) }
+        write(liveRun(now: now, upToEvent: nil), to: store)
+        return Fixture(root: root, store: store)
+    }
+
+    /// Plays the live demo run into a view model (same events as on disk).
+    static func playLive(on viewModel: RunViewModel, now: Date = Date()) {
+        let run = liveRun(now: now, upToEvent: nil)
+        viewModel.setAgentNames(agentNames)
+        viewModel.begin(at: run.record.startedAt)
+        for (offset, event) in run.events {
+            viewModel.apply(event, at: run.record.startedAt.addingTimeInterval(offset))
+        }
+        viewModel.setRecord(run.record)
+    }
+
+    // MARK: Runs
+
+    struct DemoRun {
+        var record: RunRecord
+        var events: [(TimeInterval, RunEvent)]
+        var files: [(round: Int, name: String, contents: String)]
+    }
+
+    static func config(
+        project: String, task: String, criteria: [String], executor: String = "kiro", reviewer: String = "claude",
+        maxRounds: Int = 5
+    ) -> ReviewLoopConfig {
+        ReviewLoopConfig(
+            executor: executor, reviewer: reviewer, maxRounds: maxRounds,
+            workingDirectory: "\(home)/\(project)", task: task, acceptanceCriteria: criteria
+        )
+    }
+
+    private static let fizzTask = """
+    Create fizzbuzz.py that prints FizzBuzz from 1 to 30, and test_fizzbuzz.py with unittest tests.
+    Keep the logic in a function so it can be tested without capturing stdout.
+    """
+
+    static func liveRun(now: Date, upToEvent: Int?) -> DemoRun {
+        let config = config(
+            project: "notchestra-teste",
+            task: "Add input validation to the signup form and show inline errors under each field",
+            criteria: ["Empty e-mail shows an error", "Password needs 8 characters", "Tests cover both cases"]
+        )
+        var builder = Builder(config: config, runId: liveRunId, start: now.addingTimeInterval(-4 * 60 - 12))
+        builder.round(1, executorLines: executorLines(files: ["src/signup/validate.ts", "src/signup/Form.tsx"]),
+                      reviewerLines: reviewerLines(approved: false),
+                      verdict: Verdict(approved: false, summary: "Password rule is right, but the e-mail error never shows when the field is only spaces.", issues: [
+                          .init(severity: .high, description: "Whitespace-only e-mail passes validation", file: "src/signup/validate.ts"),
+                          .init(severity: .medium, description: "No test for the password boundary (7 vs 8 characters)", file: "src/signup/validate.test.ts"),
+                          .init(severity: .low, description: "Error text is not announced to VoiceOver (missing aria-live)", file: "src/signup/Form.tsx"),
+                      ]))
+        builder.startRound(2)
+        builder.startAgent("kiro", .executor, lines: [
+            "Reading the reviewer feedback for round 1",
+            "[tool] Reading src/signup/validate.ts",
+            "[tool] Editing src/signup/validate.ts: trim the e-mail before checking",
+            "warning: npm WARN deprecated inflight@1.0.6", "!stderr",
+            "[tool] Editing src/signup/validate.test.ts: add boundary tests for 7 and 8 characters",
+            "[tool] Running: npm test -- validate",
+            " PASS  src/signup/validate.test.ts",
+            "  ✓ rejects an empty e-mail (3 ms)",
+            "  ✓ rejects an e-mail with only spaces (1 ms)",
+            "  ✓ rejects a 7 character password",
+            "  ✓ accepts an 8 character password",
+        ])
+        var run = builder.build(finished: nil)
+        if let upToEvent { run.events = Array(run.events.prefix(upToEvent)) }
+        return run
+    }
+
+    static func pastRuns(now: Date) -> [DemoRun] {
+        var runs: [DemoRun] = []
+
+        // Approved in round 2, with refused tool calls in round 2.
+        var a = Builder(
+            config: config(project: "notchestra-teste", task: fizzTask, criteria: [
+                "fizzbuzz.py exists and handles multiples of 3, 5 and 15",
+                "test_fizzbuzz.py covers the three cases",
+            ], maxRounds: 3),
+            runId: "20261007-180033-1109", start: now.addingTimeInterval(-2 * 3600)
+        )
+        a.round(1, executorLines: executorLines(files: ["fizzbuzz.py", "test_fizzbuzz.py"]), reviewerLines: reviewerLines(approved: false),
+                verdict: Verdict(approved: false, summary: "Multiples of 15 print Fizz instead of FizzBuzz.", issues: [
+                    .init(severity: .high, description: "15 prints Fizz: the % 3 check runs before % 15", file: "fizzbuzz.py"),
+                ]))
+        a.round(2, executorLines: executorLines(files: ["fizzbuzz.py"]), reviewerLines: reviewerLines(approved: true),
+                verdict: Verdict(approved: true, summary: "fizzbuzz.py maps 15/3/5 correctly and all 4 tests pass.", issues: []),
+                reviewerWarning: [
+                    PermissionDenial(tool: "Bash", detail: "python3 fizzbuzz.py"),
+                    PermissionDenial(tool: "Bash", detail: "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_fizzbuzz"),
+                ])
+        runs.append(a.build(finished: .approved, detail: "Approved in round 2: fizzbuzz.py maps 15/3/5 correctly and all 4 tests pass."))
+
+        // Max rounds without approval.
+        var b = Builder(
+            config: config(project: "notchestra-teste", task: "Refactor the CSV importer to stream rows instead of loading the whole file", criteria: [
+                "Memory stays flat for a 1 GB file", "Existing tests pass",
+            ], maxRounds: 3),
+            runId: "20261006-150210-8c1e", start: now.addingTimeInterval(-26 * 3600)
+        )
+        for round in 1...3 {
+            b.round(round, executorLines: executorLines(files: ["importer/csv.py"]), reviewerLines: reviewerLines(approved: false),
+                    verdict: Verdict(approved: false, summary: "Rows are streamed, but the header is parsed again for every chunk.", issues: [
+                        .init(severity: .medium, description: "Header parsed per chunk", file: "importer/csv.py"),
+                    ]))
+        }
+        runs.append(b.build(finished: .maxRoundsReached, detail: "Not approved after 3 rounds. Last summary: Rows are streamed, but the header is parsed again for every chunk."))
+
+        // Reviewer failed: expired session.
+        var c = Builder(
+            config: config(project: "site-pessoal", task: "Add a dark mode toggle to the header that remembers the choice", criteria: [
+                "Follows the system setting by default", "Choice survives a reload",
+            ]),
+            runId: "20261005-093011-a3f0", start: now.addingTimeInterval(-3 * 86400)
+        )
+        c.startRound(1)
+        c.startAgent("kiro", .executor, lines: executorLines(files: ["src/components/Header.astro", "src/scripts/theme.ts"]))
+        c.finishAgent("kiro", exitCode: 0)
+        c.startAgent("claude", .reviewer, lines: ["Failed to authenticate. API Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth token has expired.\"}}"])
+        c.finishAgent("claude", exitCode: 1)
+        runs.append(c.build(finished: .reviewerFailed, detail: "Reviewer 'claude' exited with code 1 in round 1: Failed to authenticate. API Error: 401 OAuth token has expired."))
+
+        // Cancelled during the executor.
+        var d = Builder(
+            config: config(project: "site-pessoal", task: "Generate Open Graph images for every blog post at build time", criteria: []),
+            runId: "20261004-201544-77d2", start: now.addingTimeInterval(-4 * 86400)
+        )
+        d.startRound(1)
+        d.startAgent("kiro", .executor, lines: ["[tool] Reading astro.config.mjs", "[tool] Installing satori"])
+        runs.append(d.build(finished: .cancelled, detail: "Run was cancelled."))
+
+        // Approved without any change in the round.
+        var e = Builder(
+            config: config(project: "api-pagamentos", task: "Make sure refunds above the original amount are rejected", criteria: [
+                "Returns 422 for refunds above the captured amount",
+            ], reviewer: "codex", maxRounds: 2),
+            runId: "20261003-110102-41b9", start: now.addingTimeInterval(-5 * 86400)
+        )
+        e.round(1, executorLines: ["[tool] Reading app/refunds/service.rb", "The check already exists in RefundService#validate!. No changes needed."],
+                reviewerLines: reviewerLines(approved: true),
+                verdict: Verdict(approved: true, summary: "The validation already existed and is covered by spec/refunds_spec.rb.", issues: []),
+                noChanges: true)
+        runs.append(e.build(finished: .approved, detail: "Approved in round 1: The validation already existed and is covered by spec/refunds_spec.rb."))
+
+        return runs
+    }
+
+    // MARK: Output samples
+
+    static func executorLines(files: [String]) -> [String] {
+        var lines = ["I'll start by reading the project structure."]
+        for file in files {
+            lines += ["[tool] Reading \(file)", "[tool] Editing \(file)", "[tool] status: Completed"]
+        }
+        lines += [
+            "[tool] Running: python3 -m unittest -v",
+            "test_fizz (test_fizzbuzz.TestFizzBuzz.test_fizz) ... ok",
+            "test_buzz (test_fizzbuzz.TestFizzBuzz.test_buzz) ... ok",
+            "----------------------------------------------------------------------",
+            "Ran 4 tests in 0.001s", "", "OK",
+            "Summary: changed \(files.joined(separator: ", ")).",
+        ]
+        return lines
+    }
+
+    static func reviewerLines(approved: Bool) -> [String] {
+        [
+            "I'll inspect the changes since the base commit.",
+            "Ran git diff and read the changed files.",
+            approved ? "Every acceptance criterion is met." : "One criterion is not met yet.",
+            "<<<NOTCHESTRA_VERDICT",
+            #"{"approved": \#(approved), "summary": "...", "issues": []}"#,
+            "NOTCHESTRA_VERDICT>>>",
+        ]
+    }
+
+    // MARK: Writing
+
+    private static func write(_ run: DemoRun, to store: RunStore) {
+        try? store.save(run.record)
+        for (offset, event) in run.events {
+            try? store.append(event, runId: run.record.runId, at: run.record.startedAt.addingTimeInterval(offset))
+        }
+        for file in run.files {
+            try? store.write(file.contents, runId: run.record.runId, round: file.round, file: file.name)
+        }
+        for (_, event) in run.events {
+            if case .verdict(let round, let verdict) = event { try? store.write(verdict, runId: run.record.runId, round: round) }
+        }
+    }
+
+    /// Builds a plausible event sequence with timestamps.
+    struct Builder {
+        let config: ReviewLoopConfig
+        let runId: String
+        let start: Date
+        private(set) var events: [(TimeInterval, RunEvent)] = []
+        private(set) var files: [(round: Int, name: String, contents: String)] = []
+        private var clock: TimeInterval = 0
+        private var currentRound = 0
+        private var lastVerdict: Verdict?
+
+        init(config: ReviewLoopConfig, runId: String, start: Date) {
+            self.config = config
+            self.runId = runId
+            self.start = start
+            events.append((0, .runStarted(runId: runId, workflow: ReviewLoop.name)))
+        }
+
+        mutating func emit(_ event: RunEvent, after seconds: TimeInterval = 1) {
+            clock += seconds
+            events.append((clock, event))
+        }
+
+        mutating func startRound(_ round: Int) {
+            currentRound = round
+            emit(.roundStarted(round: round, maxRounds: config.maxRounds), after: 0.2)
+        }
+
+        /// Lines followed by "!stderr" are emitted on stderr.
+        mutating func startAgent(_ id: String, _ role: AgentRole, lines: [String]) {
+            emit(.agentStarted(agentId: id, role: role), after: 0.2)
+            let prompt = role == .executor
+                ? ReviewLoopPrompts.executor(config: config, round: currentRound, feedback: lastVerdict)
+                : ReviewLoopPrompts.reviewer(config: config, baseCommit: "02307236382b9ecaafb1b4ecc93654ef4c87ef1a")
+            files.append((currentRound, RunStore.promptFile(role: role, attempt: 1), prompt))
+            var index = 0
+            while index < lines.count {
+                let isStderr = index + 1 < lines.count && lines[index + 1] == "!stderr"
+                emit(.agentOutput(agentId: id, line: lines[index], stream: isStderr ? .stderr : .stdout), after: 2)
+                index += isStderr ? 2 : 1
+            }
+            files.append((currentRound, role == .executor ? "executor-output.txt" : "reviewer-output.txt",
+                          lines.filter { $0 != "!stderr" }.joined(separator: "\n")))
+        }
+
+        mutating func finishAgent(_ id: String, exitCode: Int32) {
+            let started = events.last { if case .agentStarted(id, _) = $0.1 { true } else { false } }?.0 ?? clock
+            emit(.agentFinished(agentId: id, exitCode: exitCode, duration: .seconds(clock + 1 - started)), after: 1)
+        }
+
+        mutating func round(
+            _ round: Int, executorLines: [String], reviewerLines: [String], verdict: Verdict,
+            reviewerWarning: [PermissionDenial] = [], noChanges: Bool = false
+        ) {
+            startRound(round)
+            startAgent(config.executor, .executor, lines: executorLines)
+            finishAgent(config.executor, exitCode: 0)
+            if noChanges { emit(.warning(.noChanges(round: round)), after: 0.5) }
+            startAgent(config.reviewer, .reviewer, lines: reviewerLines)
+            if !reviewerWarning.isEmpty {
+                emit(.warning(.permissionDenied(agentId: config.reviewer, role: .reviewer, round: round, denials: reviewerWarning)))
+            }
+            finishAgent(config.reviewer, exitCode: 0)
+            emit(.verdict(round: round, verdict), after: 0.1)
+            lastVerdict = verdict
+        }
+
+        func build(finished outcome: RunOutcome?, detail: String? = nil) -> DemoRun {
+            var events = events
+            let end = (events.last?.0 ?? 0) + 0.5
+            if let outcome { events.append((end, .runFinished(outcome))) }
+            let record = RunRecord(
+                runId: runId, workflow: ReviewLoop.name, config: config, startedAt: start,
+                finishedAt: outcome == nil ? nil : start.addingTimeInterval(end), outcome: outcome, detail: detail,
+                rounds: currentRound, branch: "notchestra/\(runId)", baseCommit: "02307236382b9ecaafb1b4ecc93654ef4c87ef1a"
+            )
+            return DemoRun(record: record, events: events, files: files)
+        }
+    }
+}
+#endif
