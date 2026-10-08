@@ -318,3 +318,45 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Kiro executa `docs/prompts/06-kiro-fase-3-2.md`.
+
+---
+
+## 2026-10-08 · Fase 3.2, terminais interativos (Kiro)
+
+**Feito** (um commit por item, `scripts/test.sh` com 333 testes e `scripts/build-app.sh` verdes a cada passo)
+1. SwiftTerm 1.20.0 fixo, só no app (`docs/decisoes/0004-swiftterm.md`). A API foi lida no código da versão. O pacote compila um shader Metal: instalei o componente Metal Toolchain do Xcode (839 MB) e o `build-app.sh` passa `-skipPackagePluginValidation`.
+2. Sessões. `interactiveArguments` opcional no agents.json (`["chat"]` no kiro, os outros sem argumentos, conferido com `--help`). Sidebar com "Sessões" (LED na cor do canal) e "Nova sessão" (⇧⌘T): agente com instalado ou não encontrado, comando que vai rodar, pasta com recentes. O executável abre num pseudo-terminal real, com o PATH do login shell, `TERM=xterm-256color` e sem `NO_COLOR`.
+3. Tela da sessão. Terminal SF Mono 13 no tema escuro, com cursor e as 16 cores ANSI. Cabeçalho com LED, nome, comando, pasta (abre no Finder), branch, estado e tempo. Reiniciar, Encerrar e Mandar para revisão.
+4. `review-once` no núcleo. Só o revisor, uma vez, sobre as mudanças não commitadas (inclui não rastreados) ou os commits depois de um base. Não cria branch nem commit. Logs em `Application Support/Notchestra/reviews/`. O painel fica à direita do terminal: mudanças com +/− (ou a lista de commits e o seletor do base), tarefa preenchida com o que foi digitado na sessão, critérios, revisor (padrão: outro agente instalado), andamento e veredito.
+5. "Colar no terminal" no veredito reprovado. Escreve resumo e issues sem Enter e devolve o teclado ao terminal. Com bracketed paste (claude, kiro-cli) vai em várias linhas numa colagem só; sem ele, numa linha. Caracteres de controle vindos do revisor são removidos.
+6. Vida útil. Fechar a janela não mata as sessões. Sair pergunta ("Encerrar e sair" ou "Cancelar") quando há sessão viva. Processo que morre deixa a última tela e uma faixa com o código de saída e Reiniciar (⇧⌘R).
+- `scripts/check-sessions.sh` abre sessões reais com `Tests/Fixtures/fake-interactive.sh` (nenhuma IA é chamada) e passa 38 passos: pseudo-terminal, ambiente, pasta, argumentos, teclado, janela fechada e reaberta, painel de revisão com o `fake-reviewer.sh` (não commitadas e commits), colar com e sem bracketed paste, código de saída, Reiniciar pela faixa e rodando, Encerrar, matar tudo ao sair.
+- Snapshots em `docs/screens/fase-3-2/` (01 a 10, claro e escuro): `scripts/snapshots.sh docs/screens/fase-3-2 "" fase-3-2`.
+
+**Decisões**
+- `ReviewLoop` e `ReviewOnce` compartilham `WorkflowSteps` (rodar agente e pedir veredito com nova tentativa). Refatoração sem mudança de comportamento; os testes do review-loop continuam passando.
+- Reprovação no review-once termina com `.maxRoundsReached`, para reaproveitar `RunOutcome` e as cores da UI.
+- Encerrar manda SIGHUP e SIGTERM ao grupo do processo e SIGKILL depois de 3 s. Sair mata direto.
+- A tarefa sugerida vem só do que o usuário digitou (sem comandos `/`, respostas de uma palavra nem o texto colado pelo app). É aproximada: o editor de linha do agente (histórico, setas) não é reproduzido.
+- Cor do canal por id ou executável (`AgentChannel`), sem campo `color` ainda (Fase 3.4). Nenhum visual novo além do LED, que já é do sistema.
+- O `fake-interactive.sh` usa `dd` no modo raw, porque o `read -n 1` do bash 3.2 do macOS não retorna nesse modo (o teste manual com Python ficou travado por isso).
+
+**Não verificado**
+- Agentes reais (`claude`, `kiro-cli chat`, `agy`) dentro do terminal. Os testes usam só o agente falso.
+- Teclado e mouse físicos, seleção com o mouse, ⌘C/⌘V, rolagem para trás no terminal, redimensionar a janela com o agente aberto (o SwiftTerm avisa o tamanho, mas não conferi o agente redesenhando).
+- O alerta de sair (`NSAlert` modal) não roda no teste automático; só a decisão do núcleo e o "matar tudo".
+- Revisão com um revisor real.
+
+**O que o Breno precisa conferir na tela**
+1. Nova sessão (⇧⌘T) com Claude numa pasta de projeto: abre o claude de verdade, com cores, cursor piscando, setas e Tab funcionando, ⌘V cola, seleção com o mouse e ⌘C copia.
+2. Mesma coisa com Kiro (`kiro-cli chat`) e Gemini (`agy`). Se algum precisar de argumentos, ajuste `interactiveArguments` no agents.json.
+3. Redimensionar a janela e abrir ou fechar o painel de revisão com o agente aberto: o claude deve redesenhar na nova largura.
+4. LED colorido na sidebar e no cabeçalho enquanto roda, apagado depois. Branch e tempo no cabeçalho.
+5. Mandar para revisão depois de o agente mudar arquivos: lista e +/− batem com `git diff`, a tarefa vem do que você digitou, troque o revisor e rode. Teste também "Commits desde…".
+6. Com reprovação, "Colar no terminal": o texto aparece no prompt do claude em várias linhas, sem ser enviado. Enter manda.
+7. Fechar a janela (⌘W), abrir de novo pela barra de menu: a sessão continua viva com a mesma tela.
+8. Sair (⌘Q ou "Sair do Notchestra") com sessão aberta: pergunta. Cancelar mantém tudo; confirmar fecha os agentes (`ps` não deve mostrar `claude` sobrando).
+9. `/exit` no agente: faixa com o código de saída e Reiniciar abre de novo na mesma pasta.
+
+**Próximo passo**
+- Breno conferir a lista acima. Depois, revisão da Fase 3.2 e Fase 3.3 (limites de uso).
