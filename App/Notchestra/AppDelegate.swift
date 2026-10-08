@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         installDefaultAgents()
+        viewModel.reloadAgents()
         notchController = NotchController(viewModel: viewModel)
         #if DEBUG
         // `open Notchestra.app --args --demo approve|reject` plays a fake run (no agents called).

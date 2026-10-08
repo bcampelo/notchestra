@@ -80,7 +80,7 @@ struct RunCommand: AsyncParsableCommand {
         var record = try? store.record(runId: context.runId)
         if interrupt.interrupted {
             // The stream ends as soon as it is cancelled; wait until the loop stops the agent and saves the outcome.
-            record = await waitForEnd(store: store, runId: context.runId)
+            record = await store.waitForEnd(runId: context.runId)
             guard record != nil else {
                 print("Cancelled before the run started.")
                 throw ExitCode(1)
@@ -97,20 +97,6 @@ struct RunCommand: AsyncParsableCommand {
         }
         print("Details: notchestra runs show \(record.runId)")
         if record.outcome != .approved { throw ExitCode(1) }
-    }
-
-    /// Waits for `run.json` to be closed. Returns nil if the run never started (no `run.json` after a short grace).
-    private func waitForEnd(store: RunStore, runId: String) async -> RunRecord? {
-        let clock = ContinuousClock()
-        let start = clock.now
-        // Agent kill grace is 5 s, so 15 s is plenty.
-        while clock.now - start < .seconds(15) {
-            let record = try? store.record(runId: runId)
-            if let record, record.finishedAt != nil { return record }
-            if record == nil && clock.now - start > .seconds(1) { return nil }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        return try? store.record(runId: runId)
     }
 
     /// Merges the config file (if any) with flags. Relative paths in the file are relative to the file.

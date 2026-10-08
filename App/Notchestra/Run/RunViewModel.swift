@@ -19,6 +19,13 @@ final class RunViewModel {
 
     @ObservationIgnored private var resultTimer: Task<Void, Never>?
 
+    /// Agents from ~/Library/Application Support/Notchestra/agents.json.
+    private(set) var catalog: AgentCatalog?
+    private(set) var catalogError: String?
+    @ObservationIgnored private var session: RunSession?
+    /// Called once per run, after the last update (used for the system notification).
+    @ObservationIgnored var onRunEnded: ((RunState) -> Void)?
+
     var islandMode: IslandMode {
         IslandMode.resolve(state: state, isHovering: isHovering, resultDismissed: resultDismissed)
     }
@@ -29,6 +36,41 @@ final class RunViewModel {
 
     func setAgentNames(_ names: [String: String]) {
         agentNames = names
+    }
+
+    // MARK: Agents and runs
+
+    func reloadAgents() {
+        do {
+            let catalog = try AgentCatalog.load(from: AgentCatalog.defaultURL)
+            self.catalog = catalog
+            catalogError = nil
+            setAgentNames(Dictionary(catalog.agents.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }))
+        } catch {
+            catalog = nil
+            catalogError = error.description
+        }
+    }
+
+    /// Starts a review loop. Precondition errors end as `.failed` (shown by the form, not the notch).
+    func start(_ config: ReviewLoopConfig) {
+        guard !state.isActive, let catalog else { return }
+        begin()
+        let session = RunSession(workflow: ReviewLoop(config: config), context: RunContext(agents: catalog))
+        self.session = session
+        onCancel = { session.cancel() }
+        Task {
+            for await update in session.start() {
+                switch update {
+                case .event(let event): apply(event)
+                case .detail(let detail): setDetail(detail)
+                case .failed(let message): fail(message)
+                }
+            }
+            self.session = nil
+            onCancel = nil
+            onRunEnded?(state)
+        }
     }
 
     // MARK: State updates
