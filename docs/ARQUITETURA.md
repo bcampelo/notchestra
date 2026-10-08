@@ -360,6 +360,13 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - `route(_ score:)` roteia todas as tarefas; as da mesma profundidade contam juntas para o limite por agente. Tarefas com agentes escolhidos pelo usuário (`executorSource == .user`) ficam como estão. `maestro()` e `conflictResolver(excluding:)`.
 - `RoutingReason` (guardado em `ScoreTask.routing`): de onde veio o executor e o revisor (`maestro`, `policy`, `user`), se o revisor é de outra família, `overLimit` e os agentes pulados com o motivo. `description` em inglês para a CLI; o app traduz.
 
+### Aprovação
+
+- `Approvals/`, genérico (não sabe de orquestra). `ApprovalRequest`: id, `kind` (`planApproval`, `taskFailed`, `finalReviewRejected`), título, detalhe, opções (`id`, `label`, `role` primary, normal ou destructive), `createdAt` e `context` (`orchestraId`, `taskId`). `ApprovalResponse`: opção, canal (`window`, `island`, `cli`, `auto`, depois `discord`), quem respondeu, quando e uma nota opcional.
+- `ApprovalCenter` (actor). `ask` abre o pedido e espera; `respond` aceita a primeira resposta e recusa as outras (`unknownRequest`) e opções que não existem (`unknownOption`). Cancelar quem pergunta retira o pedido (`withdrawn`). `changes()` começa com os pedidos abertos, para um canal que conecta depois. `pending` e `resolved` para a tela.
+- `OrchestraApprovals`. Os pedidos da orquestra e os ids das opções: plano (`approve`, `cancel`), tarefa que falhou (`retry` com outro agente, `skip`, `cancel`) e revisão final (`accept`, `wave`, `cancel`). Títulos em inglês; o app monta o texto em português pelo `kind` e pelo `context`.
+- `ScoreEditor`. Edição do plano antes de aprovar: trocar executor e revisor (vira `source == .user`, que o roteador respeita), título, descrição, critérios (uma linha cada, com ou sem `-`), tipo, complexidade (1 a 3), dependências, remover (tira das dependências das outras) e adicionar (`tN` seguinte, título vazio bloqueia). Com um `Router`, mudar tipo, complexidade, dependências ou a lista de tarefas roteia de novo as tarefas que o usuário não escolheu. `blockers` (problemas da partitura, sem executor ou revisor, o mesmo agente nos dois, agente fora do catálogo), `blockers(for:)` por tarefa, `revert()` e `approvedScore()`.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`
