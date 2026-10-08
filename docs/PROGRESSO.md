@@ -123,3 +123,17 @@ scripts/build-app.sh
 open App/build/Build/Products/Debug/Notchestra.app
 # Barra de menu → Nova execução… → pasta ~/Projetos/notchestra-teste (limpa, com commit)
 ```
+
+---
+
+## 2026-10-07 · Teste real da Fase 2 (Breno + Claude)
+
+**Resultado**
+- Execução pelo app aprovada, ilha mostrou o resultado. Fase 2 concluída.
+
+**Problema encontrado**
+- A execução rodou na pasta do próprio Notchestra em vez de `notchestra-teste`. Ficou o branch `notchestra/20261007-195455-b33d` com um commit vazio ("notchestra: round 1") e o repositório ficou fora do `main`. Corrigir à mão com `git switch main && git branch -D notchestra/20261007-195455-b33d`.
+- Isso mostra dois pontos de visibilidade que entram na Fase 3. Deixar a pasta escolhida bem visível e avisar quando for o próprio Notchestra. Avisar quando uma rodada é aprovada sem nenhuma mudança.
+
+**Próximo passo**
+- Fase 3 com foco em visibilidade. Kiro executa `docs/prompts/05-kiro-fase-3.md`.

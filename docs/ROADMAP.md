@@ -29,11 +29,16 @@ Cada fase só começa quando a anterior cumpre o critério de pronto.
 
 **Pronto quando** o Breno consegue disparar e acompanhar um fluxo real só pelo app.
 
-## Fase 3 · Gerenciamento
-- Janela principal com sidebar (Agentes, Fluxos, Histórico)
-- Editor de agentes com botão "testar agente"
-- Histórico com detalhes de cada rodada e diff
-- Atalho global para abrir o painel
+## Fase 3 · Janela principal e visibilidade
+Foco do Breno: enxergar tudo o que os agentes fazem e escrever prompts com conforto. Detalhes em `docs/prompts/05-kiro-fase-3.md`.
+- Janela principal em três colunas (sidebar, lista, detalhe), com ícone no Dock enquanto aberta
+- Terminal ao vivo por agente, com abas, busca e rolagem automática
+- Linha do tempo das rodadas, veredito com issues e arquivos alterados com diff
+- Compositor de execução (editor grande de prompt, critérios, projetos recentes, modelos salvos, ⌘↩ para rodar)
+- Histórico completo lido do disco, com a mesma tela de detalhe
+- Página de agentes com status (instalado, logado), teste rápido e edição
+- Avisos de `permission_denials`, execução sem mudanças e pasta errada
+- Clique na ilha abre a janela na execução atual. Atalho global para abrir
 
 ## Fase 3.5 · Controle remoto
 Detalhes em `docs/ideias/controle-remoto.md`.
