@@ -25,7 +25,7 @@ struct AgentsCommand: AsyncParsableCommand {
                 let status = location.map { "✓ \($0.path)" } ?? "✗ not found in PATH"
                 let output: String = switch agent.output {
                 case .text: "text"
-                case .json(let textPath, _): "json(\(textPath))"
+                case .json(let textPath, _, _): "json(\(textPath))"
                 }
                 return [agent.id, agent.name, output, "\(agent.timeoutSeconds) s", status]
             }

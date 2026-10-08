@@ -19,8 +19,8 @@ struct EventPrinter {
         case .agentStarted(let agentId, let role):
             roles[agentId] = role
             write("  \(agentId) (\(role.rawValue)) working…")
-        case .agentOutput(let agentId, let line):
-            if verbose { write("    \(agentId) │ \(line)") }
+        case .agentOutput(let agentId, let line, let stream):
+            if verbose { write("    \(agentId) \(stream == .stderr ? "!" : "│") \(line)") }
         case .agentFinished(let agentId, let exitCode, let duration):
             let status = exitCode == 0 ? "done" : "exited with code \(exitCode)"
             write("  \(agentId) \(status) in \(Self.format(duration))")
@@ -29,6 +29,14 @@ struct EventPrinter {
             for issue in verdict.issues {
                 let file = issue.file.map { " (\($0))" } ?? ""
                 write("     - [\(issue.severity.rawValue)] \(issue.description)\(file)")
+            }
+        case .warning(let warning):
+            switch warning {
+            case .permissionDenied(let agentId, _, _, let denials):
+                write("  ⚠ \(agentId) was denied \(denials.count) tool call(s):")
+                for denial in denials { write("     - \(denial.tool): \(denial.detail)") }
+            case .noChanges(let round):
+                write("  ⚠ Round \(round) did not change any file.")
             }
         case .runFinished(let outcome):
             write("\n\(Self.symbol(outcome)) Result: \(Self.label(outcome))")

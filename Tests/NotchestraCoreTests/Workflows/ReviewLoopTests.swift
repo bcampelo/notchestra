@@ -119,15 +119,58 @@ import Testing
         let events = try await f.run(f.config(), catalog)
 
         let lines = events.compactMap { event -> String? in
-            if case .agentOutput("rev", let line) = event { line } else { nil }
+            if case .agentOutput("rev", let line, _) = event { line } else { nil }
         }
         #expect(lines.first == "Looks good to me.")
         #expect(lines.contains("NOTCHESTRA_VERDICT>>>"))
         #expect(!lines.contains { $0.contains(#""result""#) }, "raw JSON must not reach the event stream")
         // Extracted lines come before the agent finishes.
-        let lastOutput = try #require(events.lastIndex { if case .agentOutput("rev", _) = $0 { true } else { false } })
+        let lastOutput = try #require(events.lastIndex { if case .agentOutput("rev", _, _) = $0 { true } else { false } })
         let finished = try #require(events.firstIndex { if case .agentFinished("rev", _, _) = $0 { true } else { false } })
         #expect(lastOutput < finished)
+    }
+
+    // MARK: Warnings
+
+    @Test func roundWithoutChangesIsAWarning() async throws {
+        let f = try ReviewLoopFixture()
+        let catalog = f.catalog(executorEnv: ["FAKE_NO_CHANGES": "1"], reviewerEnv: ["FAKE_APPROVE_AT": "1"])
+        let events = try await f.run(f.config(), catalog)
+        #expect(events.skeleton == [
+            "runStarted(review-loop)",
+            "round 1/5", "start exec executor", "finish exec 0", "no changes 1",
+            "start rev reviewer", "finish rev 0", "verdict 1 approved",
+            "finished approved",
+        ])
+    }
+
+    @Test func roundWithChangesHasNoWarning() async throws {
+        let f = try ReviewLoopFixture()
+        let events = try await f.run(f.config(), f.catalog())
+        #expect(!events.contains { if case .warning = $0 { true } else { false } })
+    }
+
+    @Test func refusedToolCallsOfAJSONAgentAreAWarning() async throws {
+        let f = try ReviewLoopFixture()
+        let catalog = f.catalog(
+            reviewerEnv: ["FAKE_OUTPUT_JSON": "1", "FAKE_DENIALS": "1"],
+            reviewerOutput: .json(textPath: "result", permissionDenialsPath: "permission_denials")
+        )
+        let events = try await f.run(f.config(), catalog)
+        #expect(events.last == .runFinished(.approved))
+        #expect(events.contains(.warning(.permissionDenied(
+            agentId: "rev", role: .reviewer, round: 1,
+            denials: [PermissionDenial(tool: "Bash", detail: "python3 app.py")]
+        ))))
+        // Stored too, so past runs show it.
+        let stored = try f.store.events(runId: "20261007-120000-test").map(\.event)
+        #expect(stored.skeleton.contains("denied rev 1 1"))
+    }
+
+    @Test func stderrLinesAreMarkedInTheEvents() async throws {
+        let f = try ReviewLoopFixture()
+        let events = try await f.run(f.config(), f.catalog())
+        #expect(events.contains(.agentOutput(agentId: "exec", line: "fake-executor: working", stream: .stderr)))
     }
 
     @Test func jsonReviewerFailureShowsTheReason() async throws {

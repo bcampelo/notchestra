@@ -14,6 +14,8 @@ public struct AgentResult: Sendable {
     public let reportedError: Bool
     /// One line explaining what went wrong, taken from the output. Meaningful only when `failed`.
     public let failureMessage: String?
+    /// Tool calls the CLI refused, read from `OutputSpec.json(permissionDenialsPath:)`.
+    public let permissionDenials: [PermissionDenial]
 
     public init(
         exitCode: Int32,
@@ -22,7 +24,8 @@ public struct AgentResult: Sendable {
         duration: Duration,
         stderr: String = "",
         reportedError: Bool = false,
-        failureMessage: String? = nil
+        failureMessage: String? = nil,
+        permissionDenials: [PermissionDenial] = []
     ) {
         self.exitCode = exitCode
         self.text = text
@@ -31,6 +34,7 @@ public struct AgentResult: Sendable {
         self.stderr = stderr
         self.reportedError = reportedError
         self.failureMessage = failureMessage
+        self.permissionDenials = permissionDenials
     }
 
     /// Exit code other than zero, or an error flagged in the JSON output.

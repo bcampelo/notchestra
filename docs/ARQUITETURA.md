@@ -43,6 +43,8 @@ Nenhum agente tem código próprio. Se um fornecedor mudar a CLI, muda só o JSO
 
 `errorPath` é opcional. Quando o valor nesse caminho é `true` (o `is_error` do `claude --output-format json`), a execução conta como falha mesmo com exit 0.
 
+`permissionDenialsPath` também é opcional. Aponta para a lista de chamadas de ferramenta que a CLI recusou (`permission_denials` no Claude). Cada item vira um `PermissionDenial` (ferramenta e o que tentou: comando, arquivo ou o input em JSON). Não é falha, vira aviso (`RunWarning.permissionDenied`).
+
 ### AgentRunner
 
 Executa um agente e devolve um `AsyncThrowingStream` de saída mais o resultado final.
@@ -66,6 +68,7 @@ struct AgentResult: Sendable {
     let stderr: String          // últimos 64 KB
     let reportedError: Bool     // errorPath == true
     let failureMessage: String? // uma linha explicando a falha
+    let permissionDenials: [PermissionDenial]
 }
 ```
 
@@ -202,9 +205,10 @@ enum RunEvent: Sendable {
     case runStarted(runId: String, workflow: String)
     case roundStarted(round: Int, maxRounds: Int)
     case agentStarted(agentId: String, role: AgentRole)   // .executor, .reviewer
-    case agentOutput(agentId: String, line: String)
+    case agentOutput(agentId: String, line: String, stream: AgentOutputLine.Stream = .stdout)
     case agentFinished(agentId: String, exitCode: Int32, duration: Duration)
     case verdict(round: Int, Verdict)
+    case warning(RunWarning)       // .permissionDenied(agentId, role, round, denials), .noChanges(round)
     case runFinished(RunOutcome)   // .approved, .maxRoundsReached, .executorFailed, .reviewerFailed, .invalidVerdict, .cancelled
 }
 ```
@@ -220,7 +224,24 @@ Notas
 - O motivo legível do fim (por exemplo "Executor 'kiro' timed out after 1800 s.") fica no campo `detail` do `run.json`. O evento continua só com o enum. Quando o agente falha, o `detail` termina com o `failureMessage` ("Reviewer 'claude' exited with code 1 in round 1: Failed to authenticate...").
 - Para agentes com saída JSON, as linhas de stdout não viram `agentOutput` ao vivo (seria uma linha enorme de JSON cru). Ao terminar, o texto extraído é emitido linha a linha, antes de `agentFinished`. stderr continua ao vivo.
 - Erros de pré-condição (config inválida, pasta inexistente, repositório sujo) são lançados pelo stream antes de `runStarted` e não criam pasta de execução.
-- Em `events.jsonl` cada linha tem `at` (ISO 8601), `type` (nome do caso) e os campos do caso. `Duration` vira `durationSeconds`.
+- Em `events.jsonl` cada linha tem `at` (ISO 8601), `type` (nome do caso) e os campos do caso. `Duration` vira `durationSeconds`. `stream` só aparece quando é `stderr`; linhas antigas sem o campo são stdout.
+- `warning(.noChanges)` sai logo depois do executor quando `git status` está vazio antes do checkpoint (o commit da rodada fica vazio). `warning(.permissionDenied)` sai antes do `agentFinished` do agente que teve chamadas recusadas.
+
+### Detalhe e histórico (Fase 3)
+
+Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao vivo e para as passadas.
+- `RunTranscript`. Todas as linhas, com stream, em segmentos (uma execução de agente numa rodada; o revisor tem `attempt` 2 quando houve nova tentativa). Filtra por rodada e agente. Sem limite de linhas; a UI decide quanto desenhar.
+- `RoundProgress`. Estado de executor e revisor por rodada (`pending`, `running`, `succeeded`, `failed`, `approved`, `rejected`, `cancelled`), veredito e avisos. Timeout não emite `agentFinished`, então o `runFinished` marca o passo que falhou.
+- `RunDetail`. Junta `RunRecord`, `RunState`, transcript, rodadas e avisos. `RunDetail.replay(record:events:)` reconstrói uma execução do disco. `RunStore.detail(runId:)` lê `run.json` e `events.jsonl` (pulando uma última linha truncada) e `RunStore.prompt(runId:segment:)` lê o prompt exato de cada segmento.
+- `RunHistory`. Agrupa por pasta do projeto e separa as abertas (`RunRecord.isOpen`, sem `finishedAt`: rodando aqui, em outro processo ou interrompida).
+
+### Projetos (Fase 3)
+
+`Projects/`, sem UI.
+- `GitInspector`. `status()` (repositório, raiz, branch, se tem commits, arquivos sujos), `changedFiles(from:to:)` (`--numstat` e `--name-status`, `-z`, sem renames), `diff(from:to:path:)` com `FileDiff.parse` (hunks e números de linha) e `roundCommits(base:branch:)` (commits `notchestra: round N`). `GitInspector.range(round:...)` dá o intervalo de uma rodada ou da execução inteira.
+- `ProjectCheck.isNotchestraRepository`. Avisa quando a pasta escolhida é o próprio Notchestra.
+- `RecentProjects` em `recent-projects.json` (até 10, mais recente primeiro, completa com as pastas do histórico).
+- `RunTemplate` e `TemplateStore` em `templates.json` (`{"templates": [...]}`), mesmo nome substitui.
 
 ## Armazenamento das execuções
 
@@ -234,6 +255,7 @@ round-01/
   reviewer-prompt.md
   reviewer-output.txt
   reviewer-raw-output.txt só quando o OutputSpec é json (stdout original)
+  executor-raw-output.txt idem, para o executor
   reviewer-retry-prompt.md e reviewer-retry-output.txt se houve nova tentativa
   verdict.json
 round-02/ ...

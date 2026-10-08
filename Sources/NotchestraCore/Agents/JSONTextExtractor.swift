@@ -4,15 +4,23 @@ import Foundation
 enum JSONTextExtractor {
     /// Returns the string at `path`. Non-string values are returned as JSON. Nil when stdout has no matching JSON.
     static func extract(path: String, from output: String) -> String? {
+        if let value = extractValue(path: path, from: output) {
+            if let string = value as? String { return string }
+            if let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) {
+                return String(decoding: data, as: UTF8.self)
+            }
+        }
+        return nil
+    }
+
+    /// The raw JSON value at `path` (dictionary, array, string, number...). Nil when no JSON has it.
+    static func extractValue(path: String, from output: String) -> Any? {
         for candidate in candidates(in: output) {
             guard let data = candidate.data(using: .utf8),
                   let root = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
                   let value = value(at: path, in: root)
             else { continue }
-            if let string = value as? String { return string }
-            if let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) {
-                return String(decoding: data, as: UTF8.self)
-            }
+            return value
         }
         return nil
     }

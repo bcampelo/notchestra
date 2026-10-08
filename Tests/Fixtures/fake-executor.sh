@@ -8,14 +8,17 @@
 # Env:
 #   FAKE_EXECUTOR_FILE  file to create or change (relative to cwd)
 #   FAKE_EXIT_CODE      exit with this code after doing the work (default 0)
+#   FAKE_NO_CHANGES     if 1, does not touch any file (round without changes)
 set -u
 
 prompt="${1:-}"
 file="${FAKE_EXECUTOR_FILE:-fake-output.txt}"
 
-lines=0
-[[ -f "$file" ]] && lines=$(wc -l < "$file")
-echo "line $((lines + 1))" >> "$file"
+if [[ "${FAKE_NO_CHANGES:-0}" != "1" ]]; then
+    lines=0
+    [[ -f "$file" ]] && lines=$(wc -l < "$file")
+    echo "line $((lines + 1))" >> "$file"
+fi
 
 echo "Fake executor received a prompt with ${#prompt} characters."
 echo "fake-executor: working" >&2

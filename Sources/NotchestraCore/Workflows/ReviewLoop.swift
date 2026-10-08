@@ -123,13 +123,19 @@ private final class Execution: Sendable {
             // Executor
             let executorPrompt = ReviewLoopPrompts.executor(config: config, round: round, feedback: feedback)
             try store?.write(executorPrompt, runId: runId, round: round, file: "executor-prompt.md")
-            let executorRun = try await runAgent(executor, role: .executor, prompt: executorPrompt, directory: directory)
+            let executorRun = try await runAgent(executor, role: .executor, round: round, prompt: executorPrompt, directory: directory)
             try store?.write(executorRun.text, runId: runId, round: round, file: "executor-output.txt")
+            if case .json = executor.output, let raw = executorRun.raw {
+                try store?.write(raw, runId: runId, round: round, file: "executor-raw-output.txt")
+            }
             if let detail = executorRun.failureDetail("Executor '\(executor.id)'", round: round) {
                 return Ending(outcome: .executorFailed, detail: detail)
             }
 
-            if config.gitCheckpoints { try await checkpoint(git, round: round) }
+            if config.gitCheckpoints {
+                let changed = try await checkpoint(git, round: round)
+                if !changed { try sink.emit(.warning(.noChanges(round: round))) }
+            }
 
             // Reviewer
             let reviewerPrompt = ReviewLoopPrompts.reviewer(config: config, baseCommit: baseCommit)
@@ -163,7 +169,7 @@ private final class Execution: Sendable {
         var lastError: VerdictParser.ParseError = .noBlock
         for attempt in 1...2 {
             try store?.write(currentPrompt, runId: runId, round: round, file: "\(prefix)-prompt.md")
-            let run = try await runAgent(reviewer, role: .reviewer, prompt: currentPrompt, directory: directory)
+            let run = try await runAgent(reviewer, role: .reviewer, round: round, prompt: currentPrompt, directory: directory)
             try store?.write(run.text, runId: runId, round: round, file: "\(prefix)-output.txt")
             if case .json = reviewer.output, let raw = run.raw {
                 try store?.write(raw, runId: runId, round: round, file: "\(prefix)-raw-output.txt")
@@ -187,7 +193,10 @@ private final class Execution: Sendable {
         ))
     }
 
-    private func checkpoint(_ git: Git, round: Int) async throws {
+    /// Commits the round. Returns false when the executor left the tree unchanged (the commit is then empty).
+    @discardableResult
+    private func checkpoint(_ git: Git, round: Int) async throws -> Bool {
+        let changed = try await !git.dirtyFiles().isEmpty
         try await git.run(["add", "-A"])
         var arguments = ["commit", "--allow-empty", "--no-verify", "-q", "-m", "notchestra: round \(round)"]
         // Repositories without an identity would make the commit fail; use a neutral one only in that case.
@@ -195,6 +204,7 @@ private final class Execution: Sendable {
             arguments = ["-c", "user.name=Notchestra", "-c", "user.email=notchestra@localhost"] + arguments
         }
         try await git.run(arguments)
+        return changed
     }
 
     // MARK: Agents
@@ -220,19 +230,26 @@ private final class Execution: Sendable {
     /// For JSON agents the raw stdout is not useful live (usually one huge line at the end), so their
     /// stdout lines are held back and the extracted text is emitted, line by line, when the agent finishes.
     /// stderr is always emitted live.
-    private func runAgent(_ agent: AgentDefinition, role: AgentRole, prompt: String, directory: URL) async throws -> AgentRun {
+    private func runAgent(
+        _ agent: AgentDefinition, role: AgentRole, round: Int, prompt: String, directory: URL
+    ) async throws -> AgentRun {
         try sink.emit(.agentStarted(agentId: agent.id, role: role))
         let sink = sink
         let isJSON = if case .json = agent.output { true } else { false }
         do {
             let result = try await context.runner.run(agent, prompt: prompt, workingDirectory: directory) { line in
                 if isJSON && line.stream == .stdout { return }
-                try? sink.emit(.agentOutput(agentId: agent.id, line: line.text))
+                try? sink.emit(.agentOutput(agentId: agent.id, line: line.text, stream: line.stream))
             }
             if isJSON {
                 for line in result.text.split(separator: "\n", omittingEmptySubsequences: false) {
                     try sink.emit(.agentOutput(agentId: agent.id, line: String(line)))
                 }
+            }
+            if !result.permissionDenials.isEmpty {
+                try sink.emit(.warning(.permissionDenied(
+                    agentId: agent.id, role: role, round: round, denials: result.permissionDenials
+                )))
             }
             try sink.emit(.agentFinished(agentId: agent.id, exitCode: result.exitCode, duration: result.duration))
             var failure: String?

@@ -95,6 +95,8 @@ extension RunEvent {
         case .agentOutput: nil
         case .agentFinished(let id, let code, _): "finish \(id) \(code)"
         case .verdict(let round, let verdict): "verdict \(round) \(verdict.approved ? "approved" : "rejected")"
+        case .warning(.noChanges(let round)): "no changes \(round)"
+        case .warning(.permissionDenied(let id, _, let round, let denials)): "denied \(id) \(round) \(denials.count)"
         case .runFinished(let outcome): "finished \(outcome.rawValue)"
         }
     }

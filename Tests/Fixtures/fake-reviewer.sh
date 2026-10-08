@@ -9,6 +9,7 @@
 #   FAKE_STATE_FILE   counter file that tracks how many times it was called (required)
 #   FAKE_APPROVE_AT   call number that approves (default 1). 0 never approves.
 #   FAKE_OUTPUT_JSON  if 1, wraps the answer as {"result": "..."} like `claude --output-format json`
+#   FAKE_DENIALS      with FAKE_OUTPUT_JSON=1, adds a permission_denials list with one refused Bash call
 #   FAKE_BROKEN_CALLS the first N calls answer without a verdict block (default 0)
 #   FAKE_ERROR_MESSAGE if set, fails with this message and exit code $FAKE_EXIT_CODE (default 1).
 #                     With FAKE_OUTPUT_JSON=1 it prints {"is_error": true, "result": "<message>"}
@@ -51,7 +52,11 @@ fi
 if [[ "${FAKE_OUTPUT_JSON:-0}" == "1" ]]; then
     # Escape backslashes, quotes and newlines for a JSON string.
     escaped=$(printf '%s' "$body" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk '{printf "%s\\n", $0}')
-    printf '{"type": "result", "result": "%s"}\n' "$escaped"
+    denials=""
+    if [[ "${FAKE_DENIALS:-0}" == "1" ]]; then
+        denials=', "permission_denials": [{"tool_name": "Bash", "tool_use_id": "t1", "tool_input": {"command": "python3 app.py", "description": "Run it"}}]'
+    fi
+    printf '{"type": "result", "result": "%s"%s}\n' "$escaped" "$denials"
 else
     printf '%s\n' "$body"
 fi

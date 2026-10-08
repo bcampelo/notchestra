@@ -118,7 +118,8 @@ public struct AgentRunner: Sendable {
             duration: duration,
             stderr: stderr,
             reportedError: Self.reportedError(in: raw, spec: agent.output),
-            failureMessage: Self.failureMessage(stdout: raw, stderr: stderr, spec: agent.output)
+            failureMessage: Self.failureMessage(stdout: raw, stderr: stderr, spec: agent.output),
+            permissionDenials: Self.permissionDenials(in: raw, spec: agent.output)
         )
     }
 
@@ -164,7 +165,7 @@ public struct AgentRunner: Sendable {
         switch spec {
         case .text:
             return clean.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .json(let textPath, _):
+        case .json(let textPath, _, _):
             return JSONTextExtractor.extract(path: textPath, from: clean)
                 ?? clean.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -172,8 +173,14 @@ public struct AgentRunner: Sendable {
 
     /// True when the JSON output has `true` at `errorPath`.
     static func reportedError(in raw: String, spec: OutputSpec) -> Bool {
-        guard case .json(_, let errorPath?) = spec else { return false }
+        guard case .json(_, let errorPath?, _) = spec else { return false }
         return JSONTextExtractor.extract(path: errorPath, from: ANSI.strip(raw)) == "true"
+    }
+
+    /// Tool calls refused by the CLI, when the spec says where to find them.
+    static func permissionDenials(in raw: String, spec: OutputSpec) -> [PermissionDenial] {
+        guard case .json(_, _, let path?) = spec else { return [] }
+        return PermissionDenial.extract(path: path, from: raw)
     }
 
     /// Longest reason kept in `failureMessage`.
@@ -184,7 +191,7 @@ public struct AgentRunner: Sendable {
     static func failureMessage(stdout: String, stderr: String, spec: OutputSpec) -> String? {
         let cleanStdout = ANSI.strip(stdout)
         var candidate: String?
-        if case .json(let textPath, _) = spec {
+        if case .json(let textPath, _, _) = spec {
             candidate = JSONTextExtractor.extract(path: textPath, from: cleanStdout)
         }
         if candidate?.isBlank ?? true { candidate = lastLine(of: ANSI.strip(stderr)) }

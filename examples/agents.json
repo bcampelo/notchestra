@@ -30,7 +30,8 @@
       "output": {
         "format": "json",
         "textPath": "result",
-        "errorPath": "is_error"
+        "errorPath": "is_error",
+        "permissionDenialsPath": "permission_denials"
       },
       "timeoutSeconds": 900
     },
