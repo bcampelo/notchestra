@@ -50,6 +50,12 @@ public enum OrchestraEvent: Sendable, Equatable {
     case taskFailed(taskId: String, detail: String)
     /// Left out by the user, or because `dependency` was left out.
     case taskSkipped(taskId: String, dependency: String?)
+    /// The maestro reviews the whole integration diff. `wave` is 0 after the plan, N after wave N.
+    case finalReviewStarted(agentId: String, wave: Int)
+    /// Nil when the maestro failed or answered without a valid verdict (`detail` says why).
+    case finalVerdict(wave: Int, Verdict?, detail: String?)
+    /// Correction tasks from a rejected final review, already routed.
+    case waveStarted(wave: Int, tasks: [ScoreTask])
     case paused
     case resumed
     case finished(OrchestraOutcome, detail: String?)

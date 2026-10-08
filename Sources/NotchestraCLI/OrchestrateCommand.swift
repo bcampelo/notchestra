@@ -42,6 +42,12 @@ struct OrchestrateCommand: AsyncParsableCommand {
     @Option(name: .long, help: ArgumentHelp("Path to routing.json.", discussion: "Defaults to ~/Library/Application Support/Notchestra/routing.json."))
     var routing: String?
 
+    @Flag(name: .long, help: "Skip the maestro's final review of the whole result.")
+    var noFinalReview = false
+
+    @Option(name: .long, help: "Correction waves after a rejected final review (default 2).")
+    var maxWaves: Int = OrchestraConfig.defaultMaxWaves
+
     @Flag(name: .shortAndLong, help: "Show agent output live.")
     var verbose = false
 
@@ -57,7 +63,8 @@ struct OrchestrateCommand: AsyncParsableCommand {
         }
         let config = OrchestraConfig(
             request: task, workingDirectory: NotchestraPaths.resolve(dir).path, maxParallel: parallel,
-            maxRounds: maxRounds, autoApprove: autoApprove, maestro: maestro, finalReview: false
+            maxRounds: maxRounds, autoApprove: autoApprove, maestro: maestro, finalReview: !noFinalReview,
+            maxWaves: maxWaves
         )
         let approvals = ApprovalCenter()
         let orchestra = Orchestra(

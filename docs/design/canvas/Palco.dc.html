@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Orquestra · palco</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#F5A524}a:hover{color:#FFC05C}
+.lbl{font-weight:600;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#6E6E78}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:13px;color:#C9C9D0;text-decoration:none}
+.cnt{margin-left:auto;font-size:11px;color:#6E6E78}
+.tile{background:#17171B;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:9px;min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.08em}
+.log{background:#0C0C0E;border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:9px 11px;font-size:11.5px;line-height:1.62;color:#C9C9D0;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t{color:#5A5A63}
+.seg{width:4px;height:12px;border-radius:1.5px;background:#2A2A31}
+.pip{width:14px;height:4px;border-radius:2px;background:#2A2A31}
+.meta{font-size:11px;color:#8A8A94}
+.btn{border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:7px 11px;background:#1D1D23;color:#ECECEF;font-size:12px;font-family:inherit}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;display:flex;background:#111114;color:#ECECEF;font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;overflow:hidden">
+
+<aside style="width:228px;flex-shrink:0;background:#17171B;border-right:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;padding:16px 12px 14px;box-sizing:border-box;gap:18px">
+<div style="display:flex;gap:8px;padding:2px 6px"><span style="width:12px;height:12px;border-radius:50%;background:#FF5F57"></span><span style="width:12px;height:12px;border-radius:50%;background:#FEBC2E"></span><span style="width:12px;height:12px;border-radius:50%;background:#28C840"></span></div>
+<div style="display:flex;align-items:center;gap:8px;padding:0 6px">
+<svg width="30" height="22" viewBox="0 0 64 48" aria-hidden="true"><rect x="8" y="10" width="44" height="26" rx="13" fill="#0A0A0C" stroke="rgba(255,255,255,.2)"></rect><rect x="25" y="18" width="4" height="8" rx="2" fill="#F5A524"></rect><rect x="35" y="18" width="4" height="8" rx="2" fill="#F5A524"></rect><line x1="50" y1="16" x2="59" y2="4" stroke="#ECECEF" stroke-width="2.4" stroke-linecap="round"></line></svg>
+<span style="font-weight:700;font-size:15px;letter-spacing:-.01em">Notchestra</span>
+</div>
+<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:9px 12px;background:#F5A524;color:#1A1205;font-weight:600;font-size:13px;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nova execução<span class="mono" style="font-size:11px;opacity:.6">⌘N</span></button>
+
+<div style="display:flex;flex-direction:column;gap:2px">
+<span class="lbl" style="padding:0 10px 6px">Orquestras</span>
+<a href="#" class="nav" style="background:rgba(245,165,36,.10);color:#ECECEF"><span style="width:7px;height:7px;border-radius:50%;background:#F5A524;box-shadow:0 0 8px #F5A524"></span>Área de membros<span class="mono cnt" style="color:#F5A524">1/7</span></a>
+<a href="#" class="nav"><span style="width:7px;height:7px;border-radius:50%;background:#34C77B"></span>Exportar relatórios<span class="mono cnt">5/5</span></a>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:2px">
+<span class="lbl" style="padding:0 10px 6px">Execuções</span>
+<a href="#" class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8A94" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>Todas<span class="cnt mono">12</span></a>
+<a href="#" class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8A94" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M7 9l3 3-3 3M12 15h5"></path></svg>Sessões<span class="cnt mono">2</span></a>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:2px">
+<span class="lbl" style="padding:0 10px 6px">Estúdio</span>
+<a href="#" class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8A94" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"></path><path d="M4 9h4M10 14h4M16 7h4"></path></svg>Agentes<span class="cnt mono">11</span></a>
+<a href="#" class="nav"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8A94" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>Roteamento</a>
+</div>
+
+<div style="margin-top:auto;background:#111114;border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between"><span class="lbl">Limites</span><span class="mono" style="font-size:10px;color:#6E6E78">AGORA</span></div>
+<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#C9C9D0">Claude · 5h</span><span class="mono">64%</span></div><div style="height:3px;border-radius:2px;background:#26262D"><div style="width:64%;height:3px;border-radius:2px;background:#E8795A"></div></div><span class="mono" style="font-size:10px;color:#6E6E78">reseta 23:40</span></div>
+<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#C9C9D0">Kiro · créditos</span><span class="mono">41%</span></div><div style="height:3px;border-radius:2px;background:#26262D"><div style="width:41%;height:3px;border-radius:2px;background:#8B7CF6"></div></div></div>
+<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#C9C9D0">Gemini · dia</span><span class="mono">18%</span></div><div style="height:3px;border-radius:2px;background:#26262D"><div style="width:18%;height:3px;border-radius:2px;background:#4C9AFF"></div></div></div>
+</div>
+</aside>
+
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 24px 18px;box-sizing:border-box;gap:14px">
+
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<div style="display:flex;align-items:center;gap:8px"><span class="lbl">site-pessoal · orquestra</span><span class="mono" style="font-size:11px;color:#6E6E78">main → notchestra/orq-0412</span></div>
+<h1 style="margin:0;font-size:24px;line-height:1.2;letter-spacing:-.02em;font-weight:700">Área de membros com login, perfil e testes</h1>
+</div>
+<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+<div role="group" aria-label="Vista" style="display:flex;padding:3px;border-radius:10px;background:#1D1D23;border:1px solid rgba(255,255,255,.07)">
+<button type="button" aria-pressed="true" style="border:0;border-radius:7px;padding:6px 14px;background:#2E2E36;color:#ECECEF;font-size:12px;font-weight:600;font-family:inherit">Palco</button>
+<button type="button" aria-pressed="false" style="border:0;border-radius:7px;padding:6px 14px;background:transparent;color:#8A8A94;font-size:12px;font-family:inherit">Partitura</button>
+</div>
+<button type="button" class="btn">Pausar</button>
+<button type="button" class="btn" style="border-color:rgba(240,82,79,.35);background:rgba(240,82,79,.08);color:#FF6B68">Cancelar</button>
+</div>
+</div>
+
+<div style="background:#17171B;border:1px solid rgba(245,165,36,.22);border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)">
+<svg width="58" height="44" viewBox="0 0 64 48" aria-hidden="true"><rect x="6" y="12" width="44" height="26" rx="13" fill="#0A0A0C" stroke="rgba(255,255,255,.22)"></rect><rect x="20" y="21" width="7" height="5" rx="1.5" fill="#F5A524"></rect><rect x="31" y="21" width="7" height="5" rx="1.5" fill="#F5A524"></rect><path d="M24 40l4-2 4 2-4 2z" fill="#ECECEF"></path><line x1="49" y1="18" x2="60" y2="3" stroke="#ECECEF" stroke-width="2.4" stroke-linecap="round"></line><circle cx="60" cy="3" r="1.6" fill="#F5A524"></circle></svg>
+<div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
+<div style="display:flex;align-items:center;gap:10px"><span class="lbl" style="color:#F5A524">Maestro · claude-opus</span><span class="pill" style="background:rgba(245,165,36,.12);color:#F5A524;padding:3px 8px"><span style="width:6px;height:6px;border-radius:50%;background:#F5A524;box-shadow:0 0 8px #F5A524"></span>REGENDO</span></div>
+<span style="font-size:13px;color:#C9C9D0">T1 mesclada na integração. T2, T3 e T4 tocando. T5 parou e espera você.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+<div style="display:flex;justify-content:space-between;gap:16px"><span class="lbl">Progresso</span><span class="mono" style="font-size:12px">1/7 · onda 1</span></div>
+<div style="display:flex;gap:4px"><span class="pip" style="width:22px;background:#34C77B"></span><span class="pip" style="width:22px;background:#F5A524"></span><span class="pip" style="width:22px;background:#F5A524"></span><span class="pip" style="width:22px;background:#F5A524"></span><span class="pip" style="width:22px;background:#F5A524;opacity:.55"></span><span class="pip" style="width:22px"></span><span class="pip" style="width:22px"></span></div>
+</div>
+<div style="width:1px;align-self:stretch;background:rgba(255,255,255,.06)"></div>
+<div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0;text-align:right"><span class="lbl">Tempo</span><span class="mono" style="font-size:17px;font-weight:600">18:42</span></div>
+<div style="width:1px;align-self:stretch;background:rgba(255,255,255,.06)"></div>
+<div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;width:150px">
+<span class="lbl">Cota nesta orquestra</span>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:#E8795A"></span><div style="flex:1;height:3px;border-radius:2px;background:#26262D"><div style="width:22%;height:3px;border-radius:2px;background:#E8795A"></div></div><span class="mono" style="font-size:10px;color:#A1A1AA">+22%</span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:#8B7CF6"></span><div style="flex:1;height:3px;border-radius:2px;background:#26262D"><div style="width:9%;height:3px;border-radius:2px;background:#8B7CF6"></div></div><span class="mono" style="font-size:10px;color:#A1A1AA">+9%</span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:#4C9AFF"></span><div style="flex:1;height:3px;border-radius:2px;background:#26262D"><div style="width:6%;height:3px;border-radius:2px;background:#4C9AFF"></div></div><span class="mono" style="font-size:10px;color:#A1A1AA">+6%</span></div>
+</div>
+</div>
+
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px">
+
+<article class="tile" style="border-color:rgba(245,165,36,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 0 0 4px rgba(245,165,36,.07)">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#3CCB9A;box-shadow:0 0 10px #3CCB9A"></span><span class="lbl" style="color:#3CCB9A">T5 · Migração</span><span class="pill" style="margin-left:auto;background:rgba(245,165,36,.14);color:#F5A524">PRECISA DE VOCÊ</span></div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13.5px;font-weight:600">Migração do banco para a tabela users</span><span class="mono" style="font-size:11px;color:#8A8A94"><span style="color:#3CCB9A">codex</span> → <span style="color:#E8795A">claude-sonnet</span> · R3/3</span></div>
+<div style="flex:1;min-height:0;background:#1D1D23;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px">
+<span style="font-size:12.5px;color:#ECECEF;line-height:1.45">Três rodadas sem aprovação. A migração apaga a coluna <span class="mono">email_verified</span> sem copiar os dados.</span>
+<div style="display:flex;gap:8px;align-items:flex-start"><span style="font-size:9.5px;font-weight:700;letter-spacing:.1em;color:#FF6B68;background:rgba(240,82,79,.12);padding:3px 6px;border-radius:5px">ALTA</span><span class="mono" style="font-size:11px;color:#A1A1AA">migrations/004_users.sql:12</span></div>
+</div>
+<div style="display:flex;gap:6px"><button type="button" style="flex:1;border:0;border-radius:9px;padding:8px 10px;background:#F5A524;color:#1A1205;font-weight:600;font-size:12px;font-family:inherit">Outro agente</button><button type="button" class="btn">Pular</button><button type="button" class="btn">Ver</button></div>
+</article>
+
+<article class="tile" style="border-color:rgba(139,124,246,.38)">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#8B7CF6;box-shadow:0 0 10px #8B7CF6"></span><span class="lbl" style="color:#8B7CF6">T2 · API</span><span class="pill" style="margin-left:auto;background:rgba(245,165,36,.12);color:#F5A524">EXECUTANDO</span><span class="mono" style="font-size:11px;color:#A1A1AA">R1 · 03:12</span></div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13.5px;font-weight:600">Rotas de login, logout e sessão</span><span class="mono" style="font-size:11px;color:#8A8A94"><span style="color:#8B7CF6">kiro-sonnet</span> → <span style="color:#E8795A">claude-haiku</span></span></div>
+<div class="log mono">
+<div class="ln"><span class="t">› </span>Lendo src/db/user.ts para usar o modelo da T1</div>
+<div class="ln"><span style="color:#8B7CF6">✎ </span>Write src/api/auth/login.ts</div>
+<div class="ln"><span style="color:#8B7CF6">✎ </span>Write src/api/auth/session.ts</div>
+<div class="ln"><span class="t">$ </span><span style="color:#A1A1AA">npm test -- auth</span></div>
+<div class="ln"><span style="color:#FF6B68">✗ </span>session.test.ts · cookie sem httpOnly</div>
+<div class="ln"><span style="color:#8B7CF6">✎ </span>Edit src/api/auth/session.ts</div>
+<div class="ln"><span class="t">$ </span><span style="color:#A1A1AA">npm test -- auth</span><span style="display:inline-block;width:6px;height:12px;background:#8B7CF6;margin-left:4px;vertical-align:-2px"></span></div>
+</div>
+<div style="display:flex;align-items:center;gap:10px"><div style="display:flex;gap:3px;align-items:flex-end"><span class="seg" style="background:#8B7CF6"></span><span class="seg" style="background:#8B7CF6"></span><span class="seg" style="background:#8B7CF6"></span><span class="seg" style="background:#8B7CF6;opacity:.4"></span><span class="seg"></span></div><span class="mono meta">11 linhas/s</span><span class="mono meta" style="margin-left:auto"><span style="color:#3FD487">+142</span> <span style="color:#FF6B68">−6</span> · 4 arq.</span><div style="display:flex;gap:3px"><span class="pip" style="background:#F5A524"></span><span class="pip"></span><span class="pip"></span></div></div>
+</article>
+
+<article class="tile" style="border-color:rgba(76,154,255,.38)">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#4C9AFF;box-shadow:0 0 10px #4C9AFF"></span><span class="lbl" style="color:#4C9AFF">T4 · Testes</span><span class="pill" style="margin-left:auto;background:rgba(245,165,36,.12);color:#F5A524">EXECUTANDO</span><span class="mono" style="font-size:11px;color:#A1A1AA">R1 · 01:47</span></div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13.5px;font-weight:600">Testes do modelo de usuário</span><span class="mono" style="font-size:11px;color:#8A8A94"><span style="color:#4C9AFF">gemini-flash</span> → <span style="color:#8B7CF6">kiro-haiku</span></span></div>
+<div class="log mono">
+<div class="ln"><span class="t">› </span>Vou cobrir criação, e-mail duplicado e hash</div>
+<div class="ln"><span style="color:#4C9AFF">✎ </span>Write tests/db/user.test.ts</div>
+<div class="ln"><span class="t">$ </span><span style="color:#A1A1AA">npm test -- user</span></div>
+<div class="ln"><span style="color:#3FD487">✓ </span>9 testes passaram</div>
+<div class="ln"><span class="t">› </span>Faltou o caso de senha vazia</div>
+<div class="ln"><span style="color:#4C9AFF">✎ </span>Edit tests/db/user.test.ts</div>
+<div class="ln"><span class="t">$ </span><span style="color:#A1A1AA">npm test -- user</span><span style="display:inline-block;width:6px;height:12px;background:#4C9AFF;margin-left:4px;vertical-align:-2px"></span></div>
+</div>
+<div style="display:flex;align-items:center;gap:10px"><div style="display:flex;gap:3px;align-items:flex-end"><span class="seg" style="background:#4C9AFF"></span><span class="seg" style="background:#4C9AFF"></span><span class="seg" style="background:#4C9AFF;opacity:.4"></span><span class="seg"></span><span class="seg"></span></div><span class="mono meta">6 linhas/s</span><span class="mono meta" style="margin-left:auto"><span style="color:#3FD487">+88</span> <span style="color:#FF6B68">−0</span> · 1 arq.</span><div style="display:flex;gap:3px"><span class="pip" style="background:#F5A524"></span><span class="pip"></span><span class="pip"></span></div></div>
+</article>
+
+<article class="tile" style="border-color:rgba(76,154,255,.38)">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#3A3A42"></span><span style="width:8px;height:8px;border-radius:50%;background:#4C9AFF;box-shadow:0 0 10px #4C9AFF;margin-left:-4px"></span><span class="lbl" style="color:#E8795A">T3 · UI</span><span class="pill" style="margin-left:auto;background:rgba(76,154,255,.12);color:#7DB5FF">REVISANDO</span><span class="mono" style="font-size:11px;color:#A1A1AA">R2 · 06:30</span></div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13.5px;font-weight:600">Telas de login e perfil</span><span class="mono" style="font-size:11px;color:#8A8A94"><span style="color:#E8795A">claude-sonnet</span> → <span style="color:#4C9AFF">gemini-pro</span></span></div>
+<div class="log mono" style="position:relative">
+<div style="display:flex;gap:4px;margin-bottom:4px"><span class="lbl" style="font-size:9.5px;color:#ECECEF;background:#1D1D23;padding:2px 7px;border-radius:5px">Revisor</span><span class="lbl" style="font-size:9.5px;padding:2px 7px">Executor</span></div>
+<div class="ln"><span class="t">› </span>A R1 pediu foco visível nos campos</div>
+<div class="ln"><span class="t">$ </span><span style="color:#A1A1AA">git diff --stat orq-0412</span></div>
+<div class="ln"><span class="t">› </span>LoginForm.tsx agora tem :focus-visible</div>
+<div class="ln"><span class="t">$ </span><span style="color:#A1A1AA">npm run lint</span></div>
+<div class="ln"><span style="color:#3FD487">✓ </span>sem erros</div>
+<div class="ln"><span class="t">› </span>Conferindo o critério 3, erro com aria-live<span style="display:inline-block;width:6px;height:12px;background:#4C9AFF;margin-left:4px;vertical-align:-2px"></span></div>
+</div>
+<div style="display:flex;align-items:center;gap:10px"><div style="display:flex;gap:3px;align-items:flex-end"><span class="seg" style="background:#4C9AFF"></span><span class="seg" style="background:#4C9AFF;opacity:.4"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span></div><span class="mono meta">3 linhas/s</span><span class="mono meta" style="margin-left:auto"><span style="color:#3FD487">+210</span> <span style="color:#FF6B68">−18</span> · 5 arq.</span><div style="display:flex;gap:3px"><span class="pip" style="background:#F0524F"></span><span class="pip" style="background:#F5A524"></span><span class="pip"></span></div></div>
+</article>
+
+<article class="tile" style="opacity:.6">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#3A3A42"></span><span class="lbl">T6 · Docs</span><span class="pill" style="margin-left:auto;background:#1D1D23;color:#8A8A94">ESPERA T2</span></div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13.5px;font-weight:600;color:#C9C9D0">Documentar a API de sessão no README</span><span class="mono" style="font-size:11px;color:#6E6E78">claude-haiku → kiro-haiku</span></div>
+<div style="flex:1;min-height:0;border:1px dashed rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+<span style="font-size:12px;color:#A1A1AA;line-height:1.5">Rotas, formato do cookie e exemplos com curl.</span>
+<span style="font-size:11.5px;color:#6E6E78;line-height:1.5">Por que este agente. Tarefa simples de texto, o modelo mais leve basta.</span>
+</div>
+<span class="meta">Começa quando a T2 for mesclada</span>
+</article>
+
+<article class="tile" style="opacity:.6">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#3A3A42"></span><span class="lbl">T7 · E2E</span><span class="pill" style="margin-left:auto;background:#1D1D23;color:#8A8A94">ESPERA T2 · T3</span></div>
+<div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13.5px;font-weight:600;color:#C9C9D0">Teste ponta a ponta do login ao perfil</span><span class="mono" style="font-size:11px;color:#6E6E78">claude-sonnet → gemini-pro</span></div>
+<div style="flex:1;min-height:0;border:1px dashed rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+<span style="font-size:12px;color:#A1A1AA;line-height:1.5">Playwright cobrindo login, sessão expirada e edição do perfil.</span>
+<span style="font-size:11.5px;color:#6E6E78;line-height:1.5">Por que este agente. Junta API e UI, pede um modelo forte.</span>
+</div>
+<span class="meta">Começa quando T2 e T3 forem mescladas</span>
+</article>
+
+</div>
+
+<div style="display:flex;align-items:center;gap:10px;padding:2px 2px 0">
+<span class="lbl">Concluídas</span>
+<span style="display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;background:rgba(52,199,123,.08);border:1px solid rgba(52,199,123,.28);font-size:12px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3FD487" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>T1 · Modelo de usuário<span class="mono" style="font-size:10.5px;color:#6E6E78">a3f91c2</span></span>
+<span class="mono" style="margin-left:auto;font-size:11px;color:#6E6E78">⌘1–⌘6 foca um músico · Enter abre o detalhe</span>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

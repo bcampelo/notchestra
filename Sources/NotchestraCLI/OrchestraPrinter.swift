@@ -47,6 +47,20 @@ struct OrchestraPrinter {
             write("  ✗ \(id) failed: \(detail)")
         case .taskSkipped(let id, let dependency):
             write("  \(id) skipped" + (dependency.map { " (depends on \($0))" } ?? ""))
+        case .finalReviewStarted(let agent, let wave):
+            write("\n── Final review" + (wave > 0 ? " after wave \(wave)" : "") + " · \(agent)")
+        case .finalVerdict(_, let verdict, let detail):
+            if let verdict {
+                write(verdict.approved ? "  ✓ \(verdict.summary)" : "  ✗ \(verdict.summary)")
+                for issue in verdict.issues {
+                    write("     - [\(issue.severity.rawValue)] \(issue.description)" + (issue.file.map { " (\($0))" } ?? ""))
+                }
+            } else {
+                write("  ✗ \(detail ?? "No verdict.")")
+            }
+        case .waveStarted(let wave, let tasks):
+            write("\n── Correction wave \(wave) · \(tasks.count) task(s)")
+            Self.printPlan(Score(request: "", tasks: tasks))
         case .paused: write("  ⏸ paused")
         case .resumed: write("  ▶ resumed")
         case .finished(let outcome, let detail):

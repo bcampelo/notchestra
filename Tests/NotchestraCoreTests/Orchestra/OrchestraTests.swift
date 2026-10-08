@@ -41,12 +41,14 @@ final class OrchestraFixture: @unchecked Sendable {
     }
 
     func orchestra(
-        _ catalog: AgentCatalog, policy: RoutingPolicy? = nil, autoApprove: Bool = true, maxParallel: Int? = nil, maxRounds: Int = 2
+        _ catalog: AgentCatalog, policy: RoutingPolicy? = nil, autoApprove: Bool = true, maxParallel: Int? = nil, maxRounds: Int = 2,
+        finalReview: Bool = false, maxWaves: Int = 2
     ) -> Orchestra {
         Orchestra(
             orchestraId: "o1",
             config: OrchestraConfig(request: "Make three files", workingDirectory: repo.url.path, maxParallel: maxParallel,
-                                    maxRounds: maxRounds, autoApprove: autoApprove, finalReview: false),
+                                    maxRounds: maxRounds, autoApprove: autoApprove, finalReview: finalReview,
+                                    maxWaves: maxWaves),
             catalog: catalog, policy: policy ?? self.policy(), runner: TestSupport.runner(), store: store,
             approvals: approvals, control: control, worktreeRoot: worktrees.appendingPathComponent("o1")
         )
@@ -106,6 +108,9 @@ extension OrchestraEvent {
         case .taskConflict(let id, let files): "conflict \(id) \(files.joined(separator: ","))"
         case .taskFailed(let id, _): "failed \(id)"
         case .taskSkipped(let id, let dep): "skipped \(id)\(dep.map { " (\($0))" } ?? "")"
+        case .finalReviewStarted(_, let wave): "review \(wave)"
+        case .finalVerdict(let wave, let verdict, _): "verdict \(wave) \(verdict.map { $0.approved ? "approved" : "rejected" } ?? "none")"
+        case .waveStarted(let wave, let tasks): "wave \(wave) \(tasks.map(\.id).joined(separator: ","))"
         case .paused: "paused"
         case .resumed: "resumed"
         case .finished(let outcome, _): "finished \(outcome.rawValue)"
@@ -345,5 +350,97 @@ extension Array where Element == OrchestraEvent {
         let events = try await f.run(f.orchestra(f.catalog(plannerEnv: ["FAKE_EXIT_CODE": "3"])))
         #expect(events.skeleton == ["started", "planning maestro", "finished failed"])
         if case .finished(_, let detail) = events.last { #expect(detail?.contains("exited with code 3") == true) }
+    }
+
+    // MARK: Final review
+
+    @Test func finalReviewApprovesTheWholeDiff() async throws {
+        let prompt = f.base.scratch.file("review-prompt.txt")
+        let events = try await f.run(f.orchestra(f.catalog(plannerEnv: ["FAKE_REVIEW_PROMPT_FILE": prompt.path]), finalReview: true))
+        let s = events.skeleton
+        #expect(s.suffix(3) == ["review 0", "verdict 0 approved", "finished approved"])
+        #expect(try #require(s.firstIndex(of: "review 0")) > (try #require(s.lastIndex { $0.hasPrefix("merged ") })))
+        let text = try String(contentsOf: prompt, encoding: .utf8)
+        #expect(text.contains("Request:\nMake three files"))
+        #expect(text.contains("- t3: Join them"))
+        #expect(text.contains("+++ b/c.txt"))
+        #expect(text.contains("You are the maestro"))
+        if case .finished(_, let detail) = events.last { #expect(detail?.hasPrefix("Final review approved: The request is done.") == true) }
+    }
+
+    @Test func rejectedReviewStartsACorrectionWave() async throws {
+        let events = try await f.run(f.orchestra(f.catalog(plannerEnv: ["FAKE_REVIEW_APPROVE_AT": "2"]), finalReview: true))
+        let s = events.skeleton
+        #expect(s.contains("verdict 0 rejected"))
+        #expect(s.contains("wave 1 w1-1"))
+        #expect(s.contains { $0.hasPrefix("start w1-1 ") })
+        #expect(s.contains("merged w1-1"))
+        #expect(s.suffix(3) == ["review 1", "verdict 1 approved", "finished approved"])
+        guard case .waveStarted(_, let tasks)? = events.first(where: { if case .waveStarted = $0 { true } else { false } }) else { return }
+        #expect(tasks[0].title == "Fix a.txt")
+        #expect(tasks[0].files == ["a.txt"])
+        #expect(tasks[0].executor != nil)
+        // The wave changed a.txt again on the integration branch.
+        #expect(try f.shell("git show notchestra/orq-o1:a.txt") == "line 1\nline 2")
+    }
+
+    @Test func afterTheLastWaveItAsksAndKeepsTheResult() async throws {
+        let events = try await f.run(f.orchestra(f.catalog(plannerEnv: ["FAKE_REVIEW_APPROVE_AT": "0"]), finalReview: true))
+        let s = events.skeleton
+        #expect(s.contains("wave 1 w1-1"))
+        #expect(s.contains("wave 2 w2-1"))
+        #expect(!s.contains("wave 3 w3-1"))
+        #expect(s.suffix(4) == ["verdict 2 rejected", "ask finalReviewRejected", "answer accept", "finished notApproved"])
+        if case .finished(_, let detail) = events.last {
+            #expect(detail?.contains("Review 3 found problems.") == true)
+            #expect(detail?.contains("5 tasks merged") == true)
+        }
+    }
+
+    @Test func noWavesAndCancelAfterTheReview() async throws {
+        let events = try await f.run(f.orchestra(f.catalog(plannerEnv: ["FAKE_REVIEW_APPROVE_AT": "0"]), autoApprove: false,
+                                                 finalReview: true, maxWaves: 0)) { request, _ in
+            request.kind == .planApproval ? "approve" : (request.kind == .finalReviewRejected ? "cancel" : nil)
+        }
+        #expect(events.skeleton.suffix(4) == ["verdict 0 rejected", "ask finalReviewRejected", "answer cancel", "finished cancelled"])
+        #expect(try f.shell("git branch --list 'notchestra/orq-o1'").contains("notchestra/orq-o1"))
+    }
+
+    @Test func maestroThatFailsTheReviewStillAsks() async throws {
+        let events = try await f.run(f.orchestra(f.catalog(plannerEnv: ["FAKE_REVIEW_EXIT_CODE": "4"]), finalReview: true))
+        let s = events.skeleton
+        #expect(s.suffix(4) == ["verdict 0 none", "ask finalReviewRejected", "answer accept", "finished notApproved"])
+        if case .finished(_, let detail) = events.last { #expect(detail?.contains("could not run: Maestro 'maestro' exited with code 4") == true) }
+    }
+}
+
+@Suite struct CorrectionWaveTests {
+    @Test func groupsIssuesByFileAndPutsTheRestLast() {
+        let verdict = Verdict(approved: false, summary: "Not done.", issues: [
+            .init(severity: .low, description: "General polish"),
+            .init(severity: .medium, description: "Missing test", file: "Tests/A.swift"),
+            .init(severity: .high, description: "Crash", file: "Sources/A.swift"),
+            .init(severity: .low, description: "Rename", file: "Tests/A.swift"),
+            .init(severity: .low, description: "Typo", file: " "),
+        ])
+        let tasks = CorrectionWave.tasks(from: verdict, wave: 2)
+        #expect(tasks.map(\.id) == ["w2-1", "w2-2", "w2-3"])
+        #expect(tasks.map(\.title) == ["Fix Tests/A.swift", "Fix Sources/A.swift", "Fix the remaining issues"])
+        #expect(tasks.map(\.complexity) == [2, 3, 1])
+        #expect(tasks[0].criteria == ["Missing test", "Rename"])
+        #expect(tasks[0].files == ["Tests/A.swift"])
+        #expect(tasks[2].files.isEmpty)
+        #expect(tasks[2].criteria == ["General polish", "Typo"])
+        #expect(tasks[0].description.contains("rejected the result: Not done."))
+        #expect(tasks[0].description.contains("- [medium] Missing test (Tests/A.swift)"))
+        #expect(tasks.allSatisfy { $0.dependsOn.isEmpty })
+        #expect(Score(request: "r", tasks: tasks).problems.isEmpty)
+    }
+
+    @Test func withoutIssuesTheSummaryBecomesTheTask() {
+        let tasks = CorrectionWave.tasks(from: Verdict(approved: false, summary: "Half done.", issues: []), wave: 1)
+        #expect(tasks.count == 1)
+        #expect(tasks[0].criteria == ["Half done."])
+        #expect(tasks[0].complexity == 2)
     }
 }

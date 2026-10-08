@@ -59,6 +59,41 @@ public struct Maestro: Sendable {
         }
     }
 
+    public enum ReviewOutcome: Sendable, Equatable {
+        case verdict(Verdict)
+        case failed(String)
+        case invalid(String)
+    }
+
+    /// The final review: the request and the whole diff, answered with a verdict. Runs in the
+    /// integration worktree, so the maestro can build and run the tests.
+    public func review(
+        request: String, directory: URL, baseCommit: String, tasks: [ScoreTask], skipped: [String],
+        diff: String, wave: Int, onOutput: (@Sendable (AgentOutputLine) -> Void)? = nil
+    ) async throws -> (outcome: ReviewOutcome, attempts: [Attempt]) {
+        let prompt = MaestroPrompts.finalReview(
+            request: request, workingDirectory: directory.path, baseCommit: baseCommit, tasks: tasks,
+            skipped: skipped, diff: diff, wave: wave
+        )
+        let (answer, attempts) = try await ask(
+            prompt: prompt, directory: directory, label: "Maestro '\(agent.id)'", what: "a valid verdict",
+            onOutput: onOutput,
+            parse: { text -> Swift.Result<Verdict, VerdictParser.ParseError> in
+                do throws(VerdictParser.ParseError) {
+                    return .success(try VerdictParser.parse(text))
+                } catch {
+                    return .failure(error)
+                }
+            },
+            retry: { ReviewLoopPrompts.reviewerRetry(original: prompt, error: $0) }
+        )
+        switch answer {
+        case .value(let verdict): return (.verdict(verdict), attempts)
+        case .failed(let detail): return (.failed(detail), attempts)
+        case .invalid(let detail): return (.invalid(detail), attempts)
+        }
+    }
+
     enum Answer<T: Sendable>: Sendable {
         case value(T)
         case failed(String)

@@ -50,3 +50,50 @@ public enum MaestroPrompts {
         ].joined(separator: "\n")
     }
 }
+
+extension MaestroPrompts {
+    /// Longest diff put in the prompt; the maestro can read the rest with git.
+    public static let maxDiffCharacters = 60_000
+
+    /// Asks the maestro to check the whole result against the request.
+    public static func finalReview(
+        request: String, workingDirectory: String, baseCommit: String, tasks: [ScoreTask],
+        skipped: [String], diff: String, wave: Int
+    ) -> String {
+        var lines = [
+            "You are the maestro of a team of AI coding agents. They finished the request below, split into tasks,",
+            "and their work was merged into the branch checked out in: \(workingDirectory)",
+            "",
+            "Request:",
+            request,
+            "",
+            "Tasks done:",
+        ]
+        lines += tasks.filter { !skipped.contains($0.id) }.map { "- \($0.id): \($0.title)" }
+        if !skipped.isEmpty {
+            lines += ["Tasks skipped (not done): " + skipped.joined(separator: ", ")]
+        }
+        if wave > 0 {
+            lines += ["This is the review after correction wave \(wave)."]
+        }
+        let shown = diff.count > maxDiffCharacters ? String(diff.prefix(maxDiffCharacters)) : diff
+        lines += [
+            "",
+            "Review the whole result against the request. The changes are `git diff \(baseCommit) HEAD`.",
+            diff.count > maxDiffCharacters
+                ? "The diff below is cut at \(maxDiffCharacters) characters; read the rest with git."
+                : "The full diff is below.",
+            "Run the checks you need (build, tests). Do not modify any files.",
+            "```diff",
+            shown.isEmpty ? "(no changes)" : shown,
+            "```",
+            "Reject only for problems that matter for the request: missing parts, bugs, parts that do not work together.",
+            "Each issue becomes a correction task for another agent, so make each one concrete and name the file.",
+            "End your answer with exactly one block in this format:",
+            VerdictParser.openMarker,
+            #"{"approved": true|false, "summary": "...", "issues": [{"severity": "high|medium|low", "description": "...", "file": "optional"}]}"#,
+            VerdictParser.closeMarker,
+        ]
+        return lines.joined(separator: "\n")
+    }
+}

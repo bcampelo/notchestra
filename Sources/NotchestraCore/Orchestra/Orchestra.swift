@@ -133,17 +133,81 @@ public struct Orchestra: Sendable {
         let base = try await manager.prepare()
         prepared = true
         emit(.integrationReady(branch: manager.integrationBranch, baseCommit: base))
-        let scheduler = OrchestraScheduler(
-            orchestraId: orchestraId, score: approved, manager: manager, catalog: catalog, runner: runner,
-            store: store, router: router, maxParallel: config.maxParallel ?? policy.maxParallel,
-            maxRounds: config.maxRounds, autoApprove: config.autoApprove, approvals: approvals,
-            control: control, emit: emit
-        )
-        let result = try await scheduler.run()
+        var result = try await schedule(approved, manager: manager, router: router, emit: emit)
         if result.cancelled {
             return (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
         }
-        return Self.ending(result, branch: manager.integrationBranch)
+        guard config.finalReview, !result.merged.isEmpty else {
+            return Self.ending(result, branch: manager.integrationBranch)
+        }
+
+        // 4. Final review, and correction waves while it rejects.
+        var tasks = approved.tasks
+        var wave = 0
+        while true {
+            try Task.checkCancellation()
+            emit(.finalReviewStarted(agentId: maestro.id, wave: wave))
+            let review = try await Maestro(agent: maestro, runner: runner).review(
+                request: config.request, directory: manager.integrationDirectory, baseCommit: base, tasks: tasks,
+                skipped: result.skipped, diff: try await manager.integrationDiff(), wave: wave
+            ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
+            let verdict: Verdict
+            switch review.outcome {
+            case .verdict(let parsed):
+                verdict = parsed
+                emit(.finalVerdict(wave: wave, parsed, detail: nil))
+            case .failed(let detail), .invalid(let detail):
+                emit(.finalVerdict(wave: wave, nil, detail: detail))
+                return try await decideFinal(summary: "The final review could not run: \(detail)", result: result,
+                                             manager: manager, emit: emit)
+            }
+            if verdict.approved {
+                return (.approved, Self.ending(result, branch: manager.integrationBranch).1.map { "Final review approved: \(verdict.summary) \($0)" })
+            }
+            guard wave < config.maxWaves else {
+                return try await decideFinal(summary: verdict.summary, result: result, manager: manager, emit: emit)
+            }
+            wave += 1
+            let fixes = router.route(Score(request: config.request, summary: verdict.summary, tasks: CorrectionWave.tasks(from: verdict, wave: wave)))
+            emit(.waveStarted(wave: wave, tasks: fixes.tasks))
+            tasks += fixes.tasks
+            let waveResult = try await schedule(fixes, manager: manager, router: router, emit: emit)
+            result.merged += waveResult.merged
+            result.skipped += waveResult.skipped
+            result.runs.merge(waveResult.runs) { $0 + $1 }
+            if waveResult.cancelled {
+                return (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
+            }
+        }
+    }
+
+    private func schedule(
+        _ score: Score, manager: WorktreeManager, router: Router, emit: @escaping @Sendable (OrchestraEvent) -> Void
+    ) async throws -> OrchestraScheduler.Result {
+        try await OrchestraScheduler(
+            orchestraId: orchestraId, score: score, manager: manager, catalog: catalog, runner: runner,
+            store: store, router: router, maxParallel: config.maxParallel ?? policy.maxParallel,
+            maxRounds: config.maxRounds, autoApprove: config.autoApprove, approvals: approvals,
+            control: control, emit: emit
+        ).run()
+    }
+
+    /// The final review did not approve and there are no waves left: keep the result or cancel.
+    private func decideFinal(
+        summary: String, result: OrchestraScheduler.Result, manager: WorktreeManager,
+        emit: @Sendable (OrchestraEvent) -> Void
+    ) async throws -> (OrchestraOutcome, String?) {
+        let request = OrchestraApprovals.finalReview(orchestraId: orchestraId, summary: summary, canAddWave: false)
+        emit(.approvalRequested(request))
+        let response = config.autoApprove
+            ? ApprovalResponse(requestId: request.id, optionId: OrchestraApprovals.FinalOption.accept, channel: "auto")
+            : try await approvals.ask(request)
+        emit(.approvalResolved(response))
+        guard response.optionId == OrchestraApprovals.FinalOption.accept else {
+            return (.cancelled, "Cancelled after the final review. Branches were kept for inspection.")
+        }
+        let merged = Self.ending(result, branch: manager.integrationBranch).1 ?? ""
+        return (.notApproved, "The final review did not approve: \(summary) \(merged)")
     }
 
     static func ending(_ result: OrchestraScheduler.Result, branch: String) -> (OrchestraOutcome, String?) {

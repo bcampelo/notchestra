@@ -388,8 +388,15 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - Conflito (`.taskConflict`) vira uma execução `purpose: .resolveConflict` com o primeiro `conflictResolvers` disponível e um revisor de outra família, no worktree `-fix` (`OrchestraPrompts.resolveConflict` e critérios de "sem marcadores"). Se falhar ou conflitar de novo, a tarefa falha.
 - Tarefa que falha (`.taskFailed`) pede decisão (`OrchestraApprovals.taskFailed`) num filho do grupo, então as independentes continuam. `retry` roteia de novo sem os executores já tentados (`.taskRerouted`) e recria o worktree a partir da integração atual (o que também resolve conflitos antigos). `skip` pula a tarefa e, em cascata, as dependentes (`.taskSkipped(dependency:)`). `cancel` cancela tudo; os agentes são mortos (`RunSession.cancel` e espera do `run.json`) e os branches ficam. Com `autoApprove`: uma nova tentativa com outro agente, depois pula.
 - `OrchestraControl`: `pause()` (nada novo começa, as que rodam continuam; `.paused`) e `resume()` (`.resumed`). `waitUntilResumed` é cancelável.
-- Resultado: `.completed` (tudo mesclado), `.partial` (com tarefas puladas), `.cancelled`, `.planCancelled`, `.failed`. `.approved` e `.notApproved` vêm da revisão final (passo 7).
+- Resultado: `.completed` (tudo mesclado), `.partial` (com tarefas puladas), `.cancelled`, `.planCancelled`, `.failed`. `.approved` e `.notApproved` vêm da revisão final.
 - `Tests/Fixtures/fake-executor.sh` ganhou `FAKE_FILE_FROM_PROMPT` (arquivo da linha "Files you will probably touch"), `FAKE_TAG_WITH_PWD` (linhas diferentes por worktree, para causar conflito), `FAKE_RESOLVE_CONFLICTS`, `FAKE_LOG` e `FAKE_SLEEP` (para provar duas tarefas ao mesmo tempo).
+
+### Revisão final e ondas
+
+- Com `finalReview` (padrão) e pelo menos uma tarefa mesclada, o maestro revisa o resultado inteiro (`Maestro.review`, `.finalReviewStarted(wave)`): pedido, tarefas feitas e puladas e o diff base → integração (até 60.000 caracteres, o resto com git). Roda no worktree de integração (pode compilar e rodar testes), com o `WorkspaceGuard` e a mesma nova tentativa do veredito. Responde com o `NOTCHESTRA_VERDICT` de sempre (`.finalVerdict`).
+- Aprovado: `.approved`. Reprovado e ainda há ondas (`maxWaves`, padrão 2): `CorrectionWave.tasks` transforma as issues em tarefas (`w<onda>-<n>`, uma por arquivo, as sem arquivo juntas no fim, complexidade pela pior severidade, sem dependências entre si), o roteador escolhe os agentes (`.waveStarted`) e o mesmo agendador roda a onda sobre a integração. Depois revisa de novo.
+- Reprovado na última onda, ou maestro que falha na revisão: pedido `finalReviewRejected` (`accept` termina `.notApproved` com o resumo; `cancel` termina `.cancelled`). Com `autoApprove`, `accept`. As ondas não pedem aprovação do plano.
+- `fake-planner.sh` responde revisões finais quando o prompt pede o bloco de veredito (`FAKE_REVIEW_APPROVE_AT`, `FAKE_REVIEW_ISSUES`, `FAKE_REVIEW_EXIT_CODE`, `FAKE_REVIEW_PROMPT_FILE`).
 
 ## Armazenamento das execuções
 
@@ -422,7 +429,7 @@ notchestra agents check [ids]
 notchestra runs list
 notchestra runs show <runId>
 notchestra usage [ids]
-notchestra orchestrate --task "..." --dir . [--auto-approve] [--parallel N] [--max-rounds N] [--maestro id]
+notchestra orchestrate --task "..." --dir . [--auto-approve] [--parallel N] [--max-rounds N] [--maestro id] [--no-final-review] [--max-waves N]
 ```
 
 `orchestrate` roda a `Orchestra`. Sem `--auto-approve`, os pedidos de aprovação são perguntados no terminal (opção numerada, canal `cli`). O status de instalado de cada agente vem do PATH do terminal.

@@ -13,6 +13,13 @@
 #   FAKE_SIDE_EFFECT   shell code run in the project folder before answering (a maestro that
 #                      changes files; it must not)
 #   FAKE_EXIT_CODE     exit with this code after answering (default 0)
+#
+# Final review (the prompt asks for a NOTCHESTRA_VERDICT block):
+#   FAKE_REVIEW_STATE      counter file of final reviews (default: $FAKE_STATE_FILE.reviews)
+#   FAKE_REVIEW_APPROVE_AT review number that approves (default 1). 0 never approves.
+#   FAKE_REVIEW_ISSUES     JSON list of issues when rejecting (default: one issue about a.txt)
+#   FAKE_REVIEW_EXIT_CODE  exit with this code on reviews (default 0)
+#   FAKE_REVIEW_PROMPT_FILE writes the last review prompt to this file
 set -u
 
 prompt="${1:-}"
@@ -24,6 +31,26 @@ if [[ -n "$state" ]]; then
 fi
 [[ -n "${FAKE_PROMPT_FILE:-}" ]] && printf '%s' "$prompt" > "$FAKE_PROMPT_FILE"
 [[ -n "${FAKE_SIDE_EFFECT:-}" ]] && eval "$FAKE_SIDE_EFFECT"
+
+if [[ "$prompt" == *"<<<NOTCHESTRA_VERDICT"* ]]; then
+    review_state="${FAKE_REVIEW_STATE:-${state:+$state.reviews}}"
+    reviews=1
+    if [[ -n "$review_state" ]]; then
+        reviews=$(($(cat "$review_state" 2>/dev/null || echo 0) + 1))
+        echo "$reviews" > "$review_state"
+    fi
+    [[ -n "${FAKE_REVIEW_PROMPT_FILE:-}" ]] && printf '%s' "$prompt" > "$FAKE_REVIEW_PROMPT_FILE"
+    echo "fake-planner: reviewing" >&2
+    approve_at="${FAKE_REVIEW_APPROVE_AT:-1}"
+    if [[ "$approve_at" != "0" && "$reviews" -ge "$approve_at" ]]; then
+        printf '%s\n' '<<<NOTCHESTRA_VERDICT' '{"approved": true, "summary": "The request is done.", "issues": []}' 'NOTCHESTRA_VERDICT>>>'
+    else
+        default_issues='[{"severity": "high", "description": "a.txt needs one more line", "file": "a.txt"}]'
+        issues="${FAKE_REVIEW_ISSUES:-$default_issues}"
+        printf '%s\n' '<<<NOTCHESTRA_VERDICT' "{\"approved\": false, \"summary\": \"Review $reviews found problems.\", \"issues\": $issues}" 'NOTCHESTRA_VERDICT>>>'
+    fi
+    exit "${FAKE_REVIEW_EXIT_CODE:-0}"
+fi
 
 echo "fake-planner: planning" >&2
 

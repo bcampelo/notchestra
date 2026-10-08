@@ -56,7 +56,7 @@ A orquestra tem duas vistas no mesmo cabeçalho, com um seletor `Palco | Partitu
 
 Ver cada agente trabalhando ao mesmo tempo, como músicos no palco.
 
-- **Faixa do maestro.** No topo. Mascote no estado atual (planejando, regendo, revisão final), última linha do maestro, progresso `4/7`, onda, tempo, barras de cota só dos agentes desta orquestra, Pausar e Cancelar.
+- **Faixa do maestro.** No topo. Mascote no estado atual (planejando, regendo, revisão final), última linha do maestro, progresso `4/7`, onda, tempo, quanto de cota esta orquestra já gastou por agente. Pausar e Cancelar ficam no cabeçalho, ao lado do seletor.
 - **Estantes.** Grade com um tile por tarefa ativa. Ordem: precisa de decisão, rodando, revisando, esperando dependência. De 2 a 3 colunas conforme a largura.
 - **Tile.** Cabeçalho com LED na cor do canal, rótulo serigrafado `T3 · TESTES`, agente e modelo (`claude-sonnet`), pill de estado (`EXECUTANDO`, `REVISANDO`, `R2/3`) e tempo. Corpo com as últimas 10 a 14 linhas do log ao vivo em SF Mono, já formatadas (texto do agente, `✎ Edit caminho`, `$ comando`, erro em vermelho). Rodapé com medidor de canal guiado pelas linhas por segundo, arquivos tocados com +/− e pips de rodada.
 - **Revisão.** Quando o revisor entra, o tile mostra os dois LEDs (executor e revisor) e o log troca para o revisor. Uma aba pequena no tile volta para o log do executor.
