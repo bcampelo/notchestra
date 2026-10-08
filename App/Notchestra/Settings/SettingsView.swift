@@ -4,6 +4,8 @@ import SwiftUI
 /// App settings (⌘,).
 struct SettingsView: View {
     let shortcuts: ShortcutSettingsModel
+    /// Nil in the shortcut snapshots, which do not show the limits section.
+    var claudeLimits: ClaudeLimitsModel?
     /// Off for snapshots, where the window is not a real scene.
     var managesDock = true
 
@@ -31,6 +33,10 @@ struct SettingsView: View {
                 ShortcutStatus(model: shortcuts)
             }
 
+            if let claudeLimits {
+                ClaudeLimitsSection(model: claudeLimits)
+            }
+
             Section("Arquivos") {
                 LabeledContent("Agentes") {
                     Button("Mostrar agents.json") {
@@ -48,7 +54,10 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 500)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { if managesDock { DockPolicy.windowOpened(Self.windowID) } }
+        .onAppear {
+            claudeLimits?.refresh()
+            if managesDock { DockPolicy.windowOpened(Self.windowID) }
+        }
         .onDisappear {
             shortcuts.cancelRecording()
             if managesDock { DockPolicy.windowClosed(Self.windowID) }

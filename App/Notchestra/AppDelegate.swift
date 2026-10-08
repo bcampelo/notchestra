@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let opener: MainWindowOpener
     /// Global shortcut that opens the main window (Ajustes).
     let shortcuts: ShortcutSettingsModel
+    /// Claude status line setup (Ajustes > Limites de uso).
+    let claudeLimits = ClaudeLimitsModel()
     private var notchController: NotchController?
     private let notifier = RunNotifier()
     private let log = Logger(subsystem: "dev.notchestra.Notchestra", category: "app")

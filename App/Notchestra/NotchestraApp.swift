@@ -22,7 +22,7 @@ struct NotchestraApp: App {
         .commands { MainCommands(opener: appDelegate.opener) }
 
         Settings {
-            SettingsView(shortcuts: appDelegate.shortcuts)
+            SettingsView(shortcuts: appDelegate.shortcuts, claudeLimits: appDelegate.claudeLimits)
         }
     }
 }
