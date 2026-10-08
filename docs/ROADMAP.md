@@ -40,6 +40,22 @@ Foco do Breno: enxergar tudo o que os agentes fazem e escrever prompts com confo
 - Avisos de `permission_denials`, execução sem mudanças e pasta errada
 - Clique na ilha abre a janela na execução atual. Atalho global para abrir
 
+## Fase 3.2 · Terminais interativos
+- Abas de terminal de verdade dentro da janela (SwiftTerm), rodando `claude`, `kiro-cli chat` e `agy` no modo interativo
+- Uma aba por sessão, com a cor do canal do agente
+- Botão "mandar para revisão" que pega o diff da pasta e roda o revisor
+- Feedback reprovado pode ser colado na aba do executor
+
+## Fase 3.3 · Limites de uso
+- Claude pela status line oficial (`rate_limits.five_hour` e `seven_day`), salva em arquivo pelo Notchestra
+- Codex pelos logs de sessão, se confirmado. Kiro e Gemini depois de investigar
+- Limites na sidebar, na ilha parada e no compositor, com aviso antes de iniciar
+
+## Fase 3.4 · Identidade visual
+- Aplicar `docs/design/MASTER.md` em todas as telas, comparando com `docs/design/canvas/`
+- Mascote animado na ilha, na sidebar e nos estados vazios
+- Cor de canal configurável por agente
+
 ## Fase 3.5 · Controle remoto
 Detalhes em `docs/ideias/controle-remoto.md`.
 - `ApprovalCenter` e pontos de decisão no fluxo (limite de rodadas, reprovações seguidas, resultado final)

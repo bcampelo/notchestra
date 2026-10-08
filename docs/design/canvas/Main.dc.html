@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Notchestra · sistema visual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#F5A524}a:hover{color:#FFC05C}
+.lbl{font-weight:600;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#76767F}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+.card{background:#19191E;border:1px solid rgba(255,255,255,.07);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.sw{height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.08)}
+.swname{font-size:12px;color:#ECECEF;margin-top:8px}
+.swhex{font-size:11px;color:#76767F}
+.seg{width:6px;height:3px;border-radius:1px}
+</style>
+</helmet>
+<div style="width:1440px;height:1330px;box-sizing:border-box;padding:64px 72px;background:#111114;color:#ECECEF;font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;display:flex;flex-direction:column;gap:40px">
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;border-radius:50%;background:#F5A524;box-shadow:0 0 10px rgba(245,165,36,.7)"></span><span class="lbl" style="color:#F5A524">Notchestra · sistema visual v1</span></div>
+<h1 style="margin:0;font-size:52px;line-height:1.02;letter-spacing:-.025em;font-weight:700">Um app moderno<br>com alma de console.</h1>
+<p style="margin:0;font-size:16px;line-height:1.5;color:#A1A1AA;max-width:620px">Base nativa da Apple. O hardware aparece só nos detalhes que informam: LEDs de estado, medidores de atividade e rótulos serigrafados. Cada agente é um canal.</p>
+</div>
+<div class="mono" style="font-size:12px;color:#76767F;text-align:right;line-height:1.7">GRID 8PT<br>RAIO 10 / 14 / 20<br>ACENTO #F5A524</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:16px">
+<span class="lbl">Superfícies · escuro</span>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+<div><div class="sw" style="background:#0C0C0E"></div><div class="swname">Terminal</div><div class="swhex mono">#0C0C0E</div></div>
+<div><div class="sw" style="background:#111114"></div><div class="swname">Janela</div><div class="swhex mono">#111114</div></div>
+<div><div class="sw" style="background:#17171B"></div><div class="swname">Sidebar</div><div class="swhex mono">#17171B</div></div>
+<div><div class="sw" style="background:#1D1D23"></div><div class="swname">Painel</div><div class="swhex mono">#1D1D23</div></div>
+<div><div class="sw" style="background:#26262D"></div><div class="swname">Controle</div><div class="swhex mono">#26262D</div></div>
+</div>
+</div>
+<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:16px">
+<span class="lbl">Superfícies · claro (console bege)</span>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+<div><div class="sw" style="background:#1C1B19"></div><div class="swname">Terminal</div><div class="swhex mono">#1C1B19</div></div>
+<div><div class="sw" style="background:#F4F1EA"></div><div class="swname">Janela</div><div class="swhex mono">#F4F1EA</div></div>
+<div><div class="sw" style="background:#EBE7DD"></div><div class="swname">Sidebar</div><div class="swhex mono">#EBE7DD</div></div>
+<div><div class="sw" style="background:#FBFAF6"></div><div class="swname">Painel</div><div class="swhex mono">#FBFAF6</div></div>
+<div><div class="sw" style="background:#E2DDD1"></div><div class="swname">Controle</div><div class="swhex mono">#E2DDD1</div></div>
+</div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:24px">
+<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;justify-content:space-between"><span class="lbl">Canais · cor de cada agente</span><span class="lbl">Só acende quando trabalha</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<div style="background:#111114;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;align-items:center">
+<span style="width:8px;height:8px;border-radius:50%;background:#8B7CF6;box-shadow:0 0 12px rgba(139,124,246,.8)"></span>
+<div style="display:flex;flex-direction:column-reverse;gap:3px"><div class="seg" style="background:#8B7CF6"></div><div class="seg" style="background:#8B7CF6"></div><div class="seg" style="background:#8B7CF6"></div><div class="seg" style="background:#8B7CF6"></div><div class="seg" style="background:#8B7CF6;opacity:.6"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div></div>
+<span class="lbl" style="color:#ECECEF">Kiro</span><span class="mono" style="font-size:10px;color:#76767F">#8B7CF6</span>
+</div>
+<div style="background:#111114;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;align-items:center">
+<span style="width:8px;height:8px;border-radius:50%;background:#E8795A;box-shadow:0 0 12px rgba(232,121,90,.8)"></span>
+<div style="display:flex;flex-direction:column-reverse;gap:3px"><div class="seg" style="background:#E8795A"></div><div class="seg" style="background:#E8795A"></div><div class="seg" style="background:#E8795A"></div><div class="seg" style="background:#E8795A"></div><div class="seg" style="background:#E8795A"></div><div class="seg" style="background:#E8795A"></div><div class="seg" style="background:#E8795A;opacity:.5"></div><div class="seg" style="background:#2A2A31"></div></div>
+<span class="lbl" style="color:#ECECEF">Claude</span><span class="mono" style="font-size:10px;color:#76767F">#E8795A</span>
+</div>
+<div style="background:#111114;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;align-items:center">
+<span style="width:8px;height:8px;border-radius:50%;background:#2E3340"></span>
+<div style="display:flex;flex-direction:column-reverse;gap:3px"><div class="seg" style="background:#4C9AFF;opacity:.35"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div></div>
+<span class="lbl" style="color:#ECECEF">Gemini</span><span class="mono" style="font-size:10px;color:#76767F">#4C9AFF</span>
+</div>
+<div style="background:#111114;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;align-items:center">
+<span style="width:8px;height:8px;border-radius:50%;background:#2E3340"></span>
+<div style="display:flex;flex-direction:column-reverse;gap:3px"><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div><div class="seg" style="background:#2A2A31"></div></div>
+<span class="lbl" style="color:#ECECEF">Codex</span><span class="mono" style="font-size:10px;color:#76767F">#3CCB9A</span>
+</div>
+</div>
+</div>
+
+<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px">
+<span class="lbl">Tipografia</span>
+<div style="font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1">Revisando a rodada 2</div>
+<div style="font-size:14px;line-height:1.5;color:#A1A1AA">SF Pro para a interface. Corpo de 13 a 15pt, títulos com tracking negativo.</div>
+<div class="lbl">Rótulo serigrafado · 10.5pt · +0.14em</div>
+<div class="mono" style="font-size:22px;letter-spacing:-.01em;color:#F5A524">04:12 · R2/3 · 62%</div>
+<div class="mono" style="font-size:12px;color:#A1A1AA">SF Mono para números, tempos e terminal</div>
+</div>
+
+<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px">
+<span class="lbl">Estados</span>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<span style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(245,165,36,.12);color:#F5A524;font-size:11px;font-weight:600;letter-spacing:.08em"><span style="width:6px;height:6px;border-radius:50%;background:#F5A524;box-shadow:0 0 8px #F5A524"></span>RODANDO</span>
+<span style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(52,199,123,.12);color:#3FD487;font-size:11px;font-weight:600;letter-spacing:.08em"><span style="width:6px;height:6px;border-radius:50%;background:#34C77B"></span>APROVADO</span>
+<span style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(240,82,79,.12);color:#FF6B68;font-size:11px;font-weight:600;letter-spacing:.08em"><span style="width:6px;height:6px;border-radius:50%;background:#F0524F"></span>REPROVADO</span>
+<span style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:#A1A1AA;font-size:11px;font-weight:600;letter-spacing:.08em"><span style="width:6px;height:6px;border-radius:50%;background:#5A5A63"></span>PARADO</span>
+</div>
+<div style="display:flex;gap:8px;margin-top:6px">
+<button type="button" style="border:0;border-radius:10px;padding:9px 14px;background:#F5A524;color:#1A1205;font-weight:600;font-size:13px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)">Iniciar ⌘↩</button>
+<button type="button" style="border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:9px 14px;background:#26262D;color:#ECECEF;font-weight:500;font-size:13px">Abrir pasta</button>
+<button type="button" style="border:0;border-radius:10px;padding:9px 12px;background:transparent;color:#A1A1AA;font-size:13px">Cancelar</button>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+<div style="display:flex;justify-content:space-between"><span class="lbl">Claude · janela 5h</span><span class="mono" style="font-size:11px;color:#ECECEF">62%</span></div>
+<div style="height:4px;border-radius:2px;background:#26262D"><div style="width:62%;height:4px;border-radius:2px;background:#E8795A"></div></div>
+</div>
+</div>
+</div>
+
+<div class="card" style="padding:28px 28px 24px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Mascote · o maestro</span><span style="font-size:22px;font-weight:700;letter-spacing:-.015em">[Nome do mascote]</span></div>
+<span style="font-size:13px;color:#A1A1AA;max-width:520px;text-align:right;line-height:1.5">Tem a forma do próprio notch, olhos de LED e uma batuta. Vive na ilha e muda de expressão com o estado da execução.</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px">
+
+<div style="background:#111114;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:22px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:14px">
+<svg width="128" height="96" viewBox="0 0 64 48" aria-label="Maestro regendo"><rect x="8" y="10" width="44" height="26" rx="13" fill="#0A0A0C" stroke="rgba(255,255,255,.16)" stroke-width="1"></rect><rect x="25" y="18" width="4" height="8" rx="2" fill="#F5A524"></rect><rect x="35" y="18" width="4" height="8" rx="2" fill="#F5A524"></rect><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#F5A524"></path><line x1="50" y1="16" x2="59" y2="4" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line><circle cx="59.5" cy="3.5" r="1.6" fill="#FFFFFF"></circle></svg>
+<span class="lbl" style="color:#ECECEF">Regendo</span><span style="font-size:12px;color:#76767F">agente trabalhando</span>
+</div>
+
+<div style="background:#111114;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:22px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:14px">
+<svg width="128" height="96" viewBox="0 0 64 48" aria-label="Maestro ouvindo"><rect x="8" y="10" width="44" height="26" rx="13" fill="#0A0A0C" stroke="rgba(255,255,255,.16)" stroke-width="1"></rect><rect x="24" y="21" width="6" height="2.5" rx="1.25" fill="#F5A524"></rect><rect x="34" y="21" width="6" height="2.5" rx="1.25" fill="#F5A524"></rect><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#F5A524"></path><line x1="51" y1="26" x2="60" y2="31" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line><circle cx="60.5" cy="31.5" r="1.6" fill="#FFFFFF"></circle></svg>
+<span class="lbl" style="color:#ECECEF">Ouvindo</span><span style="font-size:12px;color:#76767F">revisor avaliando</span>
+</div>
+
+<div style="background:#111114;border:1px solid rgba(245,165,36,.35);border-radius:14px;padding:22px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:14px">
+<svg width="128" height="96" viewBox="0 0 64 48" aria-label="Maestro pedindo autorização"><rect x="8" y="10" width="44" height="26" rx="13" fill="#0A0A0C" stroke="#F5A524" stroke-width="1"></rect><circle cx="27" cy="22" r="3.6" fill="#F5A524"></circle><circle cx="37" cy="22" r="3.6" fill="#F5A524"></circle><circle cx="27.8" cy="21.2" r="1.1" fill="#0A0A0C"></circle><circle cx="37.8" cy="21.2" r="1.1" fill="#0A0A0C"></circle><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#F5A524"></path><line x1="50" y1="14" x2="54" y2="2" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line><circle cx="54.2" cy="1.8" r="1.6" fill="#FFFFFF"></circle></svg>
+<span class="lbl" style="color:#F5A524">Pedindo</span><span style="font-size:12px;color:#76767F">precisa de autorização</span>
+</div>
+
+<div style="background:#111114;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:22px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:14px">
+<svg width="128" height="96" viewBox="0 0 64 48" aria-label="Maestro comemorando"><rect x="8" y="10" width="44" height="26" rx="13" fill="#0A0A0C" stroke="rgba(52,199,123,.6)" stroke-width="1"></rect><path d="M24 24 L27 19.5 L30 24" fill="none" stroke="#34C77B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M34 24 L37 19.5 L40 24" fill="none" stroke="#34C77B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#34C77B"></path><line x1="50" y1="12" x2="57" y2="1.5" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line><circle cx="57.3" cy="1.4" r="1.6" fill="#FFFFFF"></circle></svg>
+<span class="lbl" style="color:#3FD487">Bravo</span><span style="font-size:12px;color:#76767F">execução aprovada</span>
+</div>
+
+<div style="background:#111114;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:22px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:14px">
+<svg width="128" height="96" viewBox="0 0 64 48" aria-label="Maestro desapontado"><rect x="8" y="12" width="44" height="26" rx="13" fill="#0A0A0C" stroke="rgba(240,82,79,.55)" stroke-width="1"></rect><path d="M24 23 L30 25" fill="none" stroke="#F0524F" stroke-width="2.2" stroke-linecap="round"></path><path d="M40 23 L34 25" fill="none" stroke="#F0524F" stroke-width="2.2" stroke-linecap="round"></path><path d="M27 40 L32 42.5 L27 45 Z M37 40 L32 42.5 L37 45 Z" fill="#F0524F"></path><line x1="51" y1="32" x2="58" y2="42" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line><circle cx="58.3" cy="42.4" r="1.6" fill="#FFFFFF"></circle></svg>
+<span class="lbl" style="color:#FF6B68">Desafinou</span><span style="font-size:12px;color:#76767F">reprovado ou falhou</span>
+</div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px">
+<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Entrada</span><span class="mono" style="font-size:14px">spring 0.35 · 0.80</span><span style="font-size:12px;color:#A1A1AA;line-height:1.5">Painéis crescem de onde foram chamados, com leve quique.</span></div>
+<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Resposta</span><span class="mono" style="font-size:14px">spring 0.25 · 1.00</span><span style="font-size:12px;color:#A1A1AA;line-height:1.5">Hover e pressionar. Escala 1.02 e borda acesa.</span></div>
+<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Cascata</span><span class="mono" style="font-size:14px">30 ms por item</span><span style="font-size:12px;color:#A1A1AA;line-height:1.5">Listas e rodadas entram em sequência.</span></div>
+<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Medidores</span><span class="mono" style="font-size:14px">sobe 80 ms · desce 600 ms</span><span style="font-size:12px;color:#A1A1AA;line-height:1.5">Reagem às linhas por segundo do agente, como um VU.</span></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1330}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

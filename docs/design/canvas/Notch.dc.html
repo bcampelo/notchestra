@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ilha no notch · estados</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.lbl{font-weight:600;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#76767F}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+.screen{position:relative;height:250px;border-radius:16px;background:#232838;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+.bar{position:absolute;left:0;right:0;top:0;height:30px;background:rgba(10,10,14,.35);display:flex;align-items:center;justify-content:space-between;padding:0 16px;box-sizing:border-box}
+.dots{display:flex;gap:14px}
+.dot{width:34px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+.island{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#000;color:#ECECEF;box-sizing:border-box}
+.cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.btn{border:0;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600}
+</style>
+</helmet>
+<div style="width:1440px;height:1090px;box-sizing:border-box;padding:48px 64px;background:#111114;color:#ECECEF;font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:8px"><span class="lbl" style="color:#F5A524">Ilha no notch</span><h1 style="margin:0;font-size:34px;letter-spacing:-.02em;line-height:1.1">O maestro mora no notch.</h1></div>
+<span style="font-size:13px;color:#A1A1AA;max-width:520px;text-align:right;line-height:1.5">A ilha cresce do notch com spring 0.35 · 0.80. Enquanto um agente trabalha, o LED do canal respira no ritmo das linhas de saída.</span>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px">
+
+<div>
+<div class="cap"><span class="lbl" style="color:#ECECEF">1 · Compacta · trabalhando</span><span style="font-size:12px;color:#76767F">sempre visível</span></div>
+<div class="screen"><div class="bar"><div class="dots"><span class="dot"></span><span class="dot"></span></div><div class="dots"><span class="dot" style="width:20px"></span><span class="dot"></span></div></div>
+<div class="island" style="width:400px;height:34px;border-radius:0 0 16px 16px;display:flex;align-items:center;justify-content:space-between;padding:0 14px">
+<div style="display:flex;align-items:center;gap:8px"><svg width="26" height="20" viewBox="0 0 64 48" aria-hidden="true"><rect x="8" y="10" width="44" height="26" rx="13" fill="#141418" stroke="rgba(255,255,255,.25)"></rect><rect x="27" y="18" width="4" height="8" rx="2" fill="#F5A524"></rect><rect x="37" y="18" width="4" height="8" rx="2" fill="#F5A524"></rect><line x1="50" y1="16" x2="59" y2="4" stroke="#ECECEF" stroke-width="2.6" stroke-linecap="round"></line></svg><span style="width:6px;height:6px;border-radius:50%;background:#E8795A;box-shadow:0 0 8px #E8795A"></span></div>
+<div style="width:150px"></div>
+<div style="display:flex;align-items:center;gap:8px"><span style="display:flex;gap:2px;align-items:flex-end"><span style="width:3px;height:6px;border-radius:1px;background:#E8795A"></span><span style="width:3px;height:10px;border-radius:1px;background:#E8795A"></span><span style="width:3px;height:8px;border-radius:1px;background:#E8795A"></span><span style="width:3px;height:4px;border-radius:1px;background:#E8795A;opacity:.5"></span></span><span class="mono" style="font-size:11.5px;color:#ECECEF">R2/3</span></div>
+</div></div>
+</div>
+
+<div>
+<div class="cap"><span class="lbl" style="color:#ECECEF">2 · Expandida · passar o mouse</span><span style="font-size:12px;color:#76767F">clique abre a janela</span></div>
+<div class="screen"><div class="bar"><div class="dots"><span class="dot"></span><span class="dot"></span></div><div class="dots"><span class="dot" style="width:20px"></span><span class="dot"></span></div></div>
+<div class="island" style="width:520px;height:206px;border-radius:0 0 30px 30px;padding:44px 22px 18px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:12px">
+<svg width="46" height="34" viewBox="0 0 64 48" aria-hidden="true"><rect x="8" y="10" width="44" height="26" rx="13" fill="#141418" stroke="rgba(255,255,255,.22)"></rect><rect x="24" y="21" width="6" height="2.5" rx="1.25" fill="#F5A524"></rect><rect x="34" y="21" width="6" height="2.5" rx="1.25" fill="#F5A524"></rect><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#F5A524"></path><line x1="51" y1="26" x2="60" y2="31" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600">Claude está revisando</span><span style="font-size:12px;color:#8A8A94">Validar e-mail e senha no cadastro</span></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><span class="mono" style="font-size:13px;color:#F5A524">R2/3</span><span class="mono" style="font-size:11px;color:#76767F">04:12</span></div>
+</div>
+<div class="mono" style="font-size:11.5px;color:#A1A1AA;background:#0E0E11;border-radius:10px;padding:8px 10px;white-space:nowrap;overflow:hidden">✓ 31 testes passaram · conferindo o limite da senha…</div>
+<div style="display:flex;align-items:center;gap:10px">
+<span class="lbl" style="font-size:9.5px;color:#8B7CF6">Kiro</span><span style="flex:1;height:3px;border-radius:2px;background:#26262D"><span style="display:block;width:100%;height:3px;border-radius:2px;background:#8B7CF6;opacity:.35"></span></span>
+<span class="lbl" style="font-size:9.5px;color:#E8795A">Claude</span><span style="flex:1;height:3px;border-radius:2px;background:#26262D"><span style="display:block;width:64%;height:3px;border-radius:2px;background:#E8795A"></span></span>
+<button type="button" class="btn" style="background:#1D1D23;color:#ECECEF;padding:6px 10px">Abrir</button>
+</div>
+</div></div>
+</div>
+
+<div>
+<div class="cap"><span class="lbl" style="color:#F5A524">3 · Pedindo autorização</span><span style="font-size:12px;color:#76767F">também chega no celular</span></div>
+<div class="screen"><div class="bar"><div class="dots"><span class="dot"></span><span class="dot"></span></div><div class="dots"><span class="dot" style="width:20px"></span><span class="dot"></span></div></div>
+<div class="island" style="width:540px;height:196px;border-radius:0 0 30px 30px;padding:42px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 0 1px rgba(245,165,36,.55),0 12px 40px rgba(245,165,36,.18)">
+<div style="display:flex;align-items:center;gap:12px">
+<svg width="46" height="34" viewBox="0 0 64 48" aria-hidden="true"><rect x="8" y="10" width="44" height="26" rx="13" fill="#141418" stroke="#F5A524"></rect><circle cx="27" cy="22" r="3.6" fill="#F5A524"></circle><circle cx="37" cy="22" r="3.6" fill="#F5A524"></circle><circle cx="27.8" cy="21.2" r="1.1" fill="#141418"></circle><circle cx="37.8" cy="21.2" r="1.1" fill="#141418"></circle><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#F5A524"></path><line x1="50" y1="14" x2="54" y2="2" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600">Kiro quer rodar um comando</span><span style="font-size:12px;color:#8A8A94">site-pessoal · fora da lista liberada</span></div>
+</div>
+<div class="mono" style="font-size:12px;color:#F5C46A;background:#0E0E11;border:1px solid rgba(245,165,36,.25);border-radius:10px;padding:8px 10px">npm install zod@3.23</div>
+<div style="display:flex;gap:8px;justify-content:flex-end">
+<button type="button" class="btn" style="background:transparent;color:#A1A1AA">Sempre nesta pasta</button>
+<button type="button" class="btn" style="background:#26262D;color:#ECECEF">Negar</button>
+<button type="button" class="btn" style="background:#F5A524;color:#1A1205">Aprovar</button>
+</div>
+</div></div>
+</div>
+
+<div>
+<div class="cap"><span class="lbl" style="color:#3FD487">4 · Aprovado</span><span style="font-size:12px;color:#76767F">some em 5 s</span></div>
+<div class="screen"><div class="bar"><div class="dots"><span class="dot"></span><span class="dot"></span></div><div class="dots"><span class="dot" style="width:20px"></span><span class="dot"></span></div></div>
+<div class="island" style="width:440px;height:112px;border-radius:0 0 28px 28px;padding:42px 22px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 0 0 1px rgba(52,199,123,.45)">
+<svg width="46" height="34" viewBox="0 0 64 48" aria-hidden="true"><rect x="8" y="10" width="44" height="26" rx="13" fill="#141418" stroke="rgba(52,199,123,.7)"></rect><path d="M24 24 L27 19.5 L30 24" fill="none" stroke="#34C77B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M34 24 L37 19.5 L40 24" fill="none" stroke="#34C77B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M27 38 L32 40.5 L27 43 Z M37 38 L32 40.5 L37 43 Z" fill="#34C77B"></path><line x1="50" y1="12" x2="57" y2="1.5" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600;color:#3FD487">Aprovado na rodada 2</span><span style="font-size:12px;color:#8A8A94">Validação do cadastro · 6m 03s</span></div>
+<button type="button" class="btn" style="background:#1D1D23;color:#ECECEF">Ver diff</button>
+</div></div>
+</div>
+
+<div>
+<div class="cap"><span class="lbl" style="color:#FF6B68">5 · Sem aprovação</span><span style="font-size:12px;color:#76767F">fica até você decidir</span></div>
+<div class="screen"><div class="bar"><div class="dots"><span class="dot"></span><span class="dot"></span></div><div class="dots"><span class="dot" style="width:20px"></span><span class="dot"></span></div></div>
+<div class="island" style="width:500px;height:150px;border-radius:0 0 28px 28px;padding:42px 22px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 0 1px rgba(240,82,79,.45)">
+<div style="display:flex;align-items:center;gap:14px">
+<svg width="46" height="34" viewBox="0 0 64 48" aria-hidden="true"><rect x="8" y="12" width="44" height="26" rx="13" fill="#141418" stroke="rgba(240,82,79,.6)"></rect><path d="M24 23 L30 25" fill="none" stroke="#F0524F" stroke-width="2.2" stroke-linecap="round"></path><path d="M40 23 L34 25" fill="none" stroke="#F0524F" stroke-width="2.2" stroke-linecap="round"></path><path d="M27 40 L32 42.5 L27 45 Z M37 40 L32 42.5 L37 45 Z" fill="#F0524F"></path><line x1="51" y1="32" x2="58" y2="42" stroke="#ECECEF" stroke-width="2" stroke-linecap="round"></line></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600">3 rodadas sem aprovação</span><span style="font-size:12px;color:#8A8A94">Último veredito · 1 issue alta em parser.ts</span></div>
+</div>
+<div style="display:flex;gap:8px;justify-content:flex-end">
+<button type="button" class="btn" style="background:#26262D;color:#ECECEF">Parar</button>
+<button type="button" class="btn" style="background:#1D1D23;color:#ECECEF;border:1px solid rgba(255,255,255,.12)">Abrir execução</button>
+<button type="button" class="btn" style="background:#F5A524;color:#1A1205">Mais 1 rodada</button>
+</div>
+</div></div>
+</div>
+
+<div>
+<div class="cap"><span class="lbl" style="color:#ECECEF">6 · Parado · limites</span><span style="font-size:12px;color:#76767F">hover sem execução</span></div>
+<div class="screen"><div class="bar"><div class="dots"><span class="dot"></span><span class="dot"></span></div><div class="dots"><span class="dot" style="width:20px"></span><span class="dot"></span></div></div>
+<div class="island" style="width:460px;height:160px;border-radius:0 0 28px 28px;padding:42px 22px 16px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between"><span class="lbl">Limites agora</span><span class="mono" style="font-size:11px;color:#76767F">nada rodando</span></div>
+<div style="display:grid;grid-template-columns:70px 1fr 40px;gap:8px 10px;align-items:center;font-size:12px">
+<span style="color:#C9C9D0">Claude</span><span style="height:4px;border-radius:2px;background:#26262D"><span style="display:block;width:62%;height:4px;border-radius:2px;background:#E8795A"></span></span><span class="mono" style="text-align:right">62%</span>
+<span style="color:#C9C9D0">Kiro</span><span style="height:4px;border-radius:2px;background:#26262D"><span style="display:block;width:38%;height:4px;border-radius:2px;background:#8B7CF6"></span></span><span class="mono" style="text-align:right">38%</span>
+<span style="color:#C9C9D0">Gemini</span><span style="height:4px;border-radius:2px;background:#26262D"><span style="display:block;width:12%;height:4px;border-radius:2px;background:#4C9AFF"></span></span><span class="mono" style="text-align:right">12%</span>
+</div>
+</div></div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1090}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -303,3 +303,18 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir na tela: Cancelar e Abrir na ilha com outro app na frente, ⌥⌘N de outro app, gravar atalho em Ajustes, ícone do Dock ao abrir e fechar a janela. Depois, revisão do passo 8 e fim da Fase 3.
+
+---
+
+## 2026-10-08 · Fase 3 concluída e próximos passos (Claude)
+
+**Situação**
+- Fase 3 completa no `main` (passos 1 a 8). Passos 3 a 7 aprovados pelo Claude no autopilot. Passo 8 terminado à mão depois de estourar o tempo limite na madrugada.
+- Falta o Breno conferir na tela os itens do passo 8 (Cancelar e Abrir na ilha com outro app na frente, ⌥⌘N, gravar atalho, ícone do Dock).
+
+**Novo**
+- Direção visual aprovada pelo Breno. Sistema em `docs/design/MASTER.md`, telas de referência em `docs/design/canvas/`.
+- Roadmap ganhou as Fases 3.2 (terminais interativos), 3.3 (limites de uso) e 3.4 (identidade visual).
+
+**Próximo passo**
+- Kiro executa `docs/prompts/06-kiro-fase-3-2.md`.
