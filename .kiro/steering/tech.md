@@ -30,7 +30,7 @@ Confirme sempre com `--help` antes de fixar flags no código. Os comandos ficam 
 | Kiro | `kiro-cli chat --no-interactive --trust-all-tools "{prompt}"` | Executor |
 | Claude Code | `claude -p "{prompt}" --output-format json` | Revisor. Limitar ferramentas a leitura com `--allowedTools` |
 | Codex | `codex exec "{prompt}"` | Revisor. Usar `--sandbox read-only` quando revisar |
-| Gemini (Antigravity CLI) | `agy -p "{prompt}" --output-format json --dangerously-skip-permissions` | Texto em `response`, recusas em `denied_actions`. Sem aprovar as permissões, o modo headless recusa `git diff` e responde vazio. `--mode plan` não impede escrita no headless. `--sandbox` bloqueia a leitura do `~/.gitconfig` e quebra o git. Timeout do headless é ilimitado desde a 1.2 (`--print-timeout` opcional). Cota: `agy -p /usage --output-format json` |
+| Gemini (Antigravity CLI) | `agy -p "{prompt}" --output-format json --dangerously-skip-permissions` | Texto em `response`, recusas em `denied_actions`. Sem aprovar as permissões, o modo headless recusa `git diff` e responde vazio. `--mode plan` não impede escrita no headless. `--sandbox` bloqueia a leitura do `~/.gitconfig` e quebra o git. Timeout do headless é ilimitado desde a 1.2 (`--print-timeout` opcional). Cota: `agy -p /usage --output-format json`. A allow list `permissions.allow` do settings.json funciona no headless, mas só global (ver decisoes/0005) |
 
 ## Comandos úteis
 

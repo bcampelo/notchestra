@@ -2,7 +2,7 @@ import Foundation
 
 /// Reads the quota of one vendor's CLI. Only local and official ways: files the CLI itself writes
 /// or commands it answers without spending quota. Never private APIs or login tokens
-/// (docs/decisoes/0005-limites-de-uso.md).
+/// (docs/decisoes/0006-limites-de-uso.md).
 public protocol UsageSource: Sendable {
     var kind: UsageSourceKind { get }
     func read(agent: AgentDefinition, now: Date) async -> UsageReading
