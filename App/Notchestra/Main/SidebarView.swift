@@ -32,15 +32,15 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .labelStyle(SidebarLabelStyle())
         .safeAreaInset(edge: .top, spacing: 0) {
             Button {
                 model.compose()
             } label: {
-                Label("Nova execução", systemImage: "square.and.pencil")
+                Label("Nova execução", systemImage: "plus")
                     .frame(maxWidth: .infinity)
             }
-            .controlSize(.large)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(ProminentSidebarButtonStyle())
             .help("Nova execução (⌘N)")
             .padding(.horizontal, 12)
             .padding(.top, 8)
@@ -55,11 +55,45 @@ struct SidebarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            .labelStyle(SidebarLabelStyle())
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .help("Ajustes (⌘,)")
         }
         .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+    }
+}
+
+
+/// Sidebar icons in a solid secondary color. The default vibrant tint is too faint over the sidebar
+/// material (and disappears in the snapshots).
+private struct SidebarLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label {
+            configuration.title
+        } icon: {
+            configuration.icon
+                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+        }
+    }
+}
+
+/// Filled accent button for the main action of the sidebar. Drawn by hand: on macOS 26 the system
+/// prominent style turns into glass over the sidebar and loses the accent fill.
+private struct ProminentSidebarButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor)
+                    .brightness(configuration.isPressed ? -0.08 : 0)
+            )
+            .opacity(isEnabled ? 1 : 0.5)
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

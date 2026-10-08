@@ -161,3 +161,24 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passos 3, 4 e 5 (detalhe, terminal, diff). Parar ao fim do passo 5 e registrar aqui. Depois passos 6, 7 e 8 em outra sessão.
+
+---
+
+## 2026-10-07 · Fase 3, passo 3 (Kiro)
+
+**Feito**
+- Núcleo. `RunNotice` e `RunDetail.notices(round:)`, `failureReason`, `verdict(round:)` e `maxRounds`. `RunChanges.load` (arquivos da execução ou da rodada, com estados sem branch, sem commit e git indisponível) e `RunChanges.totals`. 10 testes novos, 178 no total, verdes.
+- Detalhe da execução (`App/Notchestra/Main/Detail/`). Cabeçalho com tarefa, pasta clicável (mostra no Finder), branch, pill de status, rodada X de N, tempo decorrido, Cancelar (só a execução ao vivo deste app), Abrir pasta e Abrir no terminal. Linha do tempo com "Todas" e uma coluna por rodada; clicar filtra veredito, arquivos, avisos e a contagem de linhas, e clicar de novo volta para todas. Painéis de veredito (issues com severidade e arquivo), arquivos alterados (+/−, binário) e avisos (comandos negados, rodada sem mudança, motivo da falha).
+- A área principal já é um `HSplitView`. A esquerda é um placeholder escuro com a contagem de linhas até o terminal do passo 4.
+- Ajustes visuais. "Nova execução" agora é um botão cheio na cor de destaque com ícone `plus` (estilo próprio, porque o `.borderedProminent` vira vidro na sidebar do macOS 26). Ícones da sidebar e de Ajustes em `secondaryLabelColor`.
+- Snapshots 01 a 08 (claro e escuro) em `docs/screens/fase-3/`. A demo injeta arquivos alterados falsos por `MainWindowModel.changesProvider`.
+
+**Decisões**
+- Arquivos alterados leem só commits. Durante o executor a rodada mostra "aparecem quando o executor terminar".
+- Clicar num arquivo ainda não faz nada. Diff é o passo 5.
+
+**Pendente**
+- No modo escuro os ícones da sidebar continuam claros só no snapshot (a sidebar sai clara na captura, limitação já conhecida). Conferir no app real.
+
+**Próximo passo**
+- Passo 4, terminal ao vivo no lugar do placeholder.

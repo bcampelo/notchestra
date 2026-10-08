@@ -28,8 +28,16 @@ final class MainWindowModel {
         didSet {
             guard selectedRunId != oldValue else { return }
             isComposing = false
+            selectedRound = nil
             loadSelected()
         }
+    }
+    /// Round picked in the timeline; nil shows the whole run.
+    var selectedRound: Int?
+    /// Reads the files changed by a run. Replaced by the demo, whose projects do not exist on disk.
+    @ObservationIgnored var changesProvider: @Sendable (RunRecord, Int?) async -> RunChanges.Result = { record, round in
+        let inspector = GitInspector(directory: URL(fileURLWithPath: record.config.workingDirectory))
+        return await RunChanges.load(record: record, round: round, inspector: inspector)
     }
     /// The composer (new run) replaces the detail column.
     var isComposing = false
@@ -96,7 +104,31 @@ final class MainWindowModel {
         return pastDetail
     }
 
+    /// Status for the detail header. The record can be missing for a live run that just started.
+    func status(of detail: RunDetail) -> RunHistory.Status {
+        if let record = detail.record ?? selectedRecord { return status(of: record) }
+        switch detail.state.phase {
+        case .idle, .starting, .running: return .running
+        case .finished(let outcome): return .finished(outcome)
+        case .failed: return .failed
+        }
+    }
+
+    /// Only the run started by this app can be cancelled from here (not one of the CLI).
+    func canCancel(_ detail: RunDetail) -> Bool {
+        detail.runId != nil && detail.runId == liveRunId && run.state.isActive && !run.state.isCancelling
+    }
+
     // MARK: Actions
+
+    func cancelLiveRun() {
+        run.cancel()
+    }
+
+    /// Clicking the selected round again goes back to the whole run.
+    func toggleRound(_ round: Int) {
+        selectedRound = selectedRound == round ? nil : round
+    }
 
     /// Reads the run list from disk, off the main thread.
     func refresh() async {

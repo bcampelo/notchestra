@@ -48,7 +48,7 @@ struct DetailColumn: View {
             }
             .navigationTitle("Nova execução")
         } else if let detail = model.selectedDetail {
-            RunDetailPlaceholder(detail: detail, record: detail.record ?? model.selectedRecord)
+            RunDetailView(model: model, detail: detail)
         } else if model.selectedRunId != nil {
             ProgressView()
         } else {
@@ -60,28 +60,5 @@ struct DetailColumn: View {
                 Button("Nova execução") { model.compose() }
             }
         }
-    }
-}
-
-/// Temporary detail until the full screen exists: task and status.
-struct RunDetailPlaceholder: View {
-    let detail: RunDetail
-    let record: RunRecord?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(record?.taskSummary ?? "Execução")
-                .font(.title2.weight(.semibold))
-            if let record {
-                Text((record.config.workingDirectory as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(.secondary)
-            }
-            Text("Rodada \(detail.state.round) de \(detail.state.maxRounds)")
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .navigationTitle(record?.projectName ?? "Execução")
     }
 }

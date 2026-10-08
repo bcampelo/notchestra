@@ -30,6 +30,27 @@ enum WindowSnapshots {
             Screen(name: "03-janela-projeto-sem-selecao") { model in
                 model.sidebarSelection = .project("\(DemoFixtures.home)/site-pessoal")
             },
+            Screen(name: "04-detalhe-aprovada") { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+            },
+            Screen(name: "05-detalhe-ao-vivo") { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+            },
+            Screen(name: "06-detalhe-rodada-filtrada") { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+                model.selectedRound = 1
+            },
+            Screen(name: "07-detalhe-revisor-falhou") { model in
+                model.sidebarSelection = .project("\(DemoFixtures.home)/site-pessoal")
+                model.selectedRunId = "20261005-093011-a3f0"
+            },
+            Screen(name: "08-detalhe-sem-mudancas") { model in
+                model.sidebarSelection = .project("\(DemoFixtures.home)/api-pagamentos")
+                model.selectedRunId = "20261003-110102-41b9"
+            },
         ]
     }
 
@@ -43,6 +64,7 @@ enum WindowSnapshots {
                 let run = RunViewModel(store: fixture.store)
                 DemoFixtures.playLive(on: run)
                 let model = MainWindowModel(run: run)
+                model.changesProvider = DemoFixtures.changes
                 screen.setup(model)
                 let view = MainWindow(model: model, managesDock: false)
                 let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")

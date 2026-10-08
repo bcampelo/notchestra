@@ -169,6 +169,42 @@ enum DemoFixtures {
         return runs
     }
 
+    // MARK: Changed files
+
+    /// Changed files of the demo runs (their project folders do not exist). Same shape as `RunChanges.load`.
+    nonisolated static func changes(record: RunRecord, round: Int?) async -> RunChanges.Result {
+        func file(_ path: String, _ status: ChangedFile.Status, _ add: Int?, _ del: Int?) -> ChangedFile {
+            ChangedFile(path: path, status: status, additions: add, deletions: del)
+        }
+        let byRound: [Int: [ChangedFile]]
+        switch record.runId {
+        case "20261007-180033-1109":
+            byRound = [
+                1: [file("fizzbuzz.py", .added, 18, 0), file("test_fizzbuzz.py", .added, 24, 0)],
+                2: [file("fizzbuzz.py", .modified, 3, 3)],
+            ]
+            if round == nil { return .files([file("fizzbuzz.py", .added, 18, 0), file("test_fizzbuzz.py", .added, 24, 0)]) }
+        case liveRunId:
+            byRound = [1: [
+                file("src/signup/Form.tsx", .modified, 21, 6),
+                file("src/signup/validate.test.ts", .added, 42, 0),
+                file("src/signup/validate.ts", .modified, 34, 2),
+                file("public/icons/error.png", .added, nil, nil),
+            ]]
+        case "20261006-150210-8c1e":
+            byRound = [1: [file("importer/csv.py", .modified, 48, 31)], 2: [file("importer/csv.py", .modified, 9, 4)], 3: [file("importer/csv.py", .modified, 6, 6)]]
+            if round == nil { return .files([file("importer/csv.py", .modified, 57, 35)]) }
+        case "20261005-093011-a3f0":
+            byRound = [1: [file("src/components/Header.astro", .modified, 12, 1), file("src/scripts/theme.ts", .added, 28, 0)]]
+        default:
+            byRound = [1: []]
+        }
+        if let round {
+            return byRound[round].map { .files($0) } ?? .noCommit(round: round)
+        }
+        return .files(byRound.keys.sorted().flatMap { byRound[$0] ?? [] })
+    }
+
     // MARK: Output samples
 
     static func executorLines(files: [String]) -> [String] {

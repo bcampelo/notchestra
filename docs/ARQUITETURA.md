@@ -233,12 +233,14 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `RunTranscript`. Todas as linhas, com stream, em segmentos (uma execução de agente numa rodada; o revisor tem `attempt` 2 quando houve nova tentativa). Filtra por rodada e agente. Sem limite de linhas; a UI decide quanto desenhar.
 - `RoundProgress`. Estado de executor e revisor por rodada (`pending`, `running`, `succeeded`, `failed`, `approved`, `rejected`, `cancelled`), veredito e avisos. Timeout não emite `agentFinished`, então o `runFinished` marca o passo que falhou.
 - `RunDetail`. Junta `RunRecord`, `RunState`, transcript, rodadas e avisos. `RunDetail.replay(record:events:)` reconstrói uma execução do disco. `RunStore.detail(runId:)` lê `run.json` e `events.jsonl` (pulando uma última linha truncada) e `RunStore.prompt(runId:segment:)` lê o prompt exato de cada segmento.
+- `RunNotice`. Itens do painel de avisos: `RunDetail.notices(round:)` junta os `RunWarning` com o motivo da falha (`RunDetail.failureReason`, só para executor ou revisor que falhou, veredito inválido ou erro do fluxo). Aviso sem rodada aparece em todas. `RunDetail.verdict(round:)` dá o veredito da rodada ou o último.
 - `RunHistory`. Agrupa por pasta do projeto e separa as abertas (`RunRecord.isOpen`, sem `finishedAt`: rodando aqui, em outro processo ou interrompida).
 
 ### Projetos (Fase 3)
 
 `Projects/`, sem UI.
 - `GitInspector`. `status()` (repositório, raiz, branch, se tem commits, arquivos sujos), `changedFiles(from:to:)` (`--numstat` e `--name-status`, `-z`, sem renames), `diff(from:to:path:)` com `FileDiff.parse` (hunks e números de linha) e `roundCommits(base:branch:)` (commits `notchestra: round N`). `GitInspector.range(round:...)` dá o intervalo de uma rodada ou da execução inteira.
+- `RunChanges.load(record:round:inspector:)`. Arquivos alterados da execução (base → branch) ou de uma rodada (commits `notchestra: round N`). Sem branch ainda dá `.notStarted`, rodada sem commit dá `.noCommit` e erro de git dá `.unavailable`. Só lê o que já foi commitado; a rodada em andamento aparece quando o executor termina.
 - `ProjectCheck.isNotchestraRepository`. Avisa quando a pasta escolhida é o próprio Notchestra.
 - `RecentProjects` em `recent-projects.json` (até 10, mais recente primeiro, completa com as pastas do histórico).
 - `RunTemplate` e `TemplateStore` em `templates.json` (`{"templates": [...]}`), mesmo nome substitui.
