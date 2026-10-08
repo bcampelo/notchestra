@@ -314,6 +314,15 @@ No app, `SessionReviewModel` (um por sessão) lê o git, roda o `ReviewOnce` e g
 
 No app, `SessionsModel` (dono das sessões, vive o app inteiro) e `SessionTerminal` (um `LocalProcessTerminalView` por sessão, dentro de um container que o SwiftUI só empresta). Por isso fechar a janela não mata nada (o app continua na barra de menu). `AppDelegate.applicationShouldTerminate` aplica o `SessionQuitPolicy` com um `NSAlert` ("Encerrar e sair" ou "Cancelar") e, ao confirmar, manda SIGKILL para o grupo de cada sessão. Quando o processo morre, a última tela fica e embaixo dela aparece a faixa com o código de saída e "Reiniciar" (⇧⌘R). Encerrar manda SIGHUP e SIGTERM para o grupo do processo e SIGKILL depois de 3 s. Reiniciar cria um terminal novo (tela limpa) no mesmo container; com o processo vivo, encerra primeiro e abre de novo quando ele sai. `scripts/check-sessions.sh` (`--check-sessions`, só em debug) abre sessões reais com `Tests/Fixtures/fake-interactive.sh` e confere pseudo-terminal, ambiente, pasta, argumentos, teclado, janela fechada, painel de revisão com o `fake-reviewer.sh`, colar com e sem bracketed paste, código de saída, Reiniciar, Encerrar e matar tudo ao sair.
 
+### Limites de uso (Fase 3.3)
+
+`Usage/`, sem UI. Decisões e o que foi tentado em `docs/decisoes/0005-limites-de-uso.md`.
+- `UsageWindow`. Janela de cota: id, duração (`Span`: 5h, dia, semana, mês), nome do fornecedor quando há várias, percentual usado e reset. Depois do reset conta como 0.
+- `UsageSnapshot`. Janelas de um agente, origem (`UsageSourceKind`), quando foi lido e plano. Velho depois de 30 min. `windowsOverLimit` (80%).
+- `UsageSource`. Protocolo por fornecedor: `read(agent:now:) -> UsageReading` (`.snapshot` ou `.unavailable(UsageProblem)`). `UsageSources.kind(for:)` escolhe pelo executável (depois pelo id).
+- `UsageAlert.alerts(executor:reviewer:snapshots:now:)`. Aviso do compositor: a janela mais usada de cada agente escolhido, a partir de 80%, uma vez por agente.
+- `ClaudeUsageSource`. Lê `usage/claude.json`, gravado pelo script de status line (`{"captured_at", "status"}`).
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`
