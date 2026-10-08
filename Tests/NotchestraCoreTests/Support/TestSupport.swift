@@ -66,6 +66,19 @@ final class Collector<T: Sendable>: @unchecked Sendable {
     var items: [T] { lock.withLock { _items } }
 }
 
+/// Waits until a fake agent wrote its pid to `file`. The file can exist before the pid is written,
+/// so it waits for a parsable number, not just the file.
+func waitForPid(_ file: URL, timeout: Duration = .seconds(5)) async throws -> pid_t {
+    var pid: pid_t?
+    _ = try await waitUntil(timeout: timeout) {
+        pid = (try? String(contentsOf: file, encoding: .utf8))
+            .flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return pid != nil
+    }
+    guard let pid else { throw CocoaError(.fileReadCorruptFile) }
+    return pid
+}
+
 /// Polls until `condition` is true or the timeout passes.
 func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool) async throws -> Bool {
     let deadline = ContinuousClock.now + timeout

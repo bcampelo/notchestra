@@ -171,7 +171,7 @@ import Testing
             return id == "fake" && partial.contains("fake-slow: sleeping")
         }
         #expect(ContinuousClock.now - start < .seconds(5))
-        let pid = try #require(pid_t(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        let pid = try await waitForPid(pidFile)
         #expect(!TestSupport.isAlive(pid))
     }
 
@@ -190,7 +190,7 @@ import Testing
         // 1 s timeout + 0.5 s grace before SIGKILL.
         #expect(elapsed >= .milliseconds(1400))
         #expect(elapsed < .seconds(5))
-        let pid = try #require(pid_t(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        let pid = try await waitForPid(pidFile)
         #expect(!TestSupport.isAlive(pid))
     }
 
@@ -203,8 +203,7 @@ import Testing
         )
         let runner = runner
         let task = Task { try await runner.run(agent, prompt: "x", workingDirectory: tmp.url) }
-        #expect(try await waitUntil { FileManager.default.fileExists(atPath: pidFile.path) })
-        let pid = try #require(pid_t(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        let pid = try await waitForPid(pidFile)
         #expect(TestSupport.isAlive(pid))
 
         let start = ContinuousClock.now
@@ -225,8 +224,7 @@ import Testing
         let consumer = Task {
             for try await _ in runner.stream(agent, prompt: "x", workingDirectory: tmp.url) {}
         }
-        #expect(try await waitUntil { FileManager.default.fileExists(atPath: pidFile.path) })
-        let pid = try #require(pid_t(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        let pid = try await waitForPid(pidFile)
         consumer.cancel()
         _ = await consumer.result
         #expect(try await waitUntil(timeout: .seconds(3)) { !TestSupport.isAlive(pid) })

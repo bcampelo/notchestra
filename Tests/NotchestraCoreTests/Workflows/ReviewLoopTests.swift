@@ -224,8 +224,7 @@ import Testing
         let task = Task {
             for try await event in ReviewLoop(config: config).run(context: context) { collected.append(event) }
         }
-        #expect(try await waitUntil { FileManager.default.fileExists(atPath: pidFile.path) })
-        let pid = try #require(pid_t(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        let pid = try await waitForPid(pidFile)
 
         let start = ContinuousClock.now
         task.cancel()
