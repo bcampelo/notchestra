@@ -22,3 +22,6 @@ App/*.xcodeproj
 .env
 *.local.json
 App/build/
+
+# Criado pelo claude-flow quando o Claude Code roda nesta pasta
+.claude-flow/
