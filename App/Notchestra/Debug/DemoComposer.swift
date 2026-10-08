@@ -7,7 +7,7 @@ import NotchestraCore
 @MainActor
 enum DemoComposer {
     static let catalog = AgentCatalog(agents: [
-        AgentDefinition(id: "kiro", name: "Kiro", executable: "kiro-cli", arguments: ["{prompt}"], timeoutSeconds: 1800),
+        AgentDefinition(id: "kiro", name: "Kiro", executable: "kiro-cli", arguments: ["{prompt}"], timeoutSeconds: 1800, interactiveArguments: ["chat"]),
         AgentDefinition(id: "claude", name: "Claude Code", executable: "claude", arguments: ["-p", "{prompt}"], timeoutSeconds: 900),
         AgentDefinition(id: "codex", name: "ChatGPT (Codex)", executable: "codex", arguments: ["exec", "{prompt}"], timeoutSeconds: 900),
     ])

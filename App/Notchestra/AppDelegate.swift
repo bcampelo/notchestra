@@ -42,7 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let index = CommandLine.arguments.firstIndex(of: "--snapshot-screens"), index + 1 < CommandLine.arguments.count {
             let filter = CommandLine.arguments.firstIndex(of: "--snapshot-filter")
                 .flatMap { CommandLine.arguments.indices.contains($0 + 1) ? CommandLine.arguments[$0 + 1] : nil }
-            WindowSnapshots.render(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]), only: filter)
+            let set = CommandLine.arguments.firstIndex(of: "--snapshot-set")
+                .flatMap { CommandLine.arguments.indices.contains($0 + 1) ? CommandLine.arguments[$0 + 1] : nil }
+            WindowSnapshots.render(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]), only: filter, set: set)
             NSApp.terminate(nil)
             return
         }

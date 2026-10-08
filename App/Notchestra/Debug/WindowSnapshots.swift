@@ -213,6 +213,25 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 3.2: interactive sessions (`scripts/snapshots.sh docs/screens/fase-3-2 "" fase-3-2`).
+    static var sessionScreens: [Screen] {
+        [
+            Screen(name: "01-sessao-claude", playsLive: false) { model in
+                model.sidebarSelection = .session(DemoSessions.claudeId)
+            },
+            Screen(name: "02-sessao-kiro", playsLive: false) { model in
+                model.sidebarSelection = .session(DemoSessions.kiroId)
+            },
+            Screen(name: "03-sessao-saiu", playsLive: false) { model in
+                model.sidebarSelection = .session(DemoSessions.exitedId)
+            },
+            Screen(name: "04-nova-sessao", size: CGSize(width: 1280, height: 900), playsLive: false) { model in
+                model.sessions.draft = NewSessionDraft(agentId: "kiro", directory: "\(DemoFixtures.home)/api-pagamentos")
+                model.sidebarSelection = .newSession
+            },
+        ]
+    }
+
     private static func settings(
         _ name: String, registrar: FakeHotKeyRegistrar = FakeHotKeyRegistrar(),
         setup: @escaping (ShortcutSettingsModel) -> Void
@@ -238,12 +257,13 @@ enum WindowSnapshots {
         if let id { model.agents.selectedId = id }
     }
 
-    static func render(to directory: URL, only filter: String? = nil) {
+    static func render(to directory: URL, only filter: String? = nil, set: String? = nil) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fixture = DemoFixtures.make()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
 
-        for screen in screens where filter.map({ screen.name.contains($0) }) ?? true {
+        let list = set == "fase-3-2" ? sessionScreens : screens
+        for screen in list where filter.map({ screen.name.contains($0) }) ?? true {
             for dark in [false, true] {
                 let run = RunViewModel(store: fixture.store)
                 if screen.playsLive { DemoFixtures.playLive(on: run) }
@@ -252,6 +272,7 @@ enum WindowSnapshots {
                 model.diffProvider = DemoDiffs.diff
                 DemoComposer.configure(model, root: fixture.root)
                 DemoAgents.configure(model, root: fixture.root)
+                DemoSessions.configure(model)
                 screen.setup(model)
                 let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")
                 if let content = screen.content {
@@ -343,6 +364,10 @@ enum WindowSnapshots {
                 drawLayer(of: clip, in: view, context: context)
             }
         }
+        // SwiftTerm draws in `draw(_:)`, which the layer pass leaves blank: draw the terminals directly.
+        for terminal in views(in: view, named: "LocalProcessTerminalView") {
+            drawDirectly(terminal, in: view, context: context)
+        }
         // Toolbar items sit next to their glass platter, not inside it: draw them again on top.
         for item in views(in: view, named: "ToolbarItemHostingView") {
             drawLayer(of: item, in: view, context: context)
@@ -394,6 +419,18 @@ enum WindowSnapshots {
         layer.render(in: layerContext)
         guard let image = layerContext.makeImage() else { return }
         context.draw(image, in: rect)
+    }
+
+    private static func drawDirectly(_ view: NSView, in root: NSView, context: CGContext) {
+        let rect = view.convert(view.bounds, to: root)
+        guard rect.width > 0, rect.height > 0, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let image = rep.cgImage else { return }
+        context.saveGState()
+        context.setFillColor(TerminalStyle.background.cgColor)
+        context.fill(rect)
+        context.draw(image, in: rect)
+        context.restoreGState()
     }
 
     /// Lets the window live outside the visible screens.
