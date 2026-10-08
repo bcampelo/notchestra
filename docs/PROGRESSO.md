@@ -375,3 +375,43 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 2. Fase 4 · Orquestra.
 3. Fase 3.4 · Identidade visual, já com a tela da partitura.
 4. Fase 3.5 · Controle remoto.
+
+---
+
+## 2026-10-08 · Correção do agy, proteção do revisor e Fase 3.3, limites de uso (Kiro)
+
+**Feito** (um commit por item; `scripts/test.sh` com 373 testes e `scripts/build-app.sh` verdes a cada passo; `check-composer`, `check-integrations` e `check-sessions` passam no fim)
+- Correção do agy (a6e372e, da sessão anterior, sem registro até agora). O agy roda como revisor com `-p … --output-format json --dangerously-skip-permissions`, texto em `response` e recusas em `denied_actions`. Resposta vazia vira `.reviewerFailed` com o motivo do stderr, sem nova tentativa. `notchestra review` na CLI.
+- A. Proteção contra revisor que altera o projeto (3f709db), no núcleo, para review-loop e review-once (`WorkspaceGuard`). Antes de cada chamada do revisor guarda HEAD, branch, index e o conteúdo (SHA-256 e cópia) dos arquivos sujos. Depois compara e desfaz só o que o revisor mexeu: arquivos criados, alterados ou apagados, commit, troca de branch, stash, `git add`. O que estava sujo antes é mantido. A revisão falha com "Reviewer 'x' changed files: a.txt (created) in round 1…", e o painel Avisos mostra "O revisor alterou arquivos" com a lista. Também roda quando o revisor estoura o tempo ou a execução é cancelada. 10 testes com o `fake-reviewer.sh` (`FAKE_SIDE_EFFECT`), incluindo o review-loop, onde o checkpoint seguinte não commita o arquivo do revisor.
+- B. Allow list do agy (2ecfcee, `docs/decisoes/0005-agy-revisor.md`). Funciona no headless da 1.3.1 (`permissions.allow` com `command(git diff)` etc.), mas só no settings.json global, e uma recusa zera a resposta inteira. Mantive `--dangerously-skip-permissions`, com a proteção do item A. O settings.json do agy foi restaurado byte a byte depois dos testes.
+- 3.3 item 2. Claude (a39590a). Script de status line em `/bin/sh` (`Application Support/Notchestra/bin/claude-statusline.sh`): grava `usage/claude.json` quando vêm `rate_limits` e imprime "5h 85% · 7d 41%". Em Ajustes > Limites de uso, "Ativar limites do Claude…" abre uma folha com antes e depois, o encadeamento, o backup e o script. Uma status line existente é encadeada: o script roda a anterior e mostra a saída dela. Backup em `Notchestra/backups/`, e a gravação é recusada se o arquivo mudou depois da folha. "Desativar" devolve a status line anterior. Seu `~/.claude/settings.json` não foi tocado.
+- 3.3 item 3. Codex, Gemini e Kiro (30f7547, `docs/decisoes/0006-limites-de-uso.md`). Codex: último `rate_limits` dos arquivos de sessão (sem ler `auth.json`). Gemini: `agy -p /usage --output-format json` (sem turno do modelo). Kiro: `kiro-cli chat --no-interactive /usage`, em texto. `UsageReader` e `UsageBoard` (leitura que falha mantém o último dado).
+- 3.3 item 4. App (d71c0de). Seção "Limites" no fim da sidebar, com a janela mais usada de cada agente, laranja a partir de 80%, cinza com "atualizado há X" depois de 30 min, e "Ativar…" no Claude. Ilha parada: ponteiro 0,25 s no notch abre os limites com todas as janelas. Aviso no compositor para executor e revisor a partir de 80% ("Claude Code está em 85% da janela de 5h, reseta às 23:40."). O aviso não bloqueia o Iniciar. Arquivos são lidos a cada minuto, comandos (agy, kiro-cli) só quando os limites aparecem, no máximo a cada 10 min. Snapshots em `docs/screens/fase-3-3/` (`scripts/snapshots.sh docs/screens/fase-3-3 "" fase-3-3`).
+- 3.3 item 5. `notchestra usage [ids]` (98f0db0). Rodado de verdade nesta máquina: Kiro 12% (KIRO POWER), Claude "status line not set up", Codex 0% do mês (dado de 24 dias, plano free), Gemini 31% da semana.
+
+**Decisões**
+- A proteção vale para qualquer revisor, não só o agy. Arquivos do `.gitignore` não são conferidos, e pasta sem git (review-loop sem checkpoints) não tem proteção.
+- O ADR do agy ficou com o número 0005, e o dos limites passou a ser 0006.
+- Agentes fora dos quatro fornecedores aparecem como "sem fonte de limites" e não entram na sidebar.
+- `MainWindowModel` sem o `UsageModel` do app (snapshots, checks de debug) não lê nada, para não chamar CLIs reais.
+- O hover da ilha usa monitores de `mouseMoved`, sem permissão de Acessibilidade, e só em telas com notch.
+
+**Não verificado**
+- Se `kiro-cli /usage` gasta crédito. Entre duas leituras os créditos subiram 1,7, mas esta sessão também rodava no Kiro. Por isso a leitura é a cada 10 min no máximo.
+- Status line com o Claude de verdade (os testes rodam o script com o JSON salvo). Plano Pro ou Max com `rate_limits`.
+- Codex com a CLI instalada. Ela não está no PATH desta máquina; só li os arquivos de sessão que já existiam (plano free, janela de 30 dias).
+- Hover no notch com o mouse real, e o painel do DynamicNotchKit no modo `.limits`. O snapshot da ilha renderiza a view fora do painel.
+- Revisor real alterando arquivos. Só o revisor falso.
+
+**O que o Breno precisa conferir na tela**
+1. Sidebar: a seção "Limites" aparece no fim com Kiro, Claude, Codex e Gemini. Claude mostra "Ative em Ajustes" com "Ativar…". Codex aparece em cinza, "atualizado há 24 dias". Botão direito > "Atualizar limites" relê.
+2. Ajustes (⌘,) > Limites de uso > "Ativar limites do Claude…": a folha mostra o `statusLine` que vai ser adicionado, o caminho do backup e o script. Ative e confira o `~/.claude/settings.json` (as outras chaves continuam, em ordem alfabética) e a cópia em `~/Library/Application Support/Notchestra/backups/`.
+3. Abra o `claude` num terminal e mande uma mensagem. A status line mostra "5h N% · 7d N%" (só Pro ou Max). Até um minuto depois, a sidebar mostra as barras do Claude.
+4. Se você já tiver uma status line, a folha diz "Encadear e ativar" e a sua continua aparecendo no Claude. "Desativar" a devolve.
+5. Sem execução rodando, pare o ponteiro no notch: a ilha abre com os limites e fecha ao sair. Confira que atravessar a barra de menu rapidamente não abre a ilha.
+6. Nova execução com um agente acima de 80%: o aviso laranja aparece embaixo dos agentes, com o horário do reset. Dado velho aparece em cinza com "Atualizado há X". O Iniciar continua liberado.
+7. `swift run notchestra usage` no terminal: tabela com uma linha por janela.
+8. Proteção do revisor: rode um review-once (Mandar para revisão) com o Gemini numa pasta com mudanças. Se ele alterar algo, a revisão falha com "O revisor alterou arquivos" e as suas mudanças continuam como estavam (`git status` e `git diff` iguais aos de antes).
+
+**Próximo passo**
+- Breno conferir a lista acima. Depois, Fase 4 (Orquestra), `docs/prompts/08-kiro-fase-4.md`.
