@@ -11,6 +11,9 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
     public let task: String
     public let acceptanceCriteria: [String]
     public let gitCheckpoints: Bool
+    /// Branch for the checkpoints. Nil uses `notchestra/<runId>`. When the repository is already on
+    /// this branch (an orchestra task worktree), the loop stays on it instead of creating it.
+    public let branch: String?
 
     public init(
         executor: String,
@@ -19,7 +22,8 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
         workingDirectory: String,
         task: String,
         acceptanceCriteria: [String] = [],
-        gitCheckpoints: Bool = true
+        gitCheckpoints: Bool = true,
+        branch: String? = nil
     ) {
         self.executor = executor
         self.reviewer = reviewer
@@ -28,10 +32,11 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
         self.task = task
         self.acceptanceCriteria = acceptanceCriteria
         self.gitCheckpoints = gitCheckpoints
+        self.branch = branch
     }
 
     private enum CodingKeys: String, CodingKey {
-        case executor, reviewer, maxRounds, workingDirectory, task, acceptanceCriteria, gitCheckpoints
+        case executor, reviewer, maxRounds, workingDirectory, task, acceptanceCriteria, gitCheckpoints, branch
     }
 
     public init(from decoder: Decoder) throws {
@@ -43,6 +48,7 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
         task = try c.decode(String.self, forKey: .task)
         acceptanceCriteria = try c.decodeIfPresent([String].self, forKey: .acceptanceCriteria) ?? []
         gitCheckpoints = try c.decodeIfPresent(Bool.self, forKey: .gitCheckpoints) ?? true
+        branch = try c.decodeIfPresent(String.self, forKey: .branch)
     }
 
     public static func load(from url: URL) throws(ConfigError) -> ReviewLoopConfig {
@@ -68,7 +74,7 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
     func with(workingDirectory: String) -> ReviewLoopConfig {
         ReviewLoopConfig(
             executor: executor, reviewer: reviewer, maxRounds: maxRounds, workingDirectory: workingDirectory,
-            task: task, acceptanceCriteria: acceptanceCriteria, gitCheckpoints: gitCheckpoints
+            task: task, acceptanceCriteria: acceptanceCriteria, gitCheckpoints: gitCheckpoints, branch: branch
         )
     }
 }

@@ -77,9 +77,10 @@ private final class Execution: Sendable {
         do {
             var baseCommit: String?
             if config.gitCheckpoints {
-                let branch = "notchestra/\(runId)"
+                let branch = config.branch ?? "notchestra/\(runId)"
                 baseCommit = try await git.headCommit()
-                try await git.run(["switch", "-c", branch])
+                let current = try? await git.run(["symbolic-ref", "--quiet", "--short", "HEAD"])
+                if current != branch { try await git.run(["switch", "-c", branch]) }
                 record.branch = branch
                 record.baseCommit = baseCommit
                 try store?.save(record)

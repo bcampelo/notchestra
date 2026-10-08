@@ -101,6 +101,7 @@ struct ReviewLoopConfig: Codable, Sendable {
     let task: String
     let acceptanceCriteria: [String]
     let gitCheckpoints: Bool        // padrão true
+    let branch: String?             // padrão notchestra/<runId> (orquestra usa o da tarefa)
 }
 ```
 
@@ -366,6 +367,16 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - `ApprovalCenter` (actor). `ask` abre o pedido e espera; `respond` aceita a primeira resposta e recusa as outras (`unknownRequest`) e opções que não existem (`unknownOption`). Cancelar quem pergunta retira o pedido (`withdrawn`). `changes()` começa com os pedidos abertos, para um canal que conecta depois. `pending` e `resolved` para a tela.
 - `OrchestraApprovals`. Os pedidos da orquestra e os ids das opções: plano (`approve`, `cancel`), tarefa que falhou (`retry` com outro agente, `skip`, `cancel`) e revisão final (`accept`, `wave`, `cancel`). Títulos em inglês; o app monta o texto em português pelo `kind` e pelo `context`.
 - `ScoreEditor`. Edição do plano antes de aprovar: trocar executor e revisor (vira `source == .user`, que o roteador respeita), título, descrição, critérios (uma linha cada, com ou sem `-`), tipo, complexidade (1 a 3), dependências, remover (tira das dependências das outras) e adicionar (`tN` seguinte, título vazio bloqueia). Com um `Router`, mudar tipo, complexidade, dependências ou a lista de tarefas roteia de novo as tarefas que o usuário não escolheu. `blockers` (problemas da partitura, sem executor ou revisor, o mesmo agente nos dois, agente fora do catálogo), `blockers(for:)` por tarefa, `revert()` e `approvedScore()`.
+
+### Worktrees
+
+- `WorktreeManager` (actor, chamadas serializadas por um lock próprio, porque o git trava o repositório e métodos de actor se intercalam em cada `await`). Nunca troca o branch nem mexe nos arquivos da pasta do projeto. Tudo acontece em `Application Support/Notchestra/worktrees/<orqId>/`.
+- `prepare()` cria `notchestra/orq-<id>` a partir do HEAD e o worktree `integration/`, onde ficam os merges. Recusa pasta sem git, sem commits ou com o branch já existente.
+- `createTaskWorktree(taskId)` cria `<taskId>/` no branch `notchestra/orq-<id>-<taskId>` a partir da integração naquele momento (dependências já mescladas estão incluídas). Uma nova tentativa recria o worktree e reinicia o branch (`-B`). O git não permite `orq-<id>` e `orq-<id>/t1` ao mesmo tempo (um ref seria arquivo e pasta), por isso o hífen em vez da barra do `docs/ORQUESTRA.md`.
+- `merge(taskId, title:)` faz `merge --no-ff` (um commit "notchestra: merge t1 · título" por tarefa). Sem commits novos dá `.nothingToMerge`. Conflito aborta o merge, devolve os arquivos (`.conflict(files:)`) e deixa a integração como estava.
+- `createConflictWorktree(taskId)` cria `<taskId>-fix/` no branch `...-<taskId>-fix` a partir da integração, mescla o branch da tarefa e commita com os marcadores de conflito. O agente resolve ali (review-loop normal) e `mergeResolved` mescla o resultado.
+- `integrationDiff()` e `changedFiles()` (base → integração). `removeTaskWorktree` e `cleanup()` removem os worktrees (`worktree remove --force` e `prune`) e mantêm todos os branches para inspeção.
+- `ReviewLoopConfig.branch` (opcional). Branch dos checkpoints; quando a pasta já está nele (worktree da tarefa), o review-loop não cria outro. Sem o campo continua `notchestra/<runId>`.
 
 ## Armazenamento das execuções
 
