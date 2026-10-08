@@ -15,6 +15,7 @@ enum DemoRun {
             task?.cancel()
             viewModel.apply(.runFinished(.cancelled))
             viewModel.setDetail("Run was cancelled.")
+            viewModel.onRunEnded?(viewModel.state)
         }
         let rejected = Verdict(approved: false, summary: "Faltou tratar o caso de lista vazia.", issues: [
             .init(severity: .high, description: "Crash com lista vazia", file: "Sources/X.swift"),
@@ -44,6 +45,7 @@ enum DemoRun {
                     try await step(.agentFinished(agentId: "claude", exitCode: 0, duration: .seconds(3)), wait: 0.1)
                 }
                 try await step(.runFinished(approve ? .approved : .maxRoundsReached), wait: 0.3)
+                viewModel.onRunEnded?(viewModel.state)
             } catch {}
         }
     }

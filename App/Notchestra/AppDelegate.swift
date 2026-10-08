@@ -6,6 +6,7 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let viewModel = RunViewModel()
     private var notchController: NotchController?
+    private let notifier = RunNotifier()
     private let log = Logger(subsystem: "dev.notchestra.Notchestra", category: "app")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -18,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         installDefaultAgents()
         viewModel.reloadAgents()
+        notifier.requestAuthorization()
+        viewModel.onRunEnded = { [notifier] state in notifier.notify(state) }
         notchController = NotchController(viewModel: viewModel)
         #if DEBUG
         // `open Notchestra.app --args --demo approve|reject` plays a fake run (no agents called).
