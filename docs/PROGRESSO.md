@@ -137,3 +137,27 @@ open App/build/Build/Products/Debug/Notchestra.app
 
 **Próximo passo**
 - Fase 3 com foco em visibilidade. Kiro executa `docs/prompts/05-kiro-fase-3.md`.
+
+---
+
+## 2026-10-08 · Fase 3, passos 1 e 2 (Kiro, registrado pelo Claude)
+
+A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do relato dele.
+
+**Feito**
+- Passo 1, núcleo (`91659ac`, `03e2b67`). Transcript completo por agente e rodada (stderr marcado, retry do revisor separado). Histórico reconstruído de `run.json` e `events.jsonl`, com prompt de cada agente lido da pasta da rodada. Campo opcional `permissionDenialsPath` no agents.json vira aviso. Aviso de rodada sem mudança. Git com estado da pasta, arquivos alterados +/-, diff por arquivo e commits por rodada. Detecção da pasta do próprio Notchestra. `recent-projects.json` e `templates.json`.
+- Correção no `.gitignore`. A regra `runs/` ignorava `Sources/NotchestraCore/Runs/` por o git não diferenciar maiúsculas. Ancorada como `/runs/`.
+- Passo 2, esqueleto da janela (`8b9e544`). Três colunas, sidebar (Nova execução ⌘N, Em andamento, Recentes por projeto, Agentes, Ajustes), lista lendo o histórico real. Execução aberta sem atividade há 35 min aparece como "Interrompida". Menu "Abrir Notchestra" (⌘0). `scripts/snapshots.sh` gera os PNGs da demo.
+- 168 testes verdes, app compila.
+
+**Revisão visual do Claude (snapshot 01, claro)**
+- Estrutura e espaçamento bons, com cara de app da Apple.
+- Ícones da sidebar quase invisíveis. Conferir no app real. Se for igual, usar cor secundária visível.
+- "Nova execução" deveria ser um botão de destaque (`.borderedProminent` com ícone `plus`).
+- Detalhe ainda vazio, esperado até o passo 3.
+
+**Limitação conhecida**
+- No macOS 26 o Liquid Glass da sidebar não renderiza nos snapshots. No modo escuro a sidebar sai clara só na captura.
+
+**Próximo passo**
+- Passos 3, 4 e 5 (detalhe, terminal, diff). Parar ao fim do passo 5 e registrar aqui. Depois passos 6, 7 e 8 em outra sessão.
