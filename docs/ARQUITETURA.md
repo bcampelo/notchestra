@@ -37,8 +37,12 @@ struct AgentDefinition: Codable, Sendable, Identifiable {
     let timeoutSeconds: Int
     let environment: [String: String]?
     let interactiveArguments: [String]?  // sessão interativa (Fase 3.2), ex. ["chat"] no kiro-cli
+    let model: String?          // "opus", só para exibir (Fase 4)
+    let family: String?         // "anthropic", "google", "openai"; AgentFamily.of deduz se faltar
 }
 ```
+
+Variantes de modelo (Fase 4, `docs/decisoes/0007`). Uma entrada por modelo com o mesmo executável e `--model` nos argumentos (`claude-opus`, `kiro-sonnet`, `gemini-flash`). Variantes da mesma CLI dividem a cota: `UsageSources.groups` junta as entradas por fonte e o app lê uma vez por grupo.
 
 Nenhum agente tem código próprio. Se um fornecedor mudar a CLI, muda só o JSON.
 

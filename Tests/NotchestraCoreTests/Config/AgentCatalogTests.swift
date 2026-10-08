@@ -5,12 +5,61 @@ import Testing
 @Suite struct AgentCatalogTests {
     @Test func loadsExampleAgents() throws {
         let catalog = try AgentCatalog.load(from: TestSupport.repoRoot.appendingPathComponent("examples/agents.json"))
-        #expect(Array(catalog.agents.map(\.id).prefix(3)) == ["kiro", "claude", "codex"])
+        #expect(catalog.agents.first?.id == "kiro")
+        for id in ["claude", "codex", "gemini"] { #expect((try? catalog.agent(id: id)) != nil) }
         let claude = try catalog.agent(id: "claude")
         #expect(claude.output == .json(textPath: "result", errorPath: "is_error", permissionDenialsPath: "permission_denials"))
         #expect(claude.arguments.contains("{prompt}"))
         #expect(try catalog.agent(id: "kiro").output == .text)
         #expect(try catalog.agent(id: "kiro").environment == nil)
+    }
+
+    @Test func exampleHasModelVariants() throws {
+        let catalog = try AgentCatalog.load(from: TestSupport.repoRoot.appendingPathComponent("examples/agents.json"))
+        let expected: [(String, String, String)] = [
+            ("claude-opus", "opus", AgentFamily.anthropic),
+            ("claude-sonnet", "sonnet", AgentFamily.anthropic),
+            ("claude-haiku", "haiku", AgentFamily.anthropic),
+            ("kiro-opus", "claude-opus-5", AgentFamily.anthropic),
+            ("kiro-sonnet", "claude-sonnet-5", AgentFamily.anthropic),
+            ("gemini-pro", "gemini-3.1-pro-high", AgentFamily.google),
+            ("gemini-flash", "gemini-3.8-flash-medium", AgentFamily.google),
+        ]
+        for (id, model, family) in expected {
+            let agent = try catalog.agent(id: id)
+            #expect(agent.model == model)
+            #expect(AgentFamily.of(agent) == family)
+            let args = agent.arguments(withPrompt: "hi")
+            let flag = try #require(args.firstIndex(of: "--model"))
+            #expect(args[flag + 1] == model)
+            #expect(agent.interactiveArguments?.suffix(2) == ["--model", model])
+        }
+        // Variants share the base entry's command.
+        let claude = try catalog.agent(id: "claude"), opus = try catalog.agent(id: "claude-opus")
+        #expect(opus.arguments.filter { $0 != "--model" && $0 != "opus" } == claude.arguments)
+        #expect(opus.output == claude.output)
+    }
+
+    @Test func familyIsInferredFromTheExecutableWhenMissing() {
+        func agent(_ id: String, _ executable: String, family: String? = nil) -> AgentDefinition {
+            AgentDefinition(id: id, name: id, executable: executable, arguments: ["{prompt}"], timeoutSeconds: 1, family: family)
+        }
+        #expect(AgentFamily.of(agent("x", "/opt/bin/claude")) == AgentFamily.anthropic)
+        #expect(AgentFamily.of(agent("x", "agy")) == AgentFamily.google)
+        #expect(AgentFamily.of(agent("x", "codex")) == AgentFamily.openai)
+        #expect(AgentFamily.of(agent("x", "kiro-cli")) == "kiro-cli")
+        #expect(AgentFamily.of(agent("x", "kiro-cli", family: " Anthropic ")) == AgentFamily.anthropic)
+    }
+
+    @Test func modelAndFamilyAreOptionalAndSurviveTheEditor() throws {
+        let json = #"{"agents": [{"id": "a", "name": "A", "executable": "a", "arguments": ["{prompt}"], "output": {"format": "text"}, "timeoutSeconds": 1, "model": "m", "family": "f"}]}"#
+        let catalog = try JSONDecoder().decode(AgentCatalog.self, from: Data(json.utf8))
+        #expect(catalog.agents[0].model == "m")
+        #expect(catalog.agents[0].family == "f")
+        var draft = AgentDraft(catalog.agents[0])
+        draft.name = "B"
+        #expect(draft.makeDefinition()?.model == "m")
+        #expect(draft.makeDefinition()?.family == "f")
     }
 
     @Test func unknownAgentListsAvailableOnes() throws {

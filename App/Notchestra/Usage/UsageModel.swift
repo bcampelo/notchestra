@@ -11,8 +11,11 @@ import Observation
 @Observable
 final class UsageModel {
     private(set) var board = UsageBoard()
-    /// Agents with a known source, in catalog order.
+    /// One agent per source (the first model variant of each CLI), in catalog order. What the
+    /// sidebar and the island list.
     private(set) var agents: [AgentDefinition] = []
+    /// Every agent with a known source, variants included. All of them get readings.
+    @ObservationIgnored private var allAgents: [AgentDefinition] = []
     /// Agents being read right now.
     private(set) var reading: Set<String> = []
 
@@ -64,29 +67,37 @@ final class UsageModel {
         guard readsEnabled else { return }
         updateAgents()
         let now = Date()
-        for agent in agents where !reading.contains(agent.id) {
-            guard let kind = UsageSources.kind(for: agent) else { continue }
-            let isCommand = kind == .agyUsageCommand || kind == .kiroUsageCommand
+        // Model variants (claude-opus, claude-sonnet) share one quota: read the first agent of each
+        // source and give the result to all of them.
+        for group in UsageSources.groups(allAgents) {
+            let agent = group.agents[0]
+            guard !reading.contains(agent.id) else { continue }
+            let isCommand = group.kind == .agyUsageCommand || group.kind == .kiroUsageCommand
             guard includingCommands || !isCommand else { continue }
             guard force || board.needsRefresh(agent, now: now) else { continue }
-            reading.insert(agent.id)
+            let ids = group.agents.map(\.id)
+            reading.formUnion(ids)
             let reader = reader
             Task { [weak self] in
                 let result = await reader.read(agent, now: Date())
-                self?.finish(agent.id, result)
+                self?.finish(ids, result)
             }
         }
     }
 
-    private func finish(_ agentId: String, _ reading: UsageReading) {
-        self.reading.remove(agentId)
-        board.apply(reading, agentId: agentId, at: Date())
+    private func finish(_ agentIds: [String], _ reading: UsageReading) {
+        let now = Date()
+        for id in agentIds {
+            self.reading.remove(id)
+            board.apply(reading, agentId: id, at: now)
+        }
     }
 
     private func updateAgents() {
         let all = catalogProvider()?.agents ?? []
-        agents = all.filter { UsageSources.kind(for: $0) != nil }
-        board.keep(only: Set(agents.map(\.id)))
+        allAgents = all.filter { UsageSources.kind(for: $0) != nil }
+        agents = UsageSources.groups(allAgents).map { $0.agents[0] }
+        board.keep(only: Set(allAgents.map(\.id)))
     }
 
     /// The composer warning for the chosen agents.
@@ -101,7 +112,8 @@ final class UsageModel {
     func setDemo(agents: [AgentDefinition], board: UsageBoard) {
         stop()
         readsEnabled = false
-        self.agents = agents.filter { UsageSources.kind(for: $0) != nil }
+        allAgents = agents.filter { UsageSources.kind(for: $0) != nil }
+        self.agents = UsageSources.groups(allAgents).map { $0.agents[0] }
         self.board = board
     }
 

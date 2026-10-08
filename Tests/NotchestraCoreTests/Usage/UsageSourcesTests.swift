@@ -143,3 +143,17 @@ import Testing
         #expect(!board.needsRefresh(custom, now: now))
     }
 }
+
+@Suite struct UsageSourceGroupTests {
+    @Test func variantsOfOneCLIShareAGroupInCatalogOrder() {
+        func agent(_ id: String, _ executable: String) -> AgentDefinition {
+            AgentDefinition(id: id, name: id, executable: executable, arguments: ["{prompt}"], timeoutSeconds: 1)
+        }
+        let groups = UsageSources.groups([
+            agent("kiro", "kiro-cli"), agent("claude-opus", "claude"), agent("other", "foo"),
+            agent("kiro-opus", "kiro-cli"), agent("claude", "claude"),
+        ])
+        #expect(groups.map(\.kind) == [.kiroUsageCommand, .claudeStatusLine])
+        #expect(groups.map { $0.agents.map(\.id) } == [["kiro", "kiro-opus"], ["claude-opus", "claude"]])
+    }
+}

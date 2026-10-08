@@ -54,10 +54,15 @@ public struct AgentDraft: Sendable, Equatable {
     public var permissionDenialsPath: String
     /// Not edited on the agents page yet; kept as it is in agents.json.
     public let interactiveArguments: [String]?
+    /// Not edited on the agents page yet; kept as they are in agents.json.
+    public let model: String?
+    public let family: String?
 
     public init(_ agent: AgentDefinition) {
         id = agent.id
         interactiveArguments = agent.interactiveArguments
+        model = agent.model
+        family = agent.family
         name = agent.name
         executable = agent.executable
         argumentsText = agent.arguments.joined(separator: "\n")
@@ -165,7 +170,7 @@ public struct AgentDraft: Sendable, Equatable {
         return AgentDefinition(
             id: id, name: name.trimmed, executable: executable.trimmed, arguments: arguments,
             output: output, timeoutSeconds: timeoutSeconds, environment: environment,
-            interactiveArguments: interactiveArguments
+            interactiveArguments: interactiveArguments, model: model, family: family
         )
     }
 

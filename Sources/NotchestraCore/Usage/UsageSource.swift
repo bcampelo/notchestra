@@ -48,3 +48,23 @@ public enum UsageSources {
         return nil
     }
 }
+
+extension UsageSources {
+    /// Agents that read the same quota (model variants of one CLI), in catalog order. Agents
+    /// without a source are left out.
+    public struct Group: Sendable, Equatable {
+        public let kind: UsageSourceKind
+        public let agents: [AgentDefinition]
+    }
+
+    public static func groups(_ agents: [AgentDefinition]) -> [Group] {
+        var order: [UsageSourceKind] = []
+        var members: [UsageSourceKind: [AgentDefinition]] = [:]
+        for agent in agents {
+            guard let kind = kind(for: agent) else { continue }
+            if members[kind] == nil { order.append(kind) }
+            members[kind, default: []].append(agent)
+        }
+        return order.map { Group(kind: $0, agents: members[$0]!) }
+    }
+}

@@ -16,7 +16,81 @@
       "output": {
         "format": "text"
       },
-      "timeoutSeconds": 1800
+      "timeoutSeconds": 1800,
+      "family": "kiro",
+      "model": "auto"
+    },
+    {
+      "id": "kiro-opus",
+      "name": "Kiro · Opus",
+      "executable": "kiro-cli",
+      "arguments": [
+        "chat",
+        "--no-interactive",
+        "--trust-all-tools",
+        "{prompt}",
+        "--model",
+        "claude-opus-5"
+      ],
+      "interactiveArguments": [
+        "chat",
+        "--model",
+        "claude-opus-5"
+      ],
+      "output": {
+        "format": "text"
+      },
+      "timeoutSeconds": 1800,
+      "family": "anthropic",
+      "model": "claude-opus-5"
+    },
+    {
+      "id": "kiro-sonnet",
+      "name": "Kiro · Sonnet",
+      "executable": "kiro-cli",
+      "arguments": [
+        "chat",
+        "--no-interactive",
+        "--trust-all-tools",
+        "{prompt}",
+        "--model",
+        "claude-sonnet-5"
+      ],
+      "interactiveArguments": [
+        "chat",
+        "--model",
+        "claude-sonnet-5"
+      ],
+      "output": {
+        "format": "text"
+      },
+      "timeoutSeconds": 1800,
+      "family": "anthropic",
+      "model": "claude-sonnet-5"
+    },
+    {
+      "id": "kiro-haiku",
+      "name": "Kiro · Haiku",
+      "executable": "kiro-cli",
+      "arguments": [
+        "chat",
+        "--no-interactive",
+        "--trust-all-tools",
+        "{prompt}",
+        "--model",
+        "claude-haiku-4.5"
+      ],
+      "interactiveArguments": [
+        "chat",
+        "--model",
+        "claude-haiku-4.5"
+      ],
+      "output": {
+        "format": "text"
+      },
+      "timeoutSeconds": 1800,
+      "family": "anthropic",
+      "model": "claude-haiku-4.5"
     },
     {
       "id": "claude",
@@ -36,7 +110,92 @@
         "errorPath": "is_error",
         "permissionDenialsPath": "permission_denials"
       },
-      "timeoutSeconds": 900
+      "timeoutSeconds": 900,
+      "family": "anthropic"
+    },
+    {
+      "id": "claude-opus",
+      "name": "Claude · Opus",
+      "executable": "claude",
+      "arguments": [
+        "-p",
+        "{prompt}",
+        "--model",
+        "opus",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(swift build:*),Bash(swift test:*),Bash(python3 -m unittest:*),Bash(python3 -m pytest:*)"
+      ],
+      "output": {
+        "format": "json",
+        "textPath": "result",
+        "errorPath": "is_error",
+        "permissionDenialsPath": "permission_denials"
+      },
+      "timeoutSeconds": 900,
+      "family": "anthropic",
+      "model": "opus",
+      "interactiveArguments": [
+        "--model",
+        "opus"
+      ]
+    },
+    {
+      "id": "claude-sonnet",
+      "name": "Claude · Sonnet",
+      "executable": "claude",
+      "arguments": [
+        "-p",
+        "{prompt}",
+        "--model",
+        "sonnet",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(swift build:*),Bash(swift test:*),Bash(python3 -m unittest:*),Bash(python3 -m pytest:*)"
+      ],
+      "output": {
+        "format": "json",
+        "textPath": "result",
+        "errorPath": "is_error",
+        "permissionDenialsPath": "permission_denials"
+      },
+      "timeoutSeconds": 900,
+      "family": "anthropic",
+      "model": "sonnet",
+      "interactiveArguments": [
+        "--model",
+        "sonnet"
+      ]
+    },
+    {
+      "id": "claude-haiku",
+      "name": "Claude · Haiku",
+      "executable": "claude",
+      "arguments": [
+        "-p",
+        "{prompt}",
+        "--model",
+        "haiku",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(swift build:*),Bash(swift test:*),Bash(python3 -m unittest:*),Bash(python3 -m pytest:*)"
+      ],
+      "output": {
+        "format": "json",
+        "textPath": "result",
+        "errorPath": "is_error",
+        "permissionDenialsPath": "permission_denials"
+      },
+      "timeoutSeconds": 900,
+      "family": "anthropic",
+      "model": "haiku",
+      "interactiveArguments": [
+        "--model",
+        "haiku"
+      ]
     },
     {
       "id": "codex",
@@ -51,7 +210,8 @@
       "output": {
         "format": "text"
       },
-      "timeoutSeconds": 900
+      "timeoutSeconds": 900,
+      "family": "openai"
     },
     {
       "id": "gemini",
@@ -69,7 +229,60 @@
         "textPath": "response",
         "permissionDenialsPath": "denied_actions"
       },
-      "timeoutSeconds": 900
+      "timeoutSeconds": 900,
+      "family": "google"
+    },
+    {
+      "id": "gemini-pro",
+      "name": "Gemini · Pro",
+      "executable": "agy",
+      "arguments": [
+        "-p",
+        "{prompt}",
+        "--model",
+        "gemini-3.1-pro-high",
+        "--output-format",
+        "json",
+        "--dangerously-skip-permissions"
+      ],
+      "output": {
+        "format": "json",
+        "textPath": "response",
+        "permissionDenialsPath": "denied_actions"
+      },
+      "timeoutSeconds": 900,
+      "family": "google",
+      "model": "gemini-3.1-pro-high",
+      "interactiveArguments": [
+        "--model",
+        "gemini-3.1-pro-high"
+      ]
+    },
+    {
+      "id": "gemini-flash",
+      "name": "Gemini · Flash",
+      "executable": "agy",
+      "arguments": [
+        "-p",
+        "{prompt}",
+        "--model",
+        "gemini-3.8-flash-medium",
+        "--output-format",
+        "json",
+        "--dangerously-skip-permissions"
+      ],
+      "output": {
+        "format": "json",
+        "textPath": "response",
+        "permissionDenialsPath": "denied_actions"
+      },
+      "timeoutSeconds": 900,
+      "family": "google",
+      "model": "gemini-3.8-flash-medium",
+      "interactiveArguments": [
+        "--model",
+        "gemini-3.8-flash-medium"
+      ]
     }
   ]
 }

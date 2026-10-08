@@ -13,6 +13,12 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
     /// Arguments for an interactive session in a terminal (`claude`, `kiro-cli chat`). Optional in
     /// agents.json; nil starts the executable with no arguments. `{prompt}` is not used here.
     public let interactiveArguments: [String]?
+    /// Model this entry runs, for display ("Opus", "claude-sonnet-5"). Optional; one executable can
+    /// have several entries, one per model (`claude-opus`, `claude-sonnet`), each with its own flag.
+    public let model: String?
+    /// Model family (`anthropic`, `google`, `openai`). The orchestra router prefers a reviewer of
+    /// another family. Optional; `AgentFamily.of` infers it from the executable when missing.
+    public let family: String?
 
     public init(
         id: String,
@@ -22,7 +28,9 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
         output: OutputSpec = .text,
         timeoutSeconds: Int,
         environment: [String: String]? = nil,
-        interactiveArguments: [String]? = nil
+        interactiveArguments: [String]? = nil,
+        model: String? = nil,
+        family: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -32,6 +40,8 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
         self.timeoutSeconds = timeoutSeconds
         self.environment = environment
         self.interactiveArguments = interactiveArguments
+        self.model = model
+        self.family = family
     }
 
     /// Arguments with every `{prompt}` replaced. Each item stays a separate argv entry, so no shell quoting is involved.
