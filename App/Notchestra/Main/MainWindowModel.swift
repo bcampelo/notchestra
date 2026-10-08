@@ -35,6 +35,9 @@ final class MainWindowModel {
     let agents: AgentsModel
     /// Interactive terminal sessions (sidebar "Sessões"). Outlive the window.
     let sessions: SessionsModel
+    /// Limits of each agent (sidebar "Limites" and the composer warning). Shared with the island.
+    /// Inert unless the app passes its own.
+    let usage: UsageModel
 
     private(set) var records: [RunRecord] = []
     /// Last write to each run folder, to tell running from interrupted.
@@ -82,8 +85,10 @@ final class MainWindowModel {
     @ObservationIgnored private var poller: Task<Void, Never>?
 
     /// `defaults` keeps the composer choices between launches; nil for the demo.
-    init(run: RunViewModel, store: RunStore? = nil, defaults: UserDefaults? = .standard) {
+    init(run: RunViewModel, store: RunStore? = nil, defaults: UserDefaults? = .standard, usage: UsageModel? = nil) {
         self.run = run
+        // Without the app's model (snapshots, debug checks) nothing is read: the agents there are fake.
+        self.usage = usage ?? UsageModel.inert()
         self.store = store ?? run.store
         terminal = TerminalController()
         composer = ComposerModel(run: run, defaults: defaults)

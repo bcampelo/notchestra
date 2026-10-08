@@ -7,6 +7,8 @@ struct RunComposerView: View {
     @Bindable var model: ComposerModel
     /// Past runs, to suggest their folders as recent projects.
     var runs: [RunRecord] = []
+    /// Limits, for the warning in the agents section.
+    var usage: UsageModel?
 
     @State private var savingTemplate = false
 
@@ -17,7 +19,7 @@ struct RunComposerView: View {
                 ComposerProjectSection(model: model)
                 ComposerTaskSection(task: $model.composer.task, characterCount: model.composer.taskCharacterCount)
                 ComposerCriteriaSection(model: model)
-                ComposerAgentsSection(model: model)
+                ComposerAgentsSection(model: model, usage: usage)
             }
             .padding(.horizontal, 32)
             .padding(.top, 28)

@@ -11,13 +11,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let shortcuts: ShortcutSettingsModel
     /// Claude status line setup (Ajustes > Limites de uso).
     let claudeLimits = ClaudeLimitsModel()
+    /// Limits of each agent: sidebar, composer and the idle island.
+    let usage: UsageModel
     private var notchController: NotchController?
     private let notifier = RunNotifier()
     private let log = Logger(subsystem: "dev.notchestra.Notchestra", category: "app")
 
     override init() {
         viewModel = RunViewModel()
-        mainModel = MainWindowModel(run: viewModel)
+        let usage = UsageModel()
+        self.usage = usage
+        mainModel = MainWindowModel(run: viewModel, usage: usage)
         opener = MainWindowOpener(model: mainModel)
         #if DEBUG
         // The debug check must not change (or fight over) the shortcut saved by the user.
@@ -70,14 +74,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.onOpenWindow = { [opener] route in Task { opener.open(route) } }
         shortcuts.onPress = { [opener] in opener.open() }
         shortcuts.activate()
+        usage.catalogProvider = { [weak viewModel] in viewModel?.catalog }
+        claudeLimits.onChange = { [usage] in usage.refreshAll() }
+        usage.start()
         #if DEBUG
         // The check hosts the island views in its own window; the real notch would answer to the
         // same check anchors.
         if !CommandLine.arguments.contains("--check-integrations") {
-            notchController = NotchController(viewModel: viewModel)
+            notchController = NotchController(viewModel: viewModel, usage: usage)
         }
         #else
-        notchController = NotchController(viewModel: viewModel)
+        notchController = NotchController(viewModel: viewModel, usage: usage)
         #endif
         #if DEBUG
         // `open Notchestra.app --args --demo approve|reject` plays a fake run (no agents called).

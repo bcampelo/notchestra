@@ -1,11 +1,12 @@
 import NotchestraCore
 import SwiftUI
 
-/// Content of the expanded island: run details on hover, the result at the end, or the compact
-/// layout on Macs without a notch.
+/// Content of the expanded island: run details on hover, the result at the end, the limits with no
+/// run, or the compact layout on Macs without a notch.
 struct IslandExpandedView: View {
     let viewModel: RunViewModel
     let presentation: IslandPresentation
+    var usage: UsageModel?
 
     var body: some View {
         content
@@ -28,6 +29,12 @@ struct IslandExpandedView: View {
         case .compact:
             IslandCompactPill(viewModel: viewModel)
                 .transition(.blurReplace)
+        case .limits:
+            if let usage {
+                IslandLimitsView(usage: usage)
+                    .frame(width: 300, alignment: .leading)
+                    .transition(.blurReplace)
+            }
         case .expanded, .hidden:
             RunDetailsView(viewModel: viewModel)
                 .frame(width: 340, alignment: .leading)

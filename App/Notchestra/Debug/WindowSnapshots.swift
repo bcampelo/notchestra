@@ -256,6 +256,79 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 3.3: limits (`scripts/snapshots.sh docs/screens/fase-3-3 "" fase-3-3`).
+    static func limitsScreens(root: URL) -> [Screen] {
+        [
+            Screen(name: "01-sidebar-limites", size: CGSize(width: 1280, height: 1000)) { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+            },
+            Screen(name: "02-sidebar-limites-sem-dados", size: CGSize(width: 1280, height: 1000)) { model in
+                DemoUsage.configure(model.usage, .problems)
+                model.usage.setDemoReading(["gemini"])
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+            },
+            // Claude executes (85% of 5h) and Codex reviews (82% of the week, data 2 h old, grey).
+            Screen(name: "03-compositor-aviso", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                model.composer.composer = RunComposer(directory: "\(DemoFixtures.home)/notchestra-teste")
+                model.composer.loadTemplate(DemoComposer.fizzTemplate)
+                model.composer.composer.executor = "claude"
+                model.composer.composer.reviewer = "codex"
+                model.compose()
+            },
+            limitsSettings("04-ajustes-limites-desativado", root: root, statusLine: nil) { _ in },
+            limitsSettings("05-ajustes-limites-ativado", root: root, statusLine: nil) { limits in
+                limits.review()
+                limits.confirm()
+            },
+            // The review shown before writing, with a status line the user already had.
+            Screen(name: "06-ajustes-limites-revisao", size: CGSize(width: 480, height: 820), playsLive: false, content: { _ in
+                let limits = limitsModel(root: root, name: "06", statusLine: "~/.claude/statusline.sh")
+                limits.review()
+                guard let plan = limits.pendingPlan else { return AnyView(Text("sem plano")) }
+                return AnyView(ClaudeLimitsReview(plan: plan, error: nil, onConfirm: {}, onCancel: {})
+                    .padding(.top, 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(Color(nsColor: .windowBackgroundColor)))
+            }) { _ in },
+        ]
+    }
+
+    /// A `ClaudeLimitsModel` over a settings.json in the demo folder (the real one is never touched).
+    private static func limitsModel(root: URL, name: String, statusLine: String?) -> ClaudeLimitsModel {
+        let dir = root.appendingPathComponent("claude-\(name)", isDirectory: true)
+        let settings = dir.appendingPathComponent(".claude/settings.json")
+        try? FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var json = #"{"model": "opus", "theme": "dark""#
+        if let statusLine { json += #", "statusLine": {"type": "command", "command": "\#(statusLine)"}"# }
+        try? (json + "}\n").write(to: settings, atomically: true, encoding: .utf8)
+        let support = dir.appendingPathComponent("Application Support/Notchestra", isDirectory: true)
+        return ClaudeLimitsModel(setup: ClaudeStatusLineSetup(
+            settingsFile: settings,
+            scriptFile: support.appendingPathComponent("bin/claude-statusline.sh"),
+            usageFile: support.appendingPathComponent("usage/claude.json"),
+            stateFile: support.appendingPathComponent("usage/claude-statusline-setup.json"),
+            backupDirectory: support.appendingPathComponent("backups")
+        ))
+    }
+
+    private static func limitsSettings(
+        _ name: String, root: URL, statusLine: String?, setup: @escaping (ClaudeLimitsModel) -> Void
+    ) -> Screen {
+        Screen(name: name, size: CGSize(width: 500, height: 560), playsLive: false, content: { _ in
+            let shortcuts = ShortcutSettingsModel(registrar: FakeHotKeyRegistrar(), url: nil)
+            shortcuts.activate()
+            let limits = limitsModel(root: root, name: name, statusLine: statusLine)
+            setup(limits)
+            return AnyView(SettingsView(shortcuts: shortcuts, claudeLimits: limits, managesDock: false)
+                .scrollContentBackground(.hidden)
+                .padding(.top, 28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(Color(nsColor: .windowBackgroundColor)))
+        }) { _ in }
+    }
+
     private static func settings(
         _ name: String, registrar: FakeHotKeyRegistrar = FakeHotKeyRegistrar(),
         setup: @escaping (ShortcutSettingsModel) -> Void
@@ -286,7 +359,12 @@ enum WindowSnapshots {
         let fixture = DemoFixtures.make()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
 
-        let list = set == "fase-3-2" ? sessionScreens : screens
+        let list = switch set {
+        case "fase-3-2": sessionScreens
+        case "fase-3-3": limitsScreens(root: fixture.root)
+        default: screens
+        }
+        if set == "fase-3-3" { renderLimitsIsland(to: directory) }
         for screen in list where filter.map({ screen.name.contains($0) }) ?? true {
             for dark in [false, true] {
                 let run = RunViewModel(store: fixture.store)
@@ -297,6 +375,7 @@ enum WindowSnapshots {
                 DemoComposer.configure(model, root: fixture.root)
                 DemoAgents.configure(model, root: fixture.root)
                 DemoSessions.configure(model)
+                DemoUsage.configure(model.usage)
                 screen.setup(model)
                 let url = directory.appendingPathComponent("\(screen.name)-\(dark ? "escuro" : "claro").png")
                 if let content = screen.content {
@@ -304,6 +383,29 @@ enum WindowSnapshots {
                 } else {
                     capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url)
                 }
+            }
+        }
+    }
+
+    /// The idle island with the limits, on the notch (black) and floating (light and dark).
+    private static func renderLimitsIsland(to directory: URL) {
+        for (variant, label) in [(DemoUsage.Variant.normal, "07-ilha-limites"), (.problems, "08-ilha-limites-sem-dados")] {
+            for (suffix, hasNotch, scheme) in [("notch", true, ColorScheme.dark), ("flutuante-claro", false, .light), ("flutuante-escuro", false, .dark)] {
+                let usage = UsageModel.inert()
+                DemoUsage.configure(usage, variant)
+                let presentation = IslandPresentation()
+                presentation.mode = .limits
+                presentation.hasNotch = hasNotch
+                let view = IslandExpandedView(viewModel: RunViewModel(), presentation: presentation, usage: usage)
+                    .padding(15)
+                    .background(hasNotch ? AnyShapeStyle(Color.black) : AnyShapeStyle(scheme == .dark ? Color(white: 0.17) : Color(white: 0.93)))
+                    .environment(\.colorScheme, scheme)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+                else { continue }
+                try? png.write(to: directory.appendingPathComponent("\(label)-\(suffix).png"))
             }
         }
     }

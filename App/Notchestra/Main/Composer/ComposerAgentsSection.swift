@@ -5,6 +5,8 @@ import SwiftUI
 /// Executor and reviewer pickers with the agent status (installed or not found), and the rounds stepper.
 struct ComposerAgentsSection: View {
     @Bindable var model: ComposerModel
+    /// Limits of the agents, for the warning above 80%. Nil hides it.
+    var usage: UsageModel?
 
     var body: some View {
         DetailPanel(title: "Agentes", systemImage: "person.2") {
@@ -34,6 +36,11 @@ struct ComposerAgentsSection: View {
                     Text("O mesmo agente vai executar e revisar.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+                if let usage {
+                    ComposerUsageAlerts(usage: usage, executor: model.composer.executor, reviewer: model.composer.reviewer) {
+                        model.run.agentName($0)
+                    }
                 }
             } else {
                 catalogError
@@ -140,5 +147,43 @@ struct AgentStatusLine: View {
         .font(.caption)
         .lineLimit(1)
         .truncationMode(.middle)
+    }
+}
+
+/// "Claude Code está em 85% da janela de 5h, reseta às 23:40." for the executor and the reviewer.
+/// Only a warning: the run can still start.
+private struct ComposerUsageAlerts: View {
+    let usage: UsageModel
+    let executor: String
+    let reviewer: String
+    let agentName: (String) -> String
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let alerts = usage.alerts(
+                executor: executor.isEmpty ? nil : executor, reviewer: reviewer.isEmpty ? nil : reviewer, now: context.date
+            )
+            if !alerts.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(alerts, id: \.agentId) { alert in
+                        NoticeBox(
+                            systemImage: "gauge.with.dots.needle.67percent",
+                            color: alert.isStale ? StatusColor.neutral : StatusColor.warning,
+                            text: text(alert, now: context.date)
+                        )
+                        .checkAnchor("usage-alert-\(alert.agentId)")
+                    }
+                }
+            }
+        }
+        .onAppear { usage.refreshIfNeeded() }
+    }
+
+    private func text(_ alert: UsageAlert, now: Date) -> String {
+        var text = UsageText.alert(alert, agentName: agentName(alert.agentId), now: now)
+        if alert.isStale, let readAt = usage.board.snapshots[alert.agentId]?.readAt {
+            text += " Atualizado \(UsageText.age(readAt, now: now))."
+        }
+        return text
     }
 }

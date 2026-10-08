@@ -15,8 +15,20 @@ import Testing
         .agentStarted(agentId: "kiro", role: .executor),
     ]
 
-    @Test func idleIsHidden() {
-        #expect(IslandMode.resolve(state: RunState(), isHovering: true, resultDismissed: false) == .hidden)
+    @Test func idleIsHiddenAndShowsLimitsAtTheNotch() {
+        #expect(IslandMode.resolve(state: RunState(), isHovering: false, resultDismissed: false) == .hidden)
+        #expect(IslandMode.resolve(state: RunState(), isHovering: false, resultDismissed: false, pointerAtNotch: true) == .limits)
+        // Once open, the island's own hover keeps it open after the pointer leaves the notch.
+        #expect(IslandMode.resolve(state: RunState(), isHovering: true, resultDismissed: false) == .limits)
+    }
+
+    @Test func limitsOnlyWhenNoRunIsOnScreen() {
+        let s = state(running)
+        #expect(IslandMode.resolve(state: s, isHovering: false, resultDismissed: false, pointerAtNotch: true) == .compact)
+        let finished = state(running + [.runFinished(.approved)])
+        #expect(IslandMode.resolve(state: finished, isHovering: false, resultDismissed: false, pointerAtNotch: true) == .result)
+        #expect(IslandMode.resolve(state: finished, isHovering: false, resultDismissed: true, pointerAtNotch: true) == .limits)
+        #expect(IslandMode.resolve(state: finished, isHovering: true, resultDismissed: true) == .limits)
     }
 
     @Test func runningIsCompactAndExpandsOnHover() {

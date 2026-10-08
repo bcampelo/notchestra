@@ -44,7 +44,7 @@ struct DetailColumn: View {
 
     var body: some View {
         if model.isComposing {
-            RunComposerView(model: model.composer, runs: model.records)
+            RunComposerView(model: model.composer, runs: model.records, usage: model.usage)
         } else if model.sidebarSelection == .newSession {
             NewSessionView(model: model.sessions) { id in model.sidebarSelection = .session(id) }
         } else if let session = model.selectedSession {

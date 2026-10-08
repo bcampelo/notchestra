@@ -1,0 +1,148 @@
+import NotchestraCore
+import SwiftUI
+
+/// Limit bar (docs/design/MASTER.md): 3–4 pt track, fill in the channel color, value in SF Mono on
+/// the right, reset time below. Stale data is grey with "atualizado há X".
+struct UsageBar: View {
+    let window: UsageWindow
+    let channel: Color
+    let isStale: Bool
+    let readAt: Date
+    let now: Date
+    /// Name shown before the reset line ("5h", "7 dias"). Nil hides it.
+    var label: String?
+    var height: CGFloat = 4
+
+    private var percent: Double { window.currentPercent(now: now) }
+    private var isHigh: Bool { percent >= UsageSnapshot.warningPercent }
+
+    /// Explicit sRGB: the system orange and secondary lose their fill in the sidebar's vibrancy.
+    static let high = Color(.sRGB, red: 0.96, green: 0.56, blue: 0.16)
+    static let stale = Color(.sRGB, white: 0.55)
+
+    private var fill: Color {
+        if isStale { return Self.stale }
+        return isHigh ? Self.high : channel
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.1))
+                        Capsule().fill(fill)
+                            .frame(width: max(percent > 0 ? height : 0, proxy.size.width * percent / 100))
+                    }
+                }
+                .frame(height: height)
+                Text(UsageText.percent(percent))
+                    .font(.system(.caption, design: .monospaced).weight(.medium))
+                    .foregroundStyle(isStale ? AnyShapeStyle(.secondary) : isHigh ? AnyShapeStyle(Self.high) : AnyShapeStyle(.primary))
+                    .frame(minWidth: 34, alignment: .trailing)
+            }
+            Text(caption)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(UsageText.spoken(window, now: now) + (isStale ? ", atualizado \(UsageText.age(readAt, now: now))" : ""))
+    }
+
+    private var caption: String {
+        if isStale { return "atualizado \(UsageText.age(readAt, now: now))" }
+        let reset = UsageText.reset(window.resetsAt, now: now)
+        return [label, reset].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+extension Color {
+    /// Channel color of an agent (`AgentChannel`).
+    init(agent: AgentDefinition) {
+        self.init(channel: AgentChannel.of(agentId: agent.id, executable: agent.executable))
+    }
+}
+
+/// One agent in the limits lists: name and the most used window, or why there is no data.
+/// `allWindows` lists every window (island); otherwise only the most used one (sidebar).
+struct UsageAgentRow: View {
+    let agent: AgentDefinition
+    let entry: UsageBoard.Entry?
+    let isReading: Bool
+    let now: Date
+    var allWindows = false
+    var onEnable: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Circle().fill(Color(agent: agent)).frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+                Text(agent.name)
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if isReading && entry?.snapshot == nil {
+                    ProgressView().controlSize(.mini)
+                }
+            }
+            content
+        }
+        .help(help)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let snapshot = entry?.snapshot, !snapshot.windows.isEmpty {
+            let windows = allWindows ? ordered(snapshot) : [snapshot.mostUsed(now: now)].compactMap { $0 }
+            ForEach(windows) { window in
+                UsageBar(
+                    window: window, channel: Color(agent: agent), isStale: snapshot.isStale(now: now),
+                    readAt: snapshot.readAt, now: now,
+                    label: allWindows || snapshot.windows.count > 1 ? UsageText.shortName(window) : nil
+                )
+            }
+        } else if let problem = entry?.problem {
+            HStack(spacing: 6) {
+                Text(UsageText.problem(problem, kind: UsageSources.kind(for: agent)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if problem == .statusLineNotEnabled, let onEnable {
+                    Button("Ativar…", action: onEnable)
+                        .buttonStyle(.link)
+                        .font(.caption)
+                }
+            }
+        } else {
+            Text("Lendo…")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Shortest window first (5h before 7 dias).
+    private func ordered(_ snapshot: UsageSnapshot) -> [UsageWindow] {
+        let order: [UsageWindow.Span] = [.fiveHours, .day, .week, .month, .unknown]
+        return snapshot.windows.enumerated().sorted {
+            let a = order.firstIndex(of: $0.element.span) ?? 9, b = order.firstIndex(of: $1.element.span) ?? 9
+            return a != b ? a < b : $0.offset < $1.offset
+        }.map(\.element)
+    }
+
+    private var help: String {
+        var lines: [String] = []
+        if let snapshot = entry?.snapshot {
+            lines += ordered(snapshot).map { "\(UsageText.shortName($0)): \(UsageText.spoken($0, now: now))" }
+            if let plan = snapshot.plan { lines.append("Plano: \(plan)") }
+            lines.append("Atualizado \(UsageText.age(snapshot.readAt, now: now))")
+        }
+        if let problem = entry?.problem {
+            if entry?.snapshot != nil { lines.append("Última leitura falhou.") }
+            if let detail = UsageText.problemDetail(problem) { lines.append(detail) }
+        }
+        return lines.joined(separator: "\n")
+    }
+}

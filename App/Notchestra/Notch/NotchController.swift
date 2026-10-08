@@ -24,12 +24,13 @@ final class NotchController {
     private let notch: Notch
     private var applied: IslandMode = .hidden
     private var isApplying = false
+    private let notchWatcher: NotchPointerWatcher
 
-    init(viewModel: RunViewModel) {
+    init(viewModel: RunViewModel, usage: UsageModel? = nil) {
         self.viewModel = viewModel
         let presentation = presentation
         notch = DynamicNotch(hoverBehavior: [.keepVisible, .increaseShadow], style: .auto) {
-            IslandExpandedView(viewModel: viewModel, presentation: presentation)
+            IslandExpandedView(viewModel: viewModel, presentation: presentation, usage: usage)
         } compactLeading: {
             IslandCompactLeadingView(viewModel: viewModel)
         } compactTrailing: {
@@ -40,8 +41,10 @@ final class NotchController {
             conversionAnimation: .spring(duration: 0.35, bounce: 0.2),
             skipIntermediateHides: true
         )
+        notchWatcher = NotchPointerWatcher { [weak viewModel] inside in viewModel?.pointerAtNotch = inside }
         observeMode()
         observeHover()
+        if usage != nil { notchWatcher.start() }
     }
 
     private func observeMode() {
@@ -91,9 +94,68 @@ final class NotchController {
             await notch.hide()
         case .compact where hasNotch:
             await notch.compact(on: screen)
-        case .compact, .expanded, .result:
+        case .compact, .expanded, .result, .limits:
             // Without a notch the floating island shows the compact layout inside the expanded window.
             await notch.expand(on: screen)
+        }
+    }
+}
+
+/// Watches the pointer over the hardware notch, for the limits island when no run is on screen.
+/// Mouse-moved monitors (global for other apps, local for this one) need no Accessibility permission.
+/// The pointer must rest 0.25 s on the notch before it counts, so crossing the menu bar does not
+/// open the island; leaving counts after 0.4 s, time for the island's own hover to take over.
+@MainActor
+final class NotchPointerWatcher {
+    private let onChange: (Bool) -> Void
+    private var monitors: [Any] = []
+    private var inside = false
+    private var reported = false
+    private var pending: Task<Void, Never>?
+
+    init(onChange: @escaping (Bool) -> Void) {
+        self.onChange = onChange
+    }
+
+    func start() {
+        guard monitors.isEmpty else { return }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.check() }
+        }) { monitors.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.check() }
+            return event
+        }) { monitors.append(local) }
+    }
+
+    func stop() {
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
+        monitors = []
+    }
+
+    private func check() {
+        let now = Self.notchRects().contains { $0.contains(NSEvent.mouseLocation) }
+        guard now != inside else { return }
+        inside = now
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(now ? 250 : 400))
+            guard !Task.isCancelled, let self, self.inside == now, self.reported != now else { return }
+            self.reported = now
+            self.onChange(now)
+        }
+    }
+
+    /// The notch of each screen that has one, in global coordinates, a little taller to catch the top edge.
+    static func notchRects() -> [CGRect] {
+        NSScreen.screens.compactMap { screen in
+            guard let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea else { return nil }
+            let frame = screen.frame
+            let height = max(screen.safeAreaInsets.top, left.height)
+            let minX = frame.minX + left.width
+            let maxX = frame.maxX - right.width
+            guard maxX > minX else { return nil }
+            return CGRect(x: minX, y: frame.maxY - height, width: maxX - minX, height: height + 1)
         }
     }
 }

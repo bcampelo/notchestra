@@ -28,6 +28,8 @@ final class RunViewModel {
         didSet { if isHovering != oldValue { restartResultTimerIfNeeded() } }
     }
     private(set) var resultDismissed = false
+    /// Pointer resting on the hardware notch while no run is on screen. Set by `NotchController`.
+    var pointerAtNotch = false
 
     @ObservationIgnored private var resultTimer: Task<Void, Never>?
 
@@ -46,7 +48,7 @@ final class RunViewModel {
     }
 
     var islandMode: IslandMode {
-        IslandMode.resolve(state: state, isHovering: isHovering, resultDismissed: resultDismissed)
+        IslandMode.resolve(state: state, isHovering: isHovering, resultDismissed: resultDismissed, pointerAtNotch: pointerAtNotch)
     }
 
     func agentName(_ id: String) -> String {

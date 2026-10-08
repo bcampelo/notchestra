@@ -1,7 +1,7 @@
 import NotchestraCore
 import SwiftUI
 
-/// Sidebar: new run, running, recent runs by project, agents and settings.
+/// Sidebar: new run, running, recent runs by project, sessions, agents, limits and settings.
 struct SidebarView: View {
     @Bindable var model: MainWindowModel
 
@@ -46,6 +46,29 @@ struct SidebarView: View {
                 Label("Agentes", systemImage: "person.2")
                     .tag(MainWindowModel.SidebarItem.agents)
             }
+
+            if !model.usage.agents.isEmpty {
+                Section("Limites") {
+                    ForEach(model.usage.agents) { agent in
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            UsageAgentRow(
+                                agent: agent, entry: model.usage.board[agent.id],
+                                isReading: model.usage.reading.contains(agent.id), now: context.date,
+                                onEnable: { openSettings() }
+                            )
+                        }
+                        .padding(.vertical, 3)
+                        .contextMenu {
+                            Button("Atualizar limites") { model.usage.refreshAll() }
+                        }
+                        .checkAnchor("limits-\(agent.id)")
+                    }
+                }
+            }
+        }
+        .onAppear { model.usage.refreshIfNeeded() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            model.usage.refreshIfNeeded()
         }
         .listStyle(.sidebar)
         .labelStyle(SidebarLabelStyle())
