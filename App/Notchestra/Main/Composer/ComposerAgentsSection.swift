@@ -110,7 +110,7 @@ private struct AgentPickerColumn: View {
 }
 
 /// "Instalado" with the path, "Não encontrado no PATH", or checking.
-private struct AgentStatusLine: View {
+struct AgentStatusLine: View {
     let availability: AgentAvailability?
 
     var body: some View {

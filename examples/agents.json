@@ -10,6 +10,9 @@
         "--trust-all-tools",
         "{prompt}"
       ],
+      "interactiveArguments": [
+        "chat"
+      ],
       "output": {
         "format": "text"
       },

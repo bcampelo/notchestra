@@ -21,6 +21,11 @@ enum TerminalStyle {
     static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
     static let headerFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
 
+    // Interactive sessions (SwiftTerm).
+    static let sessionFont = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    static let caret = NSColor(white: 0.87, alpha: 0.85)
+    static let selection = NSColor(white: 1, alpha: 0.22)
+
     static func attributes(for kind: TerminalLine.Kind) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 2

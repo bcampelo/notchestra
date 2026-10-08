@@ -239,7 +239,7 @@ struct NoticeBox: View {
 }
 
 /// One recent project in the empty state: folder name and path.
-private struct RecentProjectRow: View {
+struct RecentProjectRow: View {
     let entry: RecentProjects.Entry
     let action: () -> Void
 

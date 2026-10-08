@@ -25,6 +25,12 @@ final class MainWindowOpener {
         model.open(route)
     }
 
+    /// Opens the window on "Nova sessão".
+    func openNewSession() {
+        open()
+        model.sidebarSelection = .newSession
+    }
+
     var openSettings: OpenSettingsAction?
 
     /// Opens Ajustes (the window activates the app and shows it in the Dock itself).

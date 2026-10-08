@@ -49,6 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--check-composer") {
             exit(ComposerInteractionCheck.run())
         }
+        if let index = CommandLine.arguments.firstIndex(of: "--check-sessions"), index + 1 < CommandLine.arguments.count {
+            exit(SessionCheck.run(repo: URL(fileURLWithPath: CommandLine.arguments[index + 1])))
+        }
         #endif
         installDefaultAgents()
         viewModel.reloadAgents()

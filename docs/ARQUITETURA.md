@@ -36,6 +36,7 @@ struct AgentDefinition: Codable, Sendable, Identifiable {
     let output: OutputSpec      // .text ou .json(textPath:, errorPath:)
     let timeoutSeconds: Int
     let environment: [String: String]?
+    let interactiveArguments: [String]?  // sessão interativa (Fase 3.2), ex. ["chat"] no kiro-cli
 }
 ```
 
@@ -268,6 +269,18 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `HotKey`. Atalho global (código de tecla do macOS e modificadores), nome como nos menus ("⌥⌘N"), máscara do Carbon e `problem` (sem modificador, só ⌘ com tecla comum, atalho do próprio macOS). Padrão ⌥⌘N.
 - `AppSettings` em `settings.json`. Atalho e se está ligado. Chave ausente usa o padrão e arquivo ilegível volta ao padrão.
 - `MainWindowRoute`. Para onde a janela vai quando é aberta de fora (ilha, atalho, barra de menu). `islandClick(state:)` abre a execução que a ilha mostra.
+
+### Sessões interativas (Fase 3.2)
+
+`Sessions/`, sem UI. O app desenha o terminal com o SwiftTerm (`docs/decisoes/0004`) em `App/Notchestra/Main/Sessions/`.
+- `SessionLaunch.make(agent:directory:searchPath:)`. Caminho absoluto do executável (o `execve` do pseudo-terminal não procura no PATH), `interactiveArguments` (sem o campo, nenhum argumento) e o ambiente: o do app com o PATH do login shell, `TERM=xterm-256color`, `COLORTERM=truecolor`, `LANG` UTF-8 se faltar, sem `NO_COLOR` nem as variáveis `XPC_*`, e o `environment` do agente por cima. Erros: executável não encontrado, pasta não existe.
+- `SessionExit`. Decodifica o status cru do `waitpid` (saiu com código N, sinal N, desconhecido).
+- `TerminalSession`. Agente, pasta, estado (`starting`, `running`, `stopping`, `exited(SessionExit)`, `stopped`, `failed`), início e fim do lançamento atual (o tempo congela no fim), número de lançamentos e título do programa. Encerrar pedido pelo usuário vira `stopped`, qualquer que seja o status. Reiniciar zera o relógio.
+- `SessionList`. Ordem da sidebar, sessões vivas, próxima seleção ao fechar e nome com número quando há duas do mesmo agente na mesma pasta.
+- `NewSessionDraft`. Agente e pasta do "Nova sessão", padrão no primeiro agente instalado e bloqueios (sem agente, não encontrado, sem pasta, pasta não existe).
+- `AgentChannel`. Cor do canal do agente (`docs/design/MASTER.md`) pelo id ou executável; os outros usam o acento. O campo `color` no agents.json fica para a Fase 3.4.
+
+No app, `SessionsModel` (dono das sessões, vive o app inteiro) e `SessionTerminal` (um `LocalProcessTerminalView` por sessão, dentro de um container que o SwiftUI só empresta). Por isso fechar a janela não mata nada. Encerrar manda SIGHUP e SIGTERM para o grupo do processo e SIGKILL depois de 3 s. Reiniciar cria um terminal novo (tela limpa) no mesmo container; com o processo vivo, encerra primeiro e abre de novo quando ele sai. `scripts/check-sessions.sh` (`--check-sessions`, só em debug) abre sessões reais com `Tests/Fixtures/fake-interactive.sh` e confere pseudo-terminal, ambiente, pasta, argumentos, teclado, janela fechada, código de saída, Reiniciar e Encerrar.
 
 ## Armazenamento das execuções
 

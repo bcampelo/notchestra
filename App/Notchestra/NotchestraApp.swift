@@ -35,6 +35,8 @@ struct MainCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Nova execução") { opener.open(.composer) }
                 .keyboardShortcut("n")
+            Button("Nova sessão") { opener.openNewSession() }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
         }
     }
 }

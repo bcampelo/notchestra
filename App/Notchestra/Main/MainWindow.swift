@@ -18,6 +18,8 @@ struct MainWindow: View {
         } content: {
             if model.sidebarSelection == .agents {
                 AgentListView(model: model.agents)
+            } else if model.sidebarSelection?.isSessions == true {
+                SessionListView(model: model)
             } else {
                 RunListView(model: model)
             }
@@ -43,6 +45,12 @@ struct DetailColumn: View {
     var body: some View {
         if model.isComposing {
             RunComposerView(model: model.composer, runs: model.records)
+        } else if model.sidebarSelection == .newSession {
+            NewSessionView(model: model.sessions) { id in model.sidebarSelection = .session(id) }
+        } else if let session = model.selectedSession {
+            SessionDetailView(model: model, session: session)
+        } else if model.sidebarSelection?.isSessions == true {
+            ContentUnavailableView("Sessão fechada", systemImage: "terminal")
         } else if model.sidebarSelection == .agents {
             if let agent = model.agents.selectedAgent {
                 AgentDetailView(model: model.agents, agent: agent)

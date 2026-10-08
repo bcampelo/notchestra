@@ -10,6 +10,9 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
     public let output: OutputSpec
     public let timeoutSeconds: Int
     public let environment: [String: String]?
+    /// Arguments for an interactive session in a terminal (`claude`, `kiro-cli chat`). Optional in
+    /// agents.json; nil starts the executable with no arguments. `{prompt}` is not used here.
+    public let interactiveArguments: [String]?
 
     public init(
         id: String,
@@ -18,7 +21,8 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
         arguments: [String],
         output: OutputSpec = .text,
         timeoutSeconds: Int,
-        environment: [String: String]? = nil
+        environment: [String: String]? = nil,
+        interactiveArguments: [String]? = nil
     ) {
         self.id = id
         self.name = name
@@ -27,6 +31,7 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
         self.output = output
         self.timeoutSeconds = timeoutSeconds
         self.environment = environment
+        self.interactiveArguments = interactiveArguments
     }
 
     /// Arguments with every `{prompt}` replaced. Each item stays a separate argv entry, so no shell quoting is involved.

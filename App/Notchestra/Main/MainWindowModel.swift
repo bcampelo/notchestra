@@ -13,6 +13,16 @@ final class MainWindowModel {
         case all
         case project(String)
         case agents
+        case session(UUID)
+        case newSession
+
+        /// Items whose middle column is the session list.
+        var isSessions: Bool {
+            switch self {
+            case .session, .newSession: true
+            default: false
+            }
+        }
     }
 
     let run: RunViewModel
@@ -23,6 +33,8 @@ final class MainWindowModel {
     let composer: ComposerModel
     /// Agents page (sidebar "Agentes").
     let agents: AgentsModel
+    /// Interactive terminal sessions (sidebar "Sessões"). Outlive the window.
+    let sessions: SessionsModel
 
     private(set) var records: [RunRecord] = []
     /// Last write to each run folder, to tell running from interrupted.
@@ -31,8 +43,10 @@ final class MainWindowModel {
 
     var sidebarSelection: SidebarItem? = .all {
         didSet {
-            // Picking "Agentes" leaves the composer; ⌘N from the agents page opens it again.
-            if sidebarSelection == .agents, oldValue != .agents { isComposing = false }
+            // Picking "Agentes" or a session leaves the composer; ⌘N opens it again.
+            if sidebarSelection == .agents || sidebarSelection?.isSessions == true, sidebarSelection != oldValue {
+                isComposing = false
+            }
         }
     }
     var selectedRunId: String? {
@@ -74,7 +88,10 @@ final class MainWindowModel {
         terminal = TerminalController()
         composer = ComposerModel(run: run, defaults: defaults)
         agents = AgentsModel()
+        sessions = SessionsModel(defaults: defaults)
         agents.onSaved = { [weak run] _ in run?.reloadAgents() }
+        sessions.catalogProvider = { [weak run] in run?.catalog }
+        sessions.reloadAgents = { [weak run] in run?.reloadAgents() }
     }
 
     // MARK: Derived
@@ -106,7 +123,7 @@ final class MainWindowModel {
         case .running: runningRuns
         case .all, nil: records
         case .project(let path): records.filter { $0.config.workingDirectory == path }
-        case .agents: []
+        case .agents, .session, .newSession: []
         }
     }
 
@@ -116,6 +133,7 @@ final class MainWindowModel {
         case .all, nil: "Todas as execuções"
         case .project(let path): URL(fileURLWithPath: path).lastPathComponent
         case .agents: "Agentes"
+        case .session, .newSession: "Sessões"
         }
     }
 
@@ -183,7 +201,7 @@ final class MainWindowModel {
     /// goes to "Em andamento").
     func show(runId: String) {
         let isListed = listedRuns.contains { $0.runId == runId }
-        if !isListed || sidebarSelection == .agents || sidebarSelection == nil {
+        if !isListed || sidebarSelection == .agents || sidebarSelection?.isSessions == true || sidebarSelection == nil {
             sidebarSelection = runId == liveRunId && run.state.isActive ? .running : .all
         }
         selectedRunId = runId
@@ -196,6 +214,20 @@ final class MainWindowModel {
         case .run(let runId): show(runId: runId)
         case .composer: compose()
         case .current: break
+        }
+    }
+
+    /// Selected session, when the sidebar points to one.
+    var selectedSession: TerminalSession? {
+        guard case .session(let id) = sidebarSelection else { return nil }
+        return sessions.session(id)
+    }
+
+    /// Removes a session from the sidebar (stopping it) and selects the next one.
+    func closeSession(_ id: UUID) {
+        let next = sessions.close(id)
+        if sidebarSelection == .session(id) {
+            sidebarSelection = next.map { .session($0) } ?? .newSession
         }
     }
 

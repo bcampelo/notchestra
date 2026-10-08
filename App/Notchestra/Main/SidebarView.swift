@@ -26,6 +26,22 @@ struct SidebarView: View {
                 }
             }
 
+            Section("Sessões") {
+                ForEach(model.sessions.sessions) { session in
+                    Label {
+                        Text(model.sessions.displayName(of: session))
+                            .lineLimit(1)
+                    } icon: {
+                        SessionLED(session: session)
+                    }
+                    .help("\(session.agentName) em \(session.workingDirectory) · \(session.statusText)")
+                    .tag(MainWindowModel.SidebarItem.session(session.id))
+                    .contextMenu { SessionMenu(model: model, session: session) }
+                }
+                Label("Nova sessão", systemImage: "plus.rectangle.on.rectangle")
+                    .tag(MainWindowModel.SidebarItem.newSession)
+            }
+
             Section {
                 Label("Agentes", systemImage: "person.2")
                     .tag(MainWindowModel.SidebarItem.agents)

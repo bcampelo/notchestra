@@ -1,0 +1,198 @@
+#if DEBUG
+import AppKit
+import NotchestraCore
+import SwiftTerm
+import SwiftUI
+
+/// Debug only: `--check-sessions <repo>` opens real terminal sessions with the fake interactive agent
+/// (`Tests/Fixtures/fake-interactive.sh`, no AI is called) inside an off-screen main window, drives
+/// them with synthetic keyboard events and the session actions, and prints one line per step. Exits
+/// with 1 if any step failed.
+@MainActor
+enum SessionCheck {
+    private static var failures = 0
+
+    static func run(repo: URL) -> Int32 {
+        NSApp.setActivationPolicy(.accessory)
+        NSApp.activate(ignoringOtherApps: true)
+        let fixture = DemoFixtures.make()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let project = fixture.root.appendingPathComponent("projeto", isDirectory: true)
+        try? FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        let projectPath = NotchestraPaths.resolve(project.path).path
+
+        let script = repo.appendingPathComponent("Tests/Fixtures/fake-interactive.sh").path
+        let catalog = AgentCatalog(agents: [
+            AgentDefinition(id: "fake", name: "Fake", executable: script, arguments: ["{prompt}"], timeoutSeconds: 10,
+                            interactiveArguments: ["--hello", "two words"]),
+            AgentDefinition(id: "gone", name: "Gone", executable: "notchestra-missing-cli", arguments: ["{prompt}"], timeoutSeconds: 10),
+        ])
+        let run = RunViewModel(store: fixture.store)
+        run.setCatalog(catalog)
+        let model = MainWindowModel(run: run, defaults: nil)
+        let sessions = model.sessions
+        sessions.reloadAgents = {}
+        sessions.recentsProvider = { [RecentProjects.Entry(path: projectPath, lastUsed: Date())] }
+        sessions.recordRecent = { _ in }
+        sessions.searchPathProvider = { "/usr/bin:/bin:/usr/sbin:/sbin" }
+        sessions.availabilityProvider = { catalog in
+            AgentAvailability.check(catalog, searchPath: "/usr/bin:/bin")
+        }
+
+        // New session form, keyboard: ⌘↩ opens it.
+        model.sidebarSelection = .newSession
+        var window = makeWindow(model)
+        sessions.draft = NewSessionDraft(agentId: "fake", directory: projectPath)
+        settle(1)
+        press(keyCode: 36, characters: "\r", modifiers: .command, in: window)
+        guard case .session(let id) = model.sidebarSelection, let terminal = sessions.terminals[id] else {
+            expect("⌘↩ in “Nova sessão” opens the session and selects it", false)
+            return finish()
+        }
+        expect("⌘↩ in “Nova sessão” opens the session and selects it", true)
+        expect("the session shows up in the sidebar list", sessions.sessions.map(\.id) == [id])
+
+        _ = waitUntil { text(terminal).contains("args=") }
+        expect("the agent runs in a real pseudo-terminal", text(terminal).contains("tty: yes"))
+        expect("TERM is xterm-256color and NO_COLOR is not set", text(terminal).contains("TERM=xterm-256color") && text(terminal).contains("NO_COLOR=unset"))
+        // Long paths wrap at the terminal width: compare without the line breaks.
+        let flat = text(terminal).replacingOccurrences(of: "\n", with: "")
+        expect("it starts in the chosen folder", flat.contains("pwd=\(projectPath)") || flat.contains("pwd=/private\(projectPath)"))
+        if !flat.contains(projectPath) { print("  screen: \(text(terminal))") }
+        expect("interactiveArguments are passed as argv", text(terminal).contains("args=--hello two words"))
+        expect("the session is running", sessions.session(id)?.status == .running)
+
+        // Keyboard into the terminal.
+        settle(0.5)
+        expect("the terminal has the keyboard focus", window.firstResponder === terminal.view)
+        type("hello", in: window)
+        press(keyCode: 36, characters: "\r", in: window)
+        expect("typed keys reach the agent", waitUntil { text(terminal).contains("got: hello") })
+
+        // Closing the window keeps the process.
+        window.close()
+        settle(0.5)
+        terminal.send("still here\r")
+        expect("closing the window keeps the session running", waitUntil { text(terminal).contains("got: still here") }
+            && sessions.session(id)?.isRunning == true && kill(terminal.pid, 0) == 0)
+        window = makeWindow(model)
+        expect("reopening the window shows the same terminal", terminal.container.window === window && text(terminal).contains("got: hello"))
+
+        // The agent exits with a code.
+        let firstPid = terminal.pid
+        terminal.send("exit 3\r")
+        expect("an exit shows the exit code", waitUntil { sessions.session(id)?.status == .exited(.exited(code: 3)) })
+
+        // Reiniciar after the exit.
+        sessions.restart(id)
+        expect("Reiniciar starts the agent again", waitUntil { sessions.session(id)?.isRunning == true && text(terminal).contains("args=") })
+        expect("…in a new process, with a clean screen", terminal.pid != firstPid && !text(terminal).contains("got: hello")
+            && sessions.session(id)?.launchCount == 2)
+
+        // Reiniciar while running.
+        let secondPid = terminal.pid
+        sessions.restart(id)
+        expect("Reiniciar while running replaces the process", waitUntil { sessions.session(id)?.isRunning == true && terminal.pid != secondPid }
+            && kill(secondPid, 0) != 0)
+
+        // Encerrar.
+        let thirdPid = terminal.pid
+        sessions.stop(id)
+        expect("Encerrar ends the process and the session", waitUntil { sessions.session(id)?.status == .stopped } && kill(thirdPid, 0) != 0)
+
+        // An agent that is not installed.
+        model.sidebarSelection = .newSession
+        sessions.draft = NewSessionDraft(agentId: "gone", directory: projectPath)
+        settle(1)
+        expect("an agent missing from the PATH blocks “Abrir sessão”", !sessions.canOpen)
+
+        // Closing a session.
+        model.sidebarSelection = .session(id)
+        model.closeSession(id)
+        expect("closing the session removes it from the sidebar", sessions.sessions.isEmpty && model.sidebarSelection == .newSession)
+
+        window.close()
+        return finish()
+    }
+
+    private static func finish() -> Int32 {
+        print(failures == 0 ? "OK: all session checks passed" : "FAILED: \(failures) step(s)")
+        return failures == 0 ? 0 : 1
+    }
+
+    /// Screen text of the terminal.
+    static func text(_ terminal: SessionTerminal) -> String {
+        String(data: terminal.view.terminal.getBufferAsData(), encoding: .utf8) ?? ""
+    }
+
+    // MARK: Window and events
+
+    private static func makeWindow(_ model: MainWindowModel) -> NSWindow {
+        let window = OffscreenWindow(
+            contentRect: CGRect(origin: CGPoint(x: -30000, y: -30000), size: CGSize(width: 1280, height: 800)),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MainWindow(model: model, managesDock: false))
+        window.makeKeyAndOrderFront(nil)
+        settle(1.2)
+        return window
+    }
+
+    private final class OffscreenWindow: NSWindow {
+        override var canBecomeKey: Bool { true }
+        override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    }
+
+    private static let keyCodes: [Character: UInt16] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
+        "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
+    ]
+
+    private static func type(_ text: String, in window: NSWindow) {
+        for character in text {
+            press(keyCode: keyCodes[character] ?? 0, characters: String(character), in: window, settles: false)
+        }
+        settle(0.3)
+    }
+
+    private static func press(
+        keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = [], in window: NSWindow, settles: Bool = true
+    ) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            let event = NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: characters,
+                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
+            )
+            if let event { NSApp.postEvent(event, atStart: false) }
+        }
+        settle(settles ? 0.6 : 0.05)
+    }
+
+    private static func settle(_ seconds: TimeInterval = 0.6) {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline {
+            if let event = NSApp.nextEvent(matching: .any, until: deadline, inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
+        }
+    }
+
+    /// Runs the event loop until `condition` holds (or 8 s pass).
+    @discardableResult
+    private static func waitUntil(_ timeout: TimeInterval = 8, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            settle(0.1)
+        }
+        return condition()
+    }
+
+    private static func expect(_ step: String, _ condition: Bool) {
+        print("\(condition ? "PASS" : "FAIL")  \(step)")
+        if !condition { failures += 1 }
+    }
+}
+#endif

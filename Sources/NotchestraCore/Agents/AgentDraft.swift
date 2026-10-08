@@ -52,9 +52,12 @@ public struct AgentDraft: Sendable, Equatable {
     public var errorPath: String
     /// Optional; empty means none.
     public var permissionDenialsPath: String
+    /// Not edited on the agents page yet; kept as it is in agents.json.
+    public let interactiveArguments: [String]?
 
     public init(_ agent: AgentDefinition) {
         id = agent.id
+        interactiveArguments = agent.interactiveArguments
         name = agent.name
         executable = agent.executable
         argumentsText = agent.arguments.joined(separator: "\n")
@@ -161,7 +164,8 @@ public struct AgentDraft: Sendable, Equatable {
         guard isValid, let timeoutSeconds else { return nil }
         return AgentDefinition(
             id: id, name: name.trimmed, executable: executable.trimmed, arguments: arguments,
-            output: output, timeoutSeconds: timeoutSeconds, environment: environment
+            output: output, timeoutSeconds: timeoutSeconds, environment: environment,
+            interactiveArguments: interactiveArguments
         )
     }
 
