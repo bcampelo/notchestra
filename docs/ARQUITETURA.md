@@ -211,6 +211,10 @@ enum RunEvent: Sendable {
 
 A UI do notch só precisa desses eventos. Não acoplar a UI ao ReviewLoop.
 
+### RunState
+
+Tipo puro em `Runs/RunState.swift` que recebe `RunEvent` (`apply(_:at:)`) e calcula o que a UI mostra: fase (`idle`, `starting`, `running`, `finished(RunOutcome)`, `failed(mensagem)`), rodada e máximo, agente ativo e papel, últimas linhas não vazias do agente ativo, último veredito com a rodada, `detail`, tempo decorrido (congela no fim) e `isCancelling`. `failed` é para quando o stream lança erro (pré-condição ou falha de git/disco). Falha de agente continua sendo `finished(.executorFailed)` etc.
+
 Notas
 - `.reviewerFailed` cobre revisor com exit != 0, timeout ou executável ausente. Sem ele esses casos virariam `.invalidVerdict`, que significa outra coisa (o revisor respondeu, mas fora do formato).
 - O motivo legível do fim (por exemplo "Executor 'kiro' timed out after 1800 s.") fica no campo `detail` do `run.json`. O evento continua só com o enum. Quando o agente falha, o `detail` termina com o `failureMessage` ("Reviewer 'claude' exited with code 1 in round 1: Failed to authenticate...").
