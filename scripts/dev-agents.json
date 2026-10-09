@@ -13,7 +13,7 @@
       "output": {
         "format": "text"
       },
-      "timeoutSeconds": 7200
+      "timeoutSeconds": 10800
     },
     {
       "id": "claude",
