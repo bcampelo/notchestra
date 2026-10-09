@@ -512,3 +512,35 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir a lista. Depois, revisão da Fase 4 e Fase 3.4 (identidade visual).
+
+---
+
+## 2026-10-08 · Ajustes da Fase 4 vistos no app (Kiro)
+
+**Feito** (um commit por item; `scripts/test.sh` com 473 testes e `scripts/build-app.sh` verdes a cada passo)
+1. Recentes por projeto de origem (a07adee). Execução de tarefa de orquestra grava `orchestra` no `run.json` (`RunOrigin`: orquestra, tarefa, pasta do projeto) e `RunRecord.projectPath` usa essa pasta. A sidebar agrupa no projeto, o filtro do projeto inclui as tarefas, e o subtítulo na lista vira "notchestra-teste · Orquestra: crie 3 hellos… · T2". Migração dos registros antigos, sem apagar nada: na leitura, pelo `orchestra.json` (nada é gravado); se o `orchestra.json` não existe mais (as orquestras das 18h, 19h e 21h50 estavam só nos runs), pelo caminho `<orqId>/<tarefa>`, pelo branch `notchestra/orq-<orqId>-<tarefa>` e pelo `baseCommit` presente no repositório de um projeto conhecido. Nesse caso grava só a chave `orchestra` no `run.json` fechado. Nos seus dados: 9 runs ganharam a chave, e conferi contra uma cópia que o resto de cada `run.json` ficou igual. notchestra-teste agora tem 18 execuções e os t1…t5 sumiram da sidebar.
+2. Rodapé da sidebar (1de701d). A lista e o "Ajustes" ficam num `VStack` com um separador, e o rodapé não fica mais por cima (`safeAreaInset` deixava as últimas linhas por baixo). No snapshot, a área de rolagem termina 49 pt acima da borda, onde fica o rodapé. Recentes mostra 8 projetos e "Ver todos (N)"/"Mostrar menos". Um projeto selecionado fora dos 8 continua aparecendo.
+3. Revisor Claude roda comandos (0932d58, `docs/decisoes/0008`). `--allowedTools Read,Grep,Glob,Bash --disallowedTools Edit,Write,NotebookEdit` nas quatro entradas Claude do `examples/agents.json` e no `claude` do seu agents.json (backup em `Notchestra/backups/agents.json.before-0008-*`; só esse argumento mudou). Revisões reais no notchestra-teste (`reviews/20261008-225246-b86e` com examples e `20261008-225442-1502` com o seu): o Claude rodou `python3 hello.py`, citou a saída, `permission_denials` vazio, `git status` igual.
+4. Idioma do veredito (46c3157). Revisor do review-loop, review-once e revisão final do maestro pedem resumo e issues no idioma do pedido. O plano do maestro pede títulos, descrições e critérios no idioma do pedido. Chaves do bloco e `severity` continuam em inglês. Revisão real `20261008-230037-2b74` (tarefa em português, critério em inglês): resumo e issue em português.
+5. Snapshots (9be2b6b). `docs/screens/fase-4/15-sidebar-muitos-projetos-*` e `16-sidebar-ver-todos-*`, claro e escuro, com 12 projetos e três tarefas da orquestra do loja-online. `DemoFixtures.make(manyProjects:)`. O snapshot agora recorta as linhas da sidebar na área de rolagem; antes desenhava linhas preparadas fora da tela por baixo do rodapé, que o app não mostra.
+
+**Decisões**
+- Migração na leitura, sem reescrever os arquivos, exceto no caso sem `orchestra.json`, onde a busca pelo commit roda git e por isso o resultado fica gravado (só a chave nova).
+- Bash sem filtro no revisor Claude, confiando no `WorkspaceGuard`. O Claude roda com as permissões do usuário, como o executor.
+- A linha de idioma aponta para "o texto que o usuário escreveu", porque a tarefa de orquestra vem embrulhada em instruções em inglês.
+
+**Não verificado**
+- Não abri o app: a sidebar real (rolagem com o rodapé fixo, clique em "Ver todos") só foi vista nos snapshots.
+- Orquestra nova pelo app, com o `orchestra` gravado de verdade nas tarefas (só os testes com agentes falsos).
+- Plano do maestro em português com um maestro real (só o prompt mudou; a revisão real foi do review-once).
+- Codex e Gemini revisando em português: a linha de idioma vai para eles também, mas só testei o Claude.
+
+**O que o Breno precisa conferir na tela**
+1. Sidebar > Recentes: notchestra-teste com 18 execuções, sem t1…t5. Em "Todas as execuções", as tarefas da última orquestra aparecem como "notchestra-teste · Orquestra: crie 3 hellos word em 4 linguagens diferente · T2".
+2. Com mais de 8 projetos, "Ver todos (N)" e "Mostrar menos". Janela baixa: role a sidebar até o fim. "Ajustes" fica sozinho embaixo do separador, sem nada de Limites ou Orquestras por baixo.
+3. Nova orquestra pelo app: os cartões e as execuções das tarefas continuam abrindo, e as tarefas novas contam no projeto.
+4. Vereditos novos do Claude: dizem que rodaram o script ou os testes, e o painel Avisos não mostra "comandos negados".
+5. Página Agentes > Claude Code: os argumentos novos (`--disallowedTools`) aparecem e o Testar passa.
+
+**Próximo passo**
+- Breno conferir a lista. Depois, Fase 3.4 (identidade visual).
