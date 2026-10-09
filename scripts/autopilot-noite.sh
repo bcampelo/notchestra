@@ -64,7 +64,7 @@ for n in $(seq "$START" "$END"); do
         --criteria "scripts/build-app.sh compila sem erros" \
         --criteria "O passo $n descrito em $SPEC está implementado por completo, item por item" \
         --criteria "As regras de $SPEC foram seguidas: scripts/dev-agents.json e scripts/autopilot-noite.sh não mudaram, a lógica testável está no NotchestraCore com testes e nenhum passo posterior ao $n foi implementado" \
-        --criteria "Os snapshots do passo existem em $shots nos modos claro e escuro e seguem o MASTER e o canvas citado. Abra os PNGs existentes para conferir. Não rode scripts/snapshots.sh, porque gerar arquivos durante a revisão faz a revisão falhar" \
+        --criteria "Os snapshots do passo existem em $shots nos modos claro e escuro e seguem o MASTER e o canvas citado. Abra os PNGs existentes para conferir. Não rode scripts/snapshots.sh. Na revisão, rode só scripts/test.sh, scripts/build-app.sh e os scripts/check-*.sh. Não rode swift package resolve, update ou clean nem nada que altere arquivos versionados (Package.resolved inclusive), porque qualquer arquivo alterado durante a revisão faz a revisão falhar" \
         --criteria "docs/PROGRESSO.md tem uma entrada para o passo $n com o que o Breno precisa conferir na tela" \
         2>&1 | tee -a "$LOG"
     status=${PIPESTATUS[0]}
