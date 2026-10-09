@@ -24,6 +24,7 @@ Passos 8 a 10 do `scripts/autopilot-noite.sh`, depois dos passos 1 a 7 do prompt
 - `routing.json` continua valendo como lista de permissão e ordem de preferência. O perfil decide entre os permitidos.
 - Testes cobrindo filtro por nível, escolha por custo, desempate, rebaixamento pelo histórico e o revisor.
 - Robustez da revisão. Hoje um revisor que só roda o build pode reescrever um arquivo de lock (como o Package.resolved) e a revisão inteira falha, mesmo aprovada. A lista de caminhos ignorados (`ignoredPaths`) passa a aceitar arquivos, não só pastas, e o padrão inclui `Package.resolved`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` e `Podfile.lock`. Mudança do revisor só em caminho ignorado não reprova a revisão; aparece como aviso. Testes com o fake-reviewer.sh.
+- Erro passageiro do agente. Quando o executor ou o revisor sai com erro de serviço do próprio CLI (por exemplo "dispatch failure", "Internal error", "rate limit", "overloaded", conexão caída), o review-loop espera 1 minuto e repete a mesma chamada, até 2 vezes, sem contar rodada nova. Os padrões de erro ficam numa lista no núcleo, com testes usando os agentes falsos.
 
 ## Passo 9 · Custo estimado e real
 
