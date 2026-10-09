@@ -86,7 +86,7 @@ struct OrchestraHeaderView: View {
         }
     }
 
-    /// "Kiro T3 · Claude T5": who works now.
+    /// "Kiro · Opus T3 · Claude · Sonnet revisando T4": who works now, and on what.
     @ViewBuilder
     private var running: some View {
         let tasks = state.runningTasks
@@ -97,7 +97,7 @@ struct OrchestraHeaderView: View {
                     let agent = progress.activeAgent ?? progress.executor ?? task.executor ?? ""
                     HStack(spacing: 5) {
                         AgentLED(color: Color(agentId: agent, catalog: catalog), isOn: true, size: 7)
-                        Text("\(agentName(agent)) \(task.id.uppercased())")
+                        Text(state.workingLabel(for: task.id, agentName: agentName) ?? "\(agentName(agent)) \(task.id.uppercased())")
                             .lineLimit(1)
                     }
                     .help("\(task.id.uppercased()) · \(task.title)")
