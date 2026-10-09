@@ -15,11 +15,13 @@ public struct RunRecord: Codable, Sendable, Equatable {
     public var rounds: Int
     public var branch: String?
     public var baseCommit: String?
+    /// Set when the run is a task of an orchestra. Older runs get it on read (`RunStore.record`).
+    public var orchestra: RunOrigin?
 
     public init(
         runId: String, workflow: String, config: ReviewLoopConfig, startedAt: Date,
         finishedAt: Date? = nil, outcome: RunOutcome? = nil, detail: String? = nil,
-        rounds: Int = 0, branch: String? = nil, baseCommit: String? = nil
+        rounds: Int = 0, branch: String? = nil, baseCommit: String? = nil, orchestra: RunOrigin? = nil
     ) {
         self.runId = runId
         self.workflow = workflow
@@ -31,13 +33,20 @@ public struct RunRecord: Codable, Sendable, Equatable {
         self.rounds = rounds
         self.branch = branch
         self.baseCommit = baseCommit
+        self.orchestra = orchestra
     }
 }
 
 extension RunRecord {
+    /// Project the run belongs to: the orchestra's project for an orchestra task (whose own folder
+    /// is a worktree), the working directory otherwise.
+    public var projectPath: String {
+        orchestra?.projectPath ?? config.workingDirectory
+    }
+
     /// Folder name of the project ("notchestra-teste").
     public var projectName: String {
-        URL(fileURLWithPath: config.workingDirectory).lastPathComponent
+        URL(fileURLWithPath: projectPath).lastPathComponent
     }
 
     /// Not closed yet: running now (here or in another process) or interrupted (app or CLI killed).

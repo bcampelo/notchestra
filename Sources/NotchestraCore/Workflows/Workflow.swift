@@ -15,14 +15,18 @@ public struct RunContext: Sendable {
     public let store: RunStore?
     /// Tool folders the reviewer guard skips and the checkpoints do not commit.
     public let ignoredPaths: IgnoredPaths
+    /// Orchestra task this run belongs to, stored in `run.json`. Nil for a run of its own.
+    public let origin: RunOrigin?
 
     public init(
         runId: String = RunStore.makeRunId(),
         agents: AgentCatalog,
         runner: AgentRunner = AgentRunner(),
         store: RunStore? = RunStore(),
-        ignoredPaths: IgnoredPaths = .standard
+        ignoredPaths: IgnoredPaths = .standard,
+        origin: RunOrigin? = nil
     ) {
+        self.origin = origin
         self.runId = runId
         self.agents = agents
         self.runner = runner

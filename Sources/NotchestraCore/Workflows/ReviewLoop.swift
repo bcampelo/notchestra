@@ -71,7 +71,9 @@ private final class Execution: Sendable {
         if config.gitCheckpoints { try await checkRepository(git, path: directory.path) }
         try Task.checkCancellation()
 
-        var record = RunRecord(runId: runId, workflow: ReviewLoop.name, config: resolvedConfig, startedAt: Date())
+        var record = RunRecord(
+            runId: runId, workflow: ReviewLoop.name, config: resolvedConfig, startedAt: Date(), orchestra: context.origin
+        )
         try store?.save(record)
         try sink.emit(.runStarted(runId: runId, workflow: ReviewLoop.name))
 

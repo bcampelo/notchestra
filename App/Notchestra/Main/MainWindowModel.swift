@@ -139,11 +139,20 @@ final class MainWindowModel {
 
     var runningRuns: [RunRecord] { records.filter { status(of: $0) == .running } }
 
+    /// Second line of a run in the list: the project and, for an orchestra task, the orchestra and the
+    /// task ("notchestra-teste · Orquestra: crie 3 hellos · T2").
+    func origin(of record: RunRecord) -> String {
+        guard let origin = record.orchestra else { return record.projectName }
+        let request = orchestras.records.first { $0.orchestraId == origin.orchestraId }?.requestSummary
+        let orchestra = request.map { "Orquestra: \($0)" } ?? "Orquestra"
+        return "\(record.projectName) · \(orchestra) · \(origin.taskId.uppercased())"
+    }
+
     var listedRuns: [RunRecord] {
         switch sidebarSelection {
         case .running: runningRuns
         case .all, nil: records
-        case .project(let path): records.filter { $0.config.workingDirectory == path }
+        case .project(let path): records.filter { $0.projectPath == path }
         case .agents, .session, .newSession, .orchestras: []
         }
     }

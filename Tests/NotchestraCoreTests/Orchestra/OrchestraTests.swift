@@ -172,6 +172,9 @@ extension Array where Element == OrchestraEvent {
             #expect(record.branch == "notchestra/orq-o1-\(task)")
             #expect(record.outcome == .approved)
             #expect(record.config.task.contains("Request: Make three files"))
+            // It belongs to the project, not to its worktree.
+            #expect(record.orchestra == RunOrigin(orchestraId: "o1", taskId: task, projectPath: f.repo.url.path))
+            #expect(record.projectPath == f.repo.url.path)
         }
     }
 

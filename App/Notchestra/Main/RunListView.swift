@@ -15,6 +15,7 @@ struct RunListView: View {
                         record: record,
                         status: model.status(of: record),
                         rounds: model.rounds(of: record),
+                        origin: model.origin(of: record),
                         agentName: model.run.agentName
                     )
                     .tag(record.runId)
@@ -65,6 +66,8 @@ struct RunRow: View {
     let record: RunRecord
     let status: RunHistory.Status
     let rounds: Int
+    /// Project, plus orchestra and task for an orchestra task.
+    let origin: String
     let agentName: (String) -> String
 
     var body: some View {
@@ -84,7 +87,7 @@ struct RunRow: View {
                             .monospacedDigit()
                     }
                 }
-                Text(record.projectName)
+                Text(origin)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -101,6 +104,6 @@ struct RunRow: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(record.taskSummary), \(record.projectName), \(status.title)")
+        .accessibilityLabel("\(record.taskSummary), \(origin), \(status.title)")
     }
 }

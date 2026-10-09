@@ -13,12 +13,13 @@ public enum RunHistory {
         public var id: String { path }
     }
 
-    /// Groups runs by project folder, the project with the most recent run first.
+    /// Groups runs by project folder, the project with the most recent run first. Orchestra tasks count
+    /// in the orchestra's project, not in their worktree.
     public static func groupByProject(_ records: [RunRecord]) -> [ProjectGroup] {
         var order: [String] = []
         var byPath: [String: [RunRecord]] = [:]
         for record in records.sorted(by: newestFirst) {
-            let path = record.config.workingDirectory
+            let path = record.projectPath
             if byPath[path] == nil { order.append(path) }
             byPath[path, default: []].append(record)
         }

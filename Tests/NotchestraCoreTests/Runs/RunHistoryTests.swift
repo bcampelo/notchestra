@@ -58,4 +58,15 @@ import Testing
         let activity = try #require(store.lastActivity(runId: "a"))
         #expect(abs(activity.timeIntervalSinceNow) < 60)
     }
+
+    @Test func orchestraTasksCountInTheirProjectNotTheirWorktree() {
+        var t1 = record("1", "/support/worktrees/o1/t1", minutes: 2)
+        t1.orchestra = RunOrigin(orchestraId: "o1", taskId: "t1", projectPath: "/p/teste")
+        var t2 = record("2", "/support/worktrees/o1/t2", minutes: 3)
+        t2.orchestra = RunOrigin(orchestraId: "o1", taskId: "t2", projectPath: "/p/teste")
+        let groups = RunHistory.groupByProject([record("0", "/p/teste", minutes: 1), t1, t2])
+        #expect(groups.map(\.path) == ["/p/teste"])
+        #expect(groups[0].name == "teste")
+        #expect(groups[0].runs.map(\.runId) == ["2", "1", "0"])
+    }
 }

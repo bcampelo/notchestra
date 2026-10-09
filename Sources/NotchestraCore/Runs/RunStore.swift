@@ -8,9 +8,16 @@ import Foundation
 /// ```
 public struct RunStore: Sendable {
     public let root: URL
+    /// Orchestras, read to recover `RunRecord.orchestra` of task runs recorded before the field existed.
+    public let orchestras: OrchestraStore
 
-    public init(root: URL = NotchestraPaths.runs) {
+    /// - Parameter orchestras: by default the `orchestras` folder next to `root` (both live in
+    ///   Application Support).
+    public init(root: URL = NotchestraPaths.runs, orchestras: URL? = nil) {
         self.root = root
+        self.orchestras = OrchestraStore(
+            root: orchestras ?? root.deletingLastPathComponent().appendingPathComponent("orchestras", isDirectory: true)
+        )
     }
 
     // MARK: Run ids
@@ -75,7 +82,12 @@ public struct RunStore: Sendable {
 
     public func record(runId: String) throws -> RunRecord {
         let data = try Data(contentsOf: directory(for: runId).appendingPathComponent("run.json"))
-        return try Self.decoder().decode(RunRecord.self, from: data)
+        var record = try Self.decoder().decode(RunRecord.self, from: data)
+        // Migration on read: the file on disk is left as it is.
+        if record.orchestra == nil {
+            record.orchestra = RunOrigin.recovered(for: record, orchestras: orchestras)
+        }
+        return record
     }
 
     public func events(runId: String) throws -> [StoredEvent] {
@@ -143,7 +155,33 @@ public struct RunStore: Sendable {
     /// All readable runs, newest first. Folders without a valid `run.json` are skipped.
     public func list() -> [RunRecord] {
         let ids = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        return ids.sorted(by: >).compactMap { try? record(runId: $0) }
+        return recoverOrphanTasks(ids.sorted(by: >).compactMap { try? record(runId: $0) })
+    }
+
+    /// Migration of orchestra task runs recorded before `RunRecord.orchestra` whose `orchestra.json` is
+    /// gone: the project is the one, among the projects of the other runs (newest first), that has the
+    /// run's base commit. The origin found is written to `run.json` of closed runs (only the new key;
+    /// nothing else changes), so it is not searched again.
+    private func recoverOrphanTasks(_ records: [RunRecord]) -> [RunRecord] {
+        guard records.contains(where: { $0.orchestra == nil && RunOrigin.taskOf($0) != nil }) else { return records }
+        var candidates: [String] = []
+        for record in records where record.orchestra != nil || RunOrigin.taskOf(record) == nil {
+            if !candidates.contains(record.projectPath) { candidates.append(record.projectPath) }
+        }
+        var projectOfCommit: [String: String?] = [:]
+        return records.map { record in
+            guard record.orchestra == nil, RunOrigin.taskOf(record) != nil, let commit = record.baseCommit else { return record }
+            var recovered = record
+            recovered.orchestra = RunOrigin.recovered(for: record, candidates: candidates) { project, commit in
+                if let known = projectOfCommit[commit] { return known == project }
+                guard RunOrigin.gitHasCommit(project: project, commit: commit) else { return false }
+                projectOfCommit[commit] = project
+                return true
+            }
+            if recovered.orchestra == nil { projectOfCommit[commit] = .some(nil) }
+            if recovered.orchestra != nil, !recovered.isOpen { try? save(recovered) }
+            return recovered
+        }
     }
 
     /// Waits until `run.json` is closed (`finishedAt` set), for example after cancelling a run while the
