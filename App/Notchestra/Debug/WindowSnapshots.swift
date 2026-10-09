@@ -327,6 +327,21 @@ enum WindowSnapshots {
                 model.composer.mode = .orchestra
                 model.compose()
             },
+            // Plan ready: editable cards with the router's reason, Aprovar plano.
+            Screen(name: "07-plano-para-aprovar", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            Screen(name: "08-plano-editando-tarefa", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanSelection = "t3"
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            // A task failed: the decision with the three choices, the rest of the score below.
+            Screen(name: "09-partitura-decisao", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .decision)
+                model.showOrchestra(DemoOrchestra.failedId)
+            },
             Screen(name: "06-orquestras-vazia", playsLive: false) { model in
                 DemoOrchestra.configure(model)
                 model.orchestras.setDemo(records: [], states: [:], live: nil)
@@ -406,6 +421,7 @@ enum WindowSnapshots {
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
+        if set == "fase-4" { renderOrchestraIsland(to: directory) }
         for screen in list where filter.map({ screen.name.contains($0) }) ?? true {
             for dark in [false, true] {
                 let run = RunViewModel(store: fixture.store)
@@ -424,6 +440,41 @@ enum WindowSnapshots {
                 } else {
                     capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url)
                 }
+            }
+        }
+    }
+
+    /// The orchestra in the island: plan ready, a decision, progress (compact and hover) and the result.
+    private static func renderOrchestraIsland(to directory: URL) {
+        let now = Date()
+        let done = DemoOrchestra.finished(now: now)
+        IslandRendering.isSnapshot = true
+        defer { IslandRendering.isSnapshot = false }
+        let cases: [(String, OrchestraState, IslandMode)] = [
+            ("10-ilha-plano-pronto", DemoOrchestra.awaitingApproval(now: now), .orchestraApproval),
+            ("11-ilha-decisao", DemoOrchestra.failed(now: now), .orchestraApproval),
+            ("12-ilha-progresso", DemoOrchestra.running(now: now), .orchestraCompact),
+            ("13-ilha-progresso-hover", DemoOrchestra.running(now: now), .orchestraExpanded),
+            ("14-ilha-resultado", done, .orchestraResult),
+        ]
+        for (label, state, mode) in cases {
+            for (suffix, hasNotch, scheme) in [("notch", true, ColorScheme.dark), ("flutuante-claro", false, .light), ("flutuante-escuro", false, .dark)] {
+                let viewModel = RunViewModel()
+                viewModel.setCatalog(DemoOrchestra.catalog)
+                viewModel.setOrchestra(state)
+                let presentation = IslandPresentation()
+                presentation.mode = mode
+                presentation.hasNotch = hasNotch
+                let view = IslandExpandedView(viewModel: viewModel, presentation: presentation)
+                    .padding(15)
+                    .background(hasNotch ? AnyShapeStyle(Color.black) : AnyShapeStyle(scheme == .dark ? Color(white: 0.17) : Color(white: 0.93)))
+                    .environment(\.colorScheme, scheme)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+                else { continue }
+                try? png.write(to: directory.appendingPathComponent("\(label)-\(suffix).png"))
             }
         }
     }

@@ -29,7 +29,15 @@ struct OrchestraDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let score = state.score, !score.tasks.isEmpty {
+        if isLive, let request = state.pendingPlanApproval {
+            ScoreApprovalView(model: model, state: state, request: request)
+        } else if let score = state.score, !score.tasks.isEmpty {
+            if isLive {
+                let decisions = state.pendingApprovals.filter { $0.kind != .planApproval }
+                OrchestraDecisionsPanel(requests: decisions) { request, option in
+                    orchestras.respond(to: request, option: option, channel: "window")
+                }
+            }
             if !score.summary.isEmpty {
                 Text(score.summary)
                     .font(.callout)

@@ -77,6 +77,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // (the notch panel) is handling the click does nothing.
         viewModel.onOpenWindow = { [opener] route in Task { opener.open(route) } }
         shortcuts.onPress = { [opener] in opener.open() }
+        orchestras.onEvent = { [viewModel, notifier, mainModel] event, state in
+            viewModel.setOrchestra(state)
+            if case .finished = event {
+                notifier.notify(orchestra: state)
+                Task { await mainModel.refresh() }
+            }
+            if case .approvalRequested(let request) = event { notifier.notify(approval: request, state: state) }
+        }
+        viewModel.onApproveOrchestraPlan = { [orchestras] in orchestras.approvePlan(nil, channel: "island") }
+        viewModel.onRespondOrchestra = { [orchestras] request, option in orchestras.respond(to: request, option: option, channel: "island") }
         shortcuts.activate()
         usage.catalogProvider = { [weak viewModel] in viewModel?.catalog }
         claudeLimits.onChange = { [usage] in usage.refreshAll() }

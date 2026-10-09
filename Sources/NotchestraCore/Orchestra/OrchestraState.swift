@@ -288,4 +288,41 @@ public struct OrchestraState: Sendable, Equatable {
         change(&plan.tasks[index])
         score = plan
     }
+
+    // MARK: Island
+
+    /// One line for the island: "Orquestra 4/7 · Kiro T3 · Claude T5" while tasks run, the phase
+    /// otherwise. `agentName` gives display names.
+    public func islandLine(agentName: (String) -> String) -> String {
+        switch phase {
+        case .idle, .planning: return "Maestro planejando"
+        case .awaitingApproval: return islandApprovalTitle ?? "Plano pronto"
+        case .reviewing: return "Orquestra \(progress.done)/\(progress.total) · revisão final"
+        case .finished: return "Orquestra \(progress.done)/\(progress.total)"
+        case .running:
+            var parts = ["Orquestra \(progress.done)/\(progress.total)"]
+            for task in runningTasks {
+                let item = progress(of: task.id)
+                guard let agent = item.activeAgent ?? item.executor else { continue }
+                parts.append("\(agentName(agent)) \(task.id.uppercased())")
+            }
+            if isPaused { parts.append("pausada") }
+            return parts.joined(separator: " · ")
+        }
+    }
+
+    /// Title of the oldest open decision: "Plano pronto · 7 tarefas", "T2 precisa de decisão",
+    /// "Revisão final reprovou". Nil when nothing waits.
+    public var islandApprovalTitle: String? {
+        guard let request = pendingApprovals.first else { return nil }
+        switch request.kind {
+        case .planApproval:
+            let count = score?.tasks.count ?? 0
+            return "Plano pronto · \(count) \(count == 1 ? "tarefa" : "tarefas")"
+        case .taskFailed:
+            return "\((request.context["taskId"] ?? "Tarefa").uppercased()) precisa de decisão"
+        case .finalReviewRejected:
+            return "Revisão final reprovou"
+        }
+    }
 }

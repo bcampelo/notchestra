@@ -42,6 +42,36 @@ final class RunNotifier: NSObject {
     }
 }
 
+extension RunNotifier {
+    /// End of an orchestra.
+    func notify(orchestra state: OrchestraState) {
+        guard let outcome = state.outcome, let id = state.orchestraId else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Orquestra · \(outcome.title)"
+        content.body = "\(state.progress.done)/\(state.progress.total) tarefas · \(state.request)"
+        content.sound = outcome == .cancelled || outcome == .planCancelled ? nil : .default
+        content.threadIdentifier = "orchestras"
+        post(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    /// A decision the orchestra waits for (the island shows it too).
+    func notify(approval request: ApprovalRequest, state: OrchestraState) {
+        let content = UNMutableNotificationContent()
+        content.title = state.islandApprovalTitle ?? "A orquestra precisa de você"
+        content.body = request.kind == .planApproval ? state.request : request.detail
+        content.sound = .default
+        content.threadIdentifier = "orchestras"
+        post(UNNotificationRequest(identifier: request.id, content: content, trigger: nil))
+    }
+
+    private func post(_ request: UNNotificationRequest) {
+        let center = UNUserNotificationCenter.current()
+        Task {
+            try? await center.add(request)
+        }
+    }
+}
+
 extension RunNotifier: UNUserNotificationCenterDelegate {
     /// Menu bar apps count as active, so ask for the banner explicitly.
     nonisolated func userNotificationCenter(

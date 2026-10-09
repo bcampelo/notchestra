@@ -16,6 +16,24 @@ extension View {
     }
 }
 
+/// `ImageRenderer` (island snapshots) cannot draw AppKit views; the click overlay is left out then.
+@MainActor
+enum IslandRendering {
+    static var isSnapshot = false
+}
+
+extension View {
+    /// Same first-click handling, opening the orchestra the island shows.
+    func opensOrchestraOnClick(_ viewModel: RunViewModel) -> some View {
+        overlay {
+            if !IslandRendering.isSnapshot { IslandClickArea { viewModel.openOrchestraInWindow() } }
+        }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Abre a orquestra na janela do Notchestra")
+            .accessibilityAction { viewModel.openOrchestraInWindow() }
+    }
+}
+
 private struct IslandClickArea: NSViewRepresentable {
     let action: () -> Void
 

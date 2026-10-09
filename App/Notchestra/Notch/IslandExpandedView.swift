@@ -35,6 +35,21 @@ struct IslandExpandedView: View {
                     .frame(width: 300, alignment: .leading)
                     .transition(.blurReplace)
             }
+        case .orchestraApproval, .orchestraExpanded, .orchestraResult:
+            IslandOrchestraView(viewModel: viewModel, mode: presentation.mode)
+                .frame(width: 360, alignment: .leading)
+                .transition(.blurReplace)
+        case .orchestraCompact:
+            HStack(spacing: 8) {
+                IslandOrchestraCompactLeading(viewModel: viewModel)
+                Text(viewModel.orchestra?.islandLine(agentName: viewModel.agentName) ?? "")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(.horizontal, 4)
+            .transition(.blurReplace)
         case .expanded, .hidden:
             RunDetailsView(viewModel: viewModel)
                 .frame(width: 340, alignment: .leading)

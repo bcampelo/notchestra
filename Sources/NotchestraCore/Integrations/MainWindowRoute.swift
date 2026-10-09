@@ -7,6 +7,8 @@ public enum MainWindowRoute: Sendable, Equatable {
     case composer
     /// Bring the window forward as it is.
     case current
+    /// Select this orchestra and show its score.
+    case orchestra(String)
 
     /// Clicking the island opens the run it is showing.
     public static func islandClick(state: RunState) -> MainWindowRoute {

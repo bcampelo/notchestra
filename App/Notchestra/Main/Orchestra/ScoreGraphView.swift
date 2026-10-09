@@ -6,10 +6,10 @@ import SwiftUI
 struct ScoreGraphView<Card: View>: View {
     let score: Score
     let state: OrchestraState?
+    var cardHeight: CGFloat = 150
     @ViewBuilder let card: (ScoreTask) -> Card
 
     static var cardWidth: CGFloat { 224 }
-    static var cardHeight: CGFloat { 150 }
     static var columnGap: CGFloat { 44 }
     static var rowGap: CGFloat { 16 }
 
@@ -19,14 +19,14 @@ struct ScoreGraphView<Card: View>: View {
         let layout = layout
         let size = CGSize(
             width: CGFloat(layout.columns.count) * (Self.cardWidth + Self.columnGap) - Self.columnGap,
-            height: CGFloat(layout.rows) * (Self.cardHeight + Self.rowGap) - Self.rowGap
+            height: CGFloat(layout.rows) * (cardHeight + Self.rowGap) - Self.rowGap
         )
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 for edge in layout.edges {
                     guard let from = layout.positions[edge.from], let to = layout.positions[edge.to] else { continue }
-                    let start = CGPoint(x: origin(from).x + Self.cardWidth, y: origin(from).y + Self.cardHeight / 2)
-                    let end = CGPoint(x: origin(to).x, y: origin(to).y + Self.cardHeight / 2)
+                    let start = CGPoint(x: origin(from).x + Self.cardWidth, y: origin(from).y + cardHeight / 2)
+                    let end = CGPoint(x: origin(to).x, y: origin(to).y + cardHeight / 2)
                     var path = Path()
                     path.move(to: start)
                     let bend = max(24, (end.x - start.x) / 2)
@@ -43,7 +43,7 @@ struct ScoreGraphView<Card: View>: View {
             ForEach(score.tasks) { task in
                 if let position = layout.positions[task.id] {
                     card(task)
-                        .frame(width: Self.cardWidth, height: Self.cardHeight)
+                        .frame(width: Self.cardWidth, height: cardHeight)
                         .offset(x: origin(position).x, y: origin(position).y)
                 }
             }
@@ -54,7 +54,7 @@ struct ScoreGraphView<Card: View>: View {
     private func origin(_ position: ScoreLayout.Position) -> CGPoint {
         CGPoint(
             x: CGFloat(position.column) * (Self.cardWidth + Self.columnGap),
-            y: CGFloat(position.row) * (Self.cardHeight + Self.rowGap)
+            y: CGFloat(position.row) * (cardHeight + Self.rowGap)
         )
     }
 }

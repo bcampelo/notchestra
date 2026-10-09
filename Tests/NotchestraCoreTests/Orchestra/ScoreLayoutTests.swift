@@ -63,3 +63,49 @@ import Testing
         #expect(draft.makeConfig(composer: composer, project: project(.clean), maestro: nil, routingError: nil, orchestraInProgress: false) == nil)
     }
 }
+
+@Suite struct OrchestraIslandTests {
+    private func orchestra(_ build: (inout OrchestraState) -> Void) -> OrchestraState {
+        var state = OrchestraState()
+        state.apply(.started(orchestraId: "o", request: "r", directory: "/p"))
+        build(&state)
+        return state
+    }
+
+    private let plan = Score(request: "r", tasks: [
+        ScoreTask(id: "t1", title: "A", executor: "kiro", reviewer: "claude"),
+        ScoreTask(id: "t2", title: "B", executor: "gemini", reviewer: "claude"),
+        ScoreTask(id: "t3", title: "C", dependsOn: ["t1"], executor: "kiro", reviewer: "claude"),
+    ])
+
+    @Test func decisionsWinThenRunThenOrchestra() {
+        let waiting = orchestra {
+            $0.apply(.planReady(plan))
+            $0.apply(.approvalRequested(OrchestraApprovals.plan(orchestraId: "o", score: plan)))
+        }
+        #expect(waiting.islandApprovalTitle == "Plano pronto · 3 tarefas")
+        #expect(IslandMode.resolve(runMode: .compact, orchestra: waiting, isHovering: false, orchestraResultDismissed: false) == .orchestraApproval)
+
+        let running = orchestra {
+            $0.apply(.planApproved(plan))
+            $0.apply(.taskStarted(taskId: "t1", runId: "r1", executor: "kiro", reviewer: "claude", attempt: 1, purpose: .work))
+            $0.apply(.taskStarted(taskId: "t2", runId: "r2", executor: "gemini", reviewer: "claude", attempt: 1, purpose: .work))
+            $0.apply(.taskRun(taskId: "t2", event: .agentStarted(agentId: "claude", role: .reviewer)))
+        }
+        let names = ["kiro": "Kiro", "claude": "Claude", "gemini": "Gemini"]
+        #expect(running.islandLine { names[$0] ?? $0 } == "Orquestra 0/3 · Kiro T1 · Claude T2")
+        #expect(IslandMode.resolve(runMode: .expanded, orchestra: running, isHovering: true, orchestraResultDismissed: false) == .expanded)
+        #expect(IslandMode.resolve(runMode: .hidden, orchestra: running, isHovering: false, orchestraResultDismissed: false) == .orchestraCompact)
+        #expect(IslandMode.resolve(runMode: .limits, orchestra: running, isHovering: true, orchestraResultDismissed: false) == .orchestraExpanded)
+
+        var done = running
+        done.apply(.finished(.completed, detail: nil))
+        #expect(IslandMode.resolve(runMode: .hidden, orchestra: done, isHovering: false, orchestraResultDismissed: false) == .orchestraResult)
+        #expect(IslandMode.resolve(runMode: .hidden, orchestra: done, isHovering: false, orchestraResultDismissed: true) == .hidden)
+        #expect(IslandMode.resolve(runMode: .result, orchestra: nil, isHovering: false, orchestraResultDismissed: false) == .result)
+
+        var failed = running
+        failed.apply(.approvalRequested(OrchestraApprovals.taskFailed(orchestraId: "o", task: plan.tasks[0], detail: "d", canRetry: true)))
+        #expect(failed.islandApprovalTitle == "T1 precisa de decisão")
+    }
+}

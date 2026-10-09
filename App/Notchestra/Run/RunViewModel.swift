@@ -25,7 +25,12 @@ final class RunViewModel {
 
     /// Pointer over the island. Set by `NotchController`.
     var isHovering = false {
-        didSet { if isHovering != oldValue { restartResultTimerIfNeeded() } }
+        didSet {
+            if isHovering != oldValue {
+                restartResultTimerIfNeeded()
+                restartOrchestraTimer()
+            }
+        }
     }
     private(set) var resultDismissed = false
     /// Pointer resting on the hardware notch while no run is on screen. Set by `NotchController`.
@@ -48,7 +53,48 @@ final class RunViewModel {
     }
 
     var islandMode: IslandMode {
-        IslandMode.resolve(state: state, isHovering: isHovering, resultDismissed: resultDismissed, pointerAtNotch: pointerAtNotch)
+        let runMode = IslandMode.resolve(state: state, isHovering: isHovering, resultDismissed: resultDismissed, pointerAtNotch: pointerAtNotch)
+        return IslandMode.resolve(runMode: runMode, orchestra: orchestra, isHovering: isHovering,
+                                  orchestraResultDismissed: orchestraResultDismissed)
+    }
+
+    // MARK: Orchestra
+
+    /// The orchestra this app runs, for the island. Set by `AppDelegate` from `OrchestraModel`.
+    private(set) var orchestra: OrchestraState?
+    private(set) var orchestraResultDismissed = false
+    @ObservationIgnored private var orchestraTimer: Task<Void, Never>?
+    /// Island actions, set by `AppDelegate`.
+    @ObservationIgnored var onApproveOrchestraPlan: (() -> Void)?
+    @ObservationIgnored var onRespondOrchestra: ((ApprovalRequest, String) -> Void)?
+
+    func setOrchestra(_ state: OrchestraState) {
+        let wasFinished = orchestra?.isFinished ?? false
+        if orchestra?.orchestraId != state.orchestraId { orchestraResultDismissed = false }
+        orchestra = state
+        if state.isFinished && !wasFinished { restartOrchestraTimer() }
+    }
+
+    /// Opens the window on the orchestra the island shows.
+    func openOrchestraInWindow() {
+        guard let id = orchestra?.orchestraId else { return }
+        if orchestra?.isFinished == true { dismissOrchestraResult() }
+        onOpenWindow?(.orchestra(id))
+    }
+
+    func dismissOrchestraResult() {
+        orchestraTimer?.cancel()
+        orchestraResultDismissed = true
+    }
+
+    private func restartOrchestraTimer() {
+        orchestraTimer?.cancel()
+        guard orchestra?.isFinished == true, !orchestraResultDismissed, !isHovering else { return }
+        orchestraTimer = Task { [weak self] in
+            try? await Task.sleep(for: IslandMode.resultDuration)
+            guard !Task.isCancelled else { return }
+            self?.orchestraResultDismissed = true
+        }
     }
 
     func agentName(_ id: String) -> String {

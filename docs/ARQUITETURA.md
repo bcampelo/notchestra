@@ -412,6 +412,12 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - Compositor: seletor "Execução simples | Orquestra". No modo orquestra o texto vira "Pedido", critérios e agentes saem, entra o painel "Orquestra" (maestro escolhido pelo roteador, paralelas, rodadas, aprovar sem perguntar) e o botão vira "Planejar". O roteador recebe instalado ou não (`AgentAvailability`) e os limites do `UsageModel`.
 - Snapshots: `scripts/snapshots.sh docs/screens/fase-4 "" fase-4` (`DemoOrchestra`, estados feitos com eventos pelo `OrchestraState` real).
 
+### Aprovação na tela e na ilha (app)
+
+- Modo aprovação (`ScoreApprovalView`, só na orquestra ao vivo com o pedido do plano aberto). A mesma partitura com cartões editáveis (`EditableScoreCard`: tipo, título, executor e revisor em menus com o modelo, o motivo do roteador em português, remover) e o painel da tarefa selecionada (`TaskInspector`: descrição, critérios um por linha, complexidade, dependências). Tudo passa pelo `ScoreEditor` com o `Router` da orquestra, então tipo e complexidade roteiam de novo. Rodapé com o primeiro bloqueio, Adicionar tarefa, Desfazer edições, Recusar e Aprovar plano (⌘↩). Aprovar com edição manda a partitura por `OrchestraControl.submit` e responde `approve` pelo canal `window`.
+- Outras decisões (tarefa que falhou, revisão final) aparecem acima da partitura (`OrchestraDecisionsPanel`) com as opções do pedido.
+- Ilha. `IslandMode` ganhou `orchestraApproval`, `orchestraCompact`, `orchestraExpanded` e `orchestraResult`; `IslandMode.resolve(runMode:orchestra:isHovering:orchestraResultDismissed:)` decide: decisão pendente da orquestra sempre aparece; senão a execução simples na tela ganha; senão a orquestra rodando; senão o resultado dela até sumir (5 s, como o da execução). `OrchestraState.islandLine` ("Orquestra 4/7 · Kiro T3 · Claude T5", com o agente ativo de cada tarefa) e `islandApprovalTitle` ("Plano pronto · 7 tarefas", "T2 precisa de decisão"). Na ilha: plano com Ver e Aprovar (canal `island`, plano como está), tarefa que falhou com Ver, Pular e Outro agente, progresso e resultado; clicar abre a janela na orquestra (`MainWindowRoute.orchestra`). Notificação do sistema para pedidos e para o fim.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`

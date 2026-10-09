@@ -237,6 +237,7 @@ final class MainWindowModel {
         switch route {
         case .run(let runId): show(runId: runId)
         case .composer: compose()
+        case .orchestra(let id): showOrchestra(id)
         case .current: break
         }
     }

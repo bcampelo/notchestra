@@ -75,7 +75,7 @@ extension OrchestraState {
         case .idle: "Começando"
         case .planning: "Maestro planejando"
         case .awaitingApproval: "Plano pronto"
-        case .running: isPaused ? "Pausada" : "Rodando"
+        case .running: hasDecision ? "Precisa de decisão" : (isPaused ? "Pausada" : "Rodando")
         case .reviewing(let wave): wave == 0 ? "Revisão final" : "Revisão final · onda \(wave)"
         case .finished(let outcome): outcome.title
         }
@@ -85,7 +85,7 @@ extension OrchestraState {
         switch phase {
         case .idle, .planning: "wand.and.stars"
         case .awaitingApproval: "hand.raised.fill"
-        case .running: isPaused ? "pause.circle.fill" : "circle.dotted.circle.fill"
+        case .running: hasDecision ? "exclamationmark.circle.fill" : (isPaused ? "pause.circle.fill" : "circle.dotted.circle.fill")
         case .reviewing: "checklist"
         case .finished(let outcome): outcome.symbol
         }
@@ -95,10 +95,13 @@ extension OrchestraState {
         switch phase {
         case .idle, .planning, .reviewing: StatusColor.running
         case .awaitingApproval: StatusColor.warning
-        case .running: isPaused ? StatusColor.warning : StatusColor.running
+        case .running: isPaused || hasDecision ? StatusColor.warning : StatusColor.running
         case .finished(let outcome): outcome.color
         }
     }
+
+    /// A failed task or the final review waits for the user.
+    var hasDecision: Bool { !isFinished && pendingApprovals.contains { $0.kind != .planApproval } }
 }
 
 extension OrchestraRecord {

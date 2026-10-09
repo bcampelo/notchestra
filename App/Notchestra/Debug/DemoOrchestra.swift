@@ -212,7 +212,7 @@ enum DemoOrchestra {
 
     // MARK: Model
 
-    enum Variant { case running, approval }
+    enum Variant { case running, approval, decision }
 
     static func configure(_ model: MainWindowModel, variant: Variant = .running, now: Date = Date()) {
         model.run.setCatalog(catalog)
@@ -220,7 +220,7 @@ enum DemoOrchestra {
             runningId: running(now: now), finishedId: finished(now: now), failedId: failed(now: now),
             approvalId: awaitingApproval(now: now),
         ]
-        let shown: [String] = variant == .approval ? [approvalId, finishedId, failedId] : [runningId, finishedId, failedId]
+        let shown: [String] = variant == .approval ? [approvalId, runningId, finishedId, failedId] : [runningId, finishedId, failedId]
         let records = shown.compactMap { id -> OrchestraRecord? in
             guard let state = states[id], let started = state.startedAt else { return nil }
             var record = OrchestraRecord(
@@ -229,7 +229,13 @@ enum DemoOrchestra {
             record.update(from: state)
             return record
         }
-        model.orchestras.setDemo(records: records, states: states, live: variant == .approval ? approvalId : runningId)
+        let live: String = switch variant {
+        case .approval: approvalId
+        case .running: runningId
+        case .decision: failedId
+        }
+        model.orchestras.setDemo(records: records, states: states, live: live, router: Router(policy: .standard, catalog: catalog))
+        model.run.setOrchestra(states[live]!)
     }
 }
 #endif

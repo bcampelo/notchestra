@@ -92,9 +92,9 @@ final class NotchController {
         switch mode {
         case .hidden:
             await notch.hide()
-        case .compact where hasNotch:
+        case .compact where hasNotch, .orchestraCompact where hasNotch:
             await notch.compact(on: screen)
-        case .compact, .expanded, .result, .limits:
+        case .compact, .expanded, .result, .limits, .orchestraApproval, .orchestraCompact, .orchestraExpanded, .orchestraResult:
             // Without a notch the floating island shows the compact layout inside the expanded window.
             await notch.expand(on: screen)
         }

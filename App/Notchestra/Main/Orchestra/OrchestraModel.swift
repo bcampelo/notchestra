@@ -19,8 +19,12 @@ final class OrchestraModel {
     private(set) var hasLoaded = false
     /// The live orchestra was asked to stop and has not finished yet.
     private(set) var isCancelling = false
-    /// Answer sent to the plan request; cleared when the next request arrives.
+    /// Error of the last start or answer; cleared when the next request arrives.
     private(set) var lastError: String?
+    /// Router of the live orchestra, for editing the plan (re-routing after edits).
+    private(set) var router: Router?
+    /// Task selected when the approval screen opens (snapshots).
+    @ObservationIgnored var initialPlanSelection: String?
 
     var selectedId: String? {
         didSet {
@@ -99,6 +103,7 @@ final class OrchestraModel {
         control = OrchestraControl()
         liveId = id
         liveState = OrchestraState()
+        router = Router(policy: policy, catalog: catalog, statuses: statuses)
         isCancelling = false
         lastError = nil
         let orchestra = Orchestra(
@@ -212,8 +217,9 @@ final class OrchestraModel {
     // MARK: Demo
 
     /// Fixed orchestras for snapshots (nothing is read or run). `live` is shown as this app's.
-    func setDemo(records: [OrchestraRecord], states: [String: OrchestraState], live: String?) {
+    func setDemo(records: [OrchestraRecord], states: [String: OrchestraState], live: String?, router: Router? = nil) {
         readsDisk = false
+        self.router = router
         self.records = records
         loaded = states
         liveId = live

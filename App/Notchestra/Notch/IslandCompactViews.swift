@@ -6,6 +6,14 @@ struct IslandCompactLeadingView: View {
     let viewModel: RunViewModel
 
     var body: some View {
+        if viewModel.islandMode == .orchestraCompact {
+            IslandOrchestraCompactLeading(viewModel: viewModel)
+        } else {
+            runBadge
+        }
+    }
+
+    private var runBadge: some View {
         Group {
             if let agent = viewModel.state.activeAgent {
                 AgentBadge(name: viewModel.agentName(agent.id), size: 20, isWorking: true)
@@ -26,6 +34,14 @@ struct IslandCompactTrailingView: View {
     let viewModel: RunViewModel
 
     var body: some View {
+        if viewModel.islandMode == .orchestraCompact {
+            IslandOrchestraCompactTrailing(viewModel: viewModel)
+        } else {
+            roundLabel
+        }
+    }
+
+    private var roundLabel: some View {
         Text(viewModel.state.compactRoundLabel)
             .font(.system(size: 12, weight: .medium))
             .monospacedDigit()
