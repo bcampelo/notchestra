@@ -1,22 +1,25 @@
 import NotchestraCore
 import SwiftUI
 
-/// Top of the stage: the maestro (an amber LED until the mascot exists), its state and last line,
-/// the progress with one pip per task and the wave, and the time.
+/// Top of the stage: the maestro mascot, its state and last line, the progress with one pip per task
+/// and the wave, and the time. The baton beats with the lines the stage receives.
 struct MaestroStripView: View {
     let summary: MaestroSummary
     let maestro: String?
     let elapsed: TimeInterval
+    let pose: MascotPose
+    /// Lines received by the stage so far (`OrchestraStage.lineCount`).
+    var lineCount = 0
 
     @Environment(\.colorScheme) private var scheme
+    @State private var baton = BatonMotion()
 
     var body: some View {
         HStack(alignment: .center, spacing: 18) {
-            // Placeholder for the mascot (Fase 3.4, passo 6).
-            LED(color: moodColor, isOn: summary.mood != .paused, size: 10)
+            MascotView(pose: pose, baton: baton, width: 52)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
-                    SilkLabel(maestro.map { "Maestro · \($0)" } ?? "Maestro", color: Theme.accentText)
+                    SilkLabel(maestro.map { "\(Mascot.name) · \($0)" } ?? Mascot.name, color: Theme.accentText)
                     StatePill(text: moodTitle, color: moodTextColor, glows: summary.mood != .paused)
                 }
                 Text(summary.line)
@@ -67,6 +70,8 @@ struct MaestroStripView: View {
         }
         .overlay(shape.strokeBorder(Theme.accent.opacity(0.22), lineWidth: 1))
         .themeShadow()
+        .onAppear { baton = BatonMotion(lineCount: lineCount) }
+        .onChange(of: lineCount) { _, count in baton.update(lineCount: count, at: Date()) }
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
@@ -83,18 +88,6 @@ struct MaestroStripView: View {
         case .paused: "Pausada"
         case .finalReview: "Revisão final"
         case .finished(let outcome): outcome.title
-        }
-    }
-
-    private var moodColor: Color {
-        switch summary.mood {
-        case .finished(let outcome):
-            switch outcome {
-            case .approved, .completed: Theme.success
-            case .failed, .notApproved: Theme.danger
-            default: Theme.idle
-            }
-        default: Theme.accent
         }
     }
 

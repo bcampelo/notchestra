@@ -64,4 +64,29 @@ import Testing
         #expect(IslandMode.resolve(state: s, isHovering: false, resultDismissed: false) == .result)
         #expect(IslandMode.resolve(state: s, isHovering: false, resultDismissed: true) == .hidden)
     }
+
+    @Test func aResultWithoutApprovalStaysUntilTheUserDecides() {
+        #expect(!IslandMode.resultStays(run: state(running + [.runFinished(.approved)])))
+        #expect(!IslandMode.resultStays(run: state(running + [.runFinished(.cancelled)])))
+        #expect(!IslandMode.resultStays(run: state(running)))
+        #expect(IslandMode.resultStays(run: state(running + [.runFinished(.maxRoundsReached)])))
+        #expect(IslandMode.resultStays(run: state(running + [.runFinished(.reviewerFailed)])))
+        var failed = state(running)
+        failed.fail("git commit failed")
+        #expect(IslandMode.resultStays(run: failed))
+    }
+
+    @Test func anOrchestraResultStaysWhenItFailedOrWasNotApproved() {
+        func ended(_ outcome: OrchestraOutcome) -> OrchestraState {
+            var state = OrchestraState()
+            state.apply(.started(orchestraId: "o", request: "r", directory: "/p"))
+            state.apply(.finished(outcome, detail: nil))
+            return state
+        }
+        #expect(IslandMode.resultStays(orchestra: ended(.failed)))
+        #expect(IslandMode.resultStays(orchestra: ended(.notApproved)))
+        for outcome: OrchestraOutcome in [.approved, .completed, .partial, .cancelled, .planCancelled] {
+            #expect(!IslandMode.resultStays(orchestra: ended(outcome)))
+        }
+    }
 }

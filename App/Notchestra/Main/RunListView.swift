@@ -79,7 +79,7 @@ struct RunListView: View {
                 }
             } else if model.sidebarSelection == .running {
                 ContentUnavailableView {
-                    Label("Nada em andamento", systemImage: "play.circle")
+                    MascotLabel("Nada em andamento")
                 } description: {
                     Text("Execuções que estão rodando aparecem aqui.")
                 } actions: {
@@ -88,7 +88,7 @@ struct RunListView: View {
                 }
             } else {
                 ContentUnavailableView {
-                    Label("Nenhuma execução ainda", systemImage: "clock")
+                    MascotLabel("Nenhuma execução ainda")
                 } description: {
                     Text("O histórico fica em ~/Library/Application Support/Notchestra/runs.")
                 } actions: {

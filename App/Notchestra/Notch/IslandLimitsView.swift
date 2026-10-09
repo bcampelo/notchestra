@@ -7,18 +7,22 @@ struct IslandLimitsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // `Notch.dc.html`, state 6.
             HStack {
-                Text("Limites")
-                    .font(.headline)
+                SilkLabel("Limites agora")
                 Spacer()
                 if !usage.reading.isEmpty {
                     ProgressView().controlSize(.mini)
+                } else {
+                    Text("nada rodando")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Theme.textLabel)
                 }
             }
             if usage.agents.isEmpty {
                 Text("Nenhum agente com limites conhecidos no agents.json.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textTertiary)
             } else {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     VStack(alignment: .leading, spacing: 10) {

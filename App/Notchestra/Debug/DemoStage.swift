@@ -18,6 +18,8 @@ enum DemoStage {
         case decision
         /// Four tasks merged ("Concluídas"), T3 merged a moment ago, T6 and T7 playing.
         case done
+        /// The maestro is still planning: no task on the stage yet.
+        case planning
     }
 
     static func score() -> Score {
@@ -260,6 +262,11 @@ enum DemoStage {
         var b = Builder(score: score, now: now)
         b.add(.started(orchestraId: id, request: score.request, directory: "\(DemoFixtures.home)/site-pessoal"), ago: 18 * 60 + 42)
         b.add(.planningStarted(agentId: "claude-opus"), ago: 18 * 60 + 41)
+        if moment == .planning {
+            b.add(.maestroOutput(line: "Lendo package.json e a pasta src/signup.", stream: .stdout), ago: 18 * 60 + 30)
+            b.add(.maestroOutput(line: "Dividindo o pedido em tarefas que possam tocar em paralelo.", stream: .stdout), ago: 18 * 60 + 20)
+            return (b.state, b.stage)
+        }
         let plan = OrchestraApprovals.plan(orchestraId: id, score: score)
         b.add(.planReady(score), ago: 17 * 60)
         b.add(.approvalRequested(plan), ago: 17 * 60)
@@ -302,6 +309,8 @@ enum DemoStage {
             b.merge("t3", at: now.addingTimeInterval(0.4))
             b.play("t6", startedAgo: 150, reviewing: true, rate: 2)
             b.play("t7", startedAgo: 75, rate: 7)
+        case .planning:
+            break
         }
         return (b.state, b.stage)
     }

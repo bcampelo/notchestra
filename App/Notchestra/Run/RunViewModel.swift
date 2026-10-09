@@ -71,8 +71,44 @@ final class RunViewModel {
     /// Last action of each agent of the orchestra (hover), from `OrchestraModel.stage`.
     private(set) var orchestraStage = OrchestraStage()
 
-    func setOrchestraStage(_ stage: OrchestraStage) {
+    func setOrchestraStage(_ stage: OrchestraStage, at date: Date = Date()) {
         orchestraStage = stage
+        orchestraBaton.update(lineCount: stage.lineCount, at: date)
+    }
+
+    // MARK: Mascot
+
+    /// Baton of the single run: one beat per output line of its agents.
+    private(set) var baton = BatonMotion()
+    /// Baton of the orchestra: beats when the stage receives lines (tasks and maestro).
+    private(set) var orchestraBaton = BatonMotion()
+    /// Lines per second of each agent of the single run, for the island meters.
+    @ObservationIgnored private var lineRates: [String: LineRate] = [:]
+
+    /// Agent of each role in the single run: from run.json, or as they start.
+    func agent(for role: AgentRole) -> String? {
+        if let id = roleAgents[role] { return id }
+        guard let config = detail.record?.config else { return nil }
+        return role == .executor ? config.executor : config.reviewer
+    }
+
+    private var roleAgents: [AgentRole: String] = [:]
+
+    /// Pose of the mascot for what the island shows in `mode`.
+    func mascotPose(for mode: IslandMode) -> MascotPose {
+        MascotPose.of(island: mode, run: state, orchestra: orchestra)
+    }
+
+    func baton(for mode: IslandMode) -> BatonMotion {
+        switch mode {
+        case .orchestraApproval, .orchestraCompact, .orchestraExpanded, .orchestraResult: orchestraBaton
+        default: baton
+        }
+    }
+
+    /// Meter of an agent of the single run at `now` (silent once it has been quiet for a while).
+    func meter(of agentId: String, at now: Date = Date()) -> MeterReading {
+        MeterReading(rate: lineRates[agentId]?.rate(at: now) ?? 0)
     }
 
     func setOrchestra(_ state: OrchestraState) {
@@ -96,7 +132,8 @@ final class RunViewModel {
 
     private func restartOrchestraTimer() {
         orchestraTimer?.cancel()
-        guard orchestra?.isFinished == true, !orchestraResultDismissed, !isHovering else { return }
+        guard let orchestra, orchestra.isFinished, !orchestraResultDismissed, !isHovering,
+              !IslandMode.resultStays(orchestra: orchestra) else { return }
         orchestraTimer = Task { [weak self] in
             try? await Task.sleep(for: IslandMode.resultDuration)
             guard !Task.isCancelled else { return }
@@ -163,11 +200,19 @@ final class RunViewModel {
     func begin(at date: Date = Date()) {
         resultTimer?.cancel()
         resultDismissed = false
+        baton = BatonMotion()
+        lineRates = [:]
+        roleAgents = [:]
         mutate { $0.start(at: date) }
     }
 
     func apply(_ event: RunEvent, at date: Date = Date()) {
         mutate { $0.apply(event, at: date) }
+        if case .agentStarted(let agentId, let role) = event { roleAgents[role] = agentId }
+        if case .agentOutput(let agentId, let line, _, _) = event, !line.trimmingCharacters(in: .whitespaces).isEmpty {
+            baton.record(at: date)
+            lineRates[agentId, default: LineRate()].record(at: date)
+        }
         switch event {
         case .runStarted(let runId, _):
             reloadRecord()
@@ -234,7 +279,8 @@ final class RunViewModel {
     /// The result hides after `IslandMode.resultDuration`, counted again after the pointer leaves.
     private func restartResultTimerIfNeeded() {
         resultTimer?.cancel()
-        guard state.isFinished, !resultDismissed, !isHovering else { return }
+        // A result without approval stays until the user opens or closes it (MASTER).
+        guard state.isFinished, !resultDismissed, !isHovering, !IslandMode.resultStays(run: state) else { return }
         resultTimer = Task { [weak self] in
             try? await Task.sleep(for: IslandMode.resultDuration)
             guard !Task.isCancelled else { return }

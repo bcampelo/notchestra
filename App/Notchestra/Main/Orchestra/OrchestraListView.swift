@@ -21,7 +21,7 @@ struct OrchestraListView: View {
         Group {
             if orchestras.records.isEmpty && orchestras.hasLoaded {
                 ContentUnavailableView {
-                    Label("Nenhuma orquestra ainda", systemImage: "music.quarternote.3")
+                    MascotLabel("Nenhuma orquestra ainda")
                 } description: {
                     Text("Uma orquestra divide um pedido grande em tarefas para vários agentes, em paralelo.")
                 } actions: {
@@ -29,6 +29,7 @@ struct OrchestraListView: View {
                         model.composer.mode = .orchestra
                         model.compose()
                     }
+                    .buttonStyle(.themePrimary)
                 }
             } else {
                 List(orchestras.records, selection: Binding(

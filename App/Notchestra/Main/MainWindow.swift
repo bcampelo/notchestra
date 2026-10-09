@@ -92,7 +92,7 @@ struct DetailColumn: View {
             ProgressView()
         } else {
             ContentUnavailableView {
-                Label("Nenhuma orquestra selecionada", systemImage: "music.quarternote.3")
+                MascotLabel("Nenhuma orquestra selecionada")
             } description: {
                 Text("Escolha uma orquestra na lista ou comece uma nova pelo compositor.")
             } actions: {
@@ -143,7 +143,7 @@ struct DetailColumn: View {
             ProgressView()
         } else {
             ContentUnavailableView {
-                Label("Nenhuma execução selecionada", systemImage: "sidebar.squares.left")
+                MascotLabel("Nenhuma execução selecionada")
             } description: {
                 Text("Escolha uma execução na lista ou comece uma nova.")
             } actions: {

@@ -8,6 +8,11 @@ extension RunState {
         round == 0 ? "iniciando" : "rodada \(round)/\(maxRounds)"
     }
 
+    /// "R2/5" (compact and expanded island, SF Mono).
+    var shortRoundLabel: String {
+        round == 0 ? "R–" : "R\(round)/\(maxRounds)"
+    }
+
     /// "Rodada 2/5" (expanded island).
     var roundLabel: String {
         round == 0 ? "Iniciando" : "Rodada \(round)/\(maxRounds)"

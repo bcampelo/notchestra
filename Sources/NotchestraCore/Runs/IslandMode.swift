@@ -21,6 +21,20 @@ public enum IslandMode: Sendable, Equatable {
     /// How long the result stays before hiding (unless the pointer is over it).
     public static let resultDuration: Duration = .seconds(5)
 
+    /// A result that did not approve (or failed) stays until the user decides (MASTER, "Ilha no
+    /// notch": "sem aprovação, fica até decidir"). Approved and cancelled hide after `resultDuration`.
+    public static func resultStays(run state: RunState) -> Bool {
+        state.tone == .failure
+    }
+
+    /// Same for the orchestra: failed or not approved by the final review stays.
+    public static func resultStays(orchestra state: OrchestraState) -> Bool {
+        switch state.outcome {
+        case .failed, .notApproved: true
+        default: false
+        }
+    }
+
     /// - Parameters:
     ///   - isHovering: pointer over the island.
     ///   - resultDismissed: the result timer fired (or the user dismissed it) for the current run.

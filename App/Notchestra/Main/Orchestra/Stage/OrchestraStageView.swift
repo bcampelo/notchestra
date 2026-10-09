@@ -23,7 +23,8 @@ struct OrchestraStageView: View {
             VStack(alignment: .leading, spacing: 14) {
                 MaestroStripView(
                     summary: MaestroSummary(state: state, stage: stage), maestro: state.maestro,
-                    elapsed: state.elapsed(now: context.date)
+                    elapsed: state.elapsed(now: context.date),
+                    pose: MascotPose.of(orchestra: state), lineCount: stage.lineCount
                 )
                 if isLive {
                     // Task decisions are on their tiles; the final review's stays here.
@@ -40,10 +41,13 @@ struct OrchestraStageView: View {
     @ViewBuilder
     private func grid(_ layout: StageLayout, now: Date) -> some View {
         if layout.tiles.isEmpty {
-            Text(state.isFinished ? "Nenhuma tarefa no palco." : "Nenhuma tarefa ativa agora.")
-                .font(Theme.bodyFont)
-                .foregroundStyle(Theme.textTertiary)
-                .frame(maxWidth: .infinity, minHeight: 120)
+            VStack(spacing: 10) {
+                MascotView(pose: state.isFinished ? MascotPose.of(orchestra: state) : .listening, width: 64)
+                Text(state.isFinished ? "Nenhuma tarefa no palco." : "Nenhuma tarefa ativa agora.")
+                    .font(Theme.bodyFont)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 160)
         } else {
             let columns = StageLayout.columns(width: Double(width))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 12, alignment: .top), count: columns), spacing: 12) {

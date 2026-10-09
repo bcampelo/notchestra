@@ -75,9 +75,9 @@ struct OrchestraDetailView: View {
             .scrollIndicators(.automatic)
             OrchestraResultPanel(state: state)
         } else if state.phase == .planning || state.phase == .idle {
-            DetailPanel(title: "Maestro planejando", tint: Theme.accent) {
-                HStack(spacing: 10) {
-                    LED(color: Theme.accent)
+            DetailPanel(title: "\(Mascot.name) planejando", tint: Theme.accent) {
+                HStack(spacing: 12) {
+                    MascotView(pose: MascotPose.of(orchestra: state), width: 46)
                     Text("Lendo o projeto e dividindo o pedido em tarefas.")
                         .font(Theme.bodyFont)
                         .foregroundStyle(Theme.textSecondary)

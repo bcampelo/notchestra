@@ -20,6 +20,8 @@ enum WindowSnapshots {
         var liveReviewing = false
         /// Uses the demo history with 12 projects and orchestra task runs (`DemoFixtures.make(manyProjects:)`).
         var manyProjects = false
+        /// No run on disk: the empty list with the mascot.
+        var emptyHistory = false
         /// Renders this view instead of the main window (a sheet, which is not part of the window).
         var content: ((MainWindowModel) -> AnyView)?
         let setup: (MainWindowModel) -> Void
@@ -588,6 +590,51 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 3.4, passo 6: the mascot in its five poses, the island in the six states of
+    /// `Notch.dc.html` (plus the orchestra on hover) and the empty states with the mascot.
+    static var mascotScreens: [Screen] {
+        let island = IslandGallery.islandSize
+        var screens = [
+            Screen(name: "35-mascote", size: IslandGallery.mascotSize, playsLive: false, content: { _ in
+                AnyView(MascotGallery().frame(width: IslandGallery.mascotSize.width, height: IslandGallery.mascotSize.height))
+            }) { _ in },
+        ]
+        let states: [(String, IslandGallery.State)] = [
+            ("36-ilha-compacta", .compact), ("37-ilha-expandida", .expanded), ("38-ilha-pedindo-plano", .asking),
+            ("39-ilha-pedindo-tarefa", .askingTask), ("40-ilha-aprovado", .approved), ("41-ilha-sem-aprovacao", .rejected),
+            ("42-ilha-parada-limites", .limits), ("43-ilha-orquestra", .orchestra),
+        ]
+        for (name, state) in states {
+            screens.append(Screen(name: name, size: island, playsLive: false, content: { model in
+                AnyView(IslandGalleryPage(state: state, viewModel: IslandGallery.viewModel(state), usage: model.usage)
+                    .frame(width: island.width, height: island.height))
+            }) { _ in })
+        }
+        let tall = CGSize(width: 1440, height: 900)
+        screens += [
+            Screen(name: "44-lista-vazia", size: tall, playsLive: false, emptyHistory: true) { model in
+                model.sidebarSelection = .all
+            },
+            Screen(name: "45-orquestras-vazia", size: tall, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.orchestras.setDemo(records: [], states: [:], live: nil)
+                model.sidebarSelection = .orchestras
+            },
+            // A finished orchestra on the stage: no tile left, the mascot in bravo.
+            Screen(name: "46-palco-sem-tarefas", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.finishedId)
+                model.orchestras.pickView(.stage, of: DemoOrchestra.finishedId)
+            },
+            // The maestro planning: the mascot conducts above its lines.
+            Screen(name: "47-maestro-planejando", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.planning))
+                model.showOrchestra(DemoStage.id)
+            },
+        ]
+        return screens
+    }
+
     /// A `ClaudeLimitsModel` over a settings.json in the demo folder (the real one is never touched).
     private static func limitsModel(root: URL, name: String, statusLine: String?) -> ClaudeLimitsModel {
         let dir = root.appendingPathComponent("claude-\(name)", isDirectory: true)
@@ -667,7 +714,7 @@ enum WindowSnapshots {
         case "fase-3-2": sessionScreens
         case "fase-3-3": limitsScreens(root: fixture.root)
         case "fase-4": orchestraScreens
-        case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root) + orchestraDesignScreens
+        case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root) + orchestraDesignScreens + mascotScreens
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
@@ -678,7 +725,9 @@ enum WindowSnapshots {
         defer { if let crowded { try? FileManager.default.removeItem(at: crowded.root) } }
         for screen in screens {
             for dark in [false, true] {
-                let run = RunViewModel(store: screen.manyProjects ? crowded!.store : fixture.store)
+                let emptyStore = RunStore(root: fixture.root.appendingPathComponent("empty-runs", isDirectory: true),
+                                          orchestras: fixture.root.appendingPathComponent("empty-orchestras", isDirectory: true))
+                let run = RunViewModel(store: screen.emptyHistory ? emptyStore : screen.manyProjects ? crowded!.store : fixture.store)
                 // The reviewing lines land just before the capture (setup + 1.2 s), so the meter is up.
                 if screen.playsLive {
                     DemoFixtures.playLive(on: run, now: Date().addingTimeInterval(screen.liveReviewing ? 1.2 : 0), reviewing: screen.liveReviewing)

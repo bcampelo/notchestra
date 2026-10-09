@@ -133,10 +133,10 @@ struct UsageAgentRow: View {
     private var island: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Circle().fill(Theme.channel(of: agent)).frame(width: 7, height: 7)
-                    .accessibilityHidden(true)
+                LED(color: Theme.channel(of: agent), size: 6)
                 Text(agent.name)
-                    .font(.callout.weight(.medium))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if isReading && entry?.snapshot == nil {

@@ -1,17 +1,19 @@
 import NotchestraCore
 import SwiftUI
 
-/// Expanded island while running: active agent and role, last output line, last verdict, cancel.
+/// Expanded island while running (`Notch.dc.html`, state 2): the mascot, who works and on what, the
+/// round and the time, the last output line, one channel per agent and the buttons.
 struct RunDetailsView: View {
     let viewModel: RunViewModel
 
     private var state: RunState { viewModel.state }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 header
-                outputLine
+                IslandOutputLine(text: state.lastOutputLine)
+                    .accessibilityLabel("Última saída: \(state.lastOutputLine ?? "nenhuma")")
                 if let last = state.lastVerdict {
                     verdictLine(last)
                 }
@@ -23,89 +25,98 @@ struct RunDetailsView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            if let agent = state.activeAgent {
-                AgentBadge(name: viewModel.agentName(agent.id), isWorking: true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(viewModel.agentName(agent.id))
-                        .font(.headline)
-                    Text(agent.role.workingLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(width: 28, height: 28)
-                Text(state.round == 0 ? "Preparando…" : "Próximo agente…")
-                    .font(.headline)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(state.roundLabel)
-                    .font(.subheadline.weight(.medium))
+        HStack(spacing: 12) {
+            MascotView(pose: viewModel.mascotPose(for: .expanded), baton: viewModel.baton)
+            IslandTitle(title: title, subtitle: viewModel.detail.record?.config.task)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(state.shortRoundLabel)
+                    .font(.system(size: 13, design: .monospaced))
                     .monospacedDigit()
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityLabel(state.roundLabel)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(Formatters.elapsed(state.elapsed(at: context.date)))
-                        .font(.caption)
+                    Text(StageClock.text(state.elapsed(at: context.date)))
+                        .font(.system(size: 11, design: .monospaced))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textLabel)
                 }
             }
+            .fixedSize()
         }
     }
 
-    private var outputLine: some View {
-        Text(state.lastOutputLine ?? "Sem saída ainda")
-            .font(.caption.monospaced())
-            .foregroundStyle(state.lastOutputLine == nil ? .tertiary : .secondary)
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .truncationMode(.tail)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
-            .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityLabel("Última saída: \(state.lastOutputLine ?? "nenhuma")")
+    /// "Claude está revisando", "Kiro está executando".
+    private var title: String {
+        guard let agent = state.activeAgent else {
+            return state.round == 0 ? "Preparando…" : "Próximo agente…"
+        }
+        let verb = agent.role == .reviewer ? "revisando" : "executando"
+        return "\(viewModel.agentName(agent.id)) está \(verb)"
     }
 
     private func verdictLine(_ last: RunState.RoundVerdict) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: last.verdict.approved ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(last.verdict.approved ? Theme.success : Theme.danger)
-            Text("Rodada \(last.round): \(last.verdict.summary)")
-                .font(.callout)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: last.verdict.approved ? "checkmark" : "xmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(last.verdict.approved ? Theme.successText : Theme.dangerText)
+            Text("R\(last.round) · \(last.verdict.summary)")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(last.verdict.summary)
         }
         .accessibilityElement(children: .combine)
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 10) {
+            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                HStack(spacing: 10) {
+                    channel(.executor, now: context.date)
+                    channel(.reviewer, now: context.date)
+                }
+            }
             if state.isCancelling {
                 ProgressView().controlSize(.mini)
                 Text("Cancelando…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textTertiary)
             }
-            Spacer()
+            Button("Abrir") { viewModel.openInWindow() }
+                .islandButton()
+                .help("Abre esta execução na janela do Notchestra")
+                .checkAnchor("island-open")
             Button {
-                viewModel.openInWindow()
-            } label: {
-                Label("Abrir", systemImage: "macwindow")
-            }
-            .controlSize(.small)
-            .help("Abre esta execução na janela do Notchestra")
-            .checkAnchor("island-open")
-            Button(role: .destructive) {
                 viewModel.cancel()
             } label: {
-                Label("Cancelar", systemImage: "stop.fill")
+                Image(systemName: "stop.fill")
             }
-            .controlSize(.small)
+            .islandButton(.danger)
             .disabled(state.isCancelling)
             .help("Para o agente atual e encerra a execução")
+            .accessibilityLabel("Cancelar")
             .checkAnchor("island-cancel")
+        }
+    }
+
+    /// "KIRO" and its meter, in the channel color; dim when it is not its turn.
+    @ViewBuilder
+    private func channel(_ role: AgentRole, now: Date) -> some View {
+        if let id = viewModel.agent(for: role) {
+            let color = Theme.channel(agentId: id, catalog: viewModel.catalog)
+            let isActive = state.activeAgent?.id == id && state.activeAgent?.role == role
+            HStack(spacing: 8) {
+                SilkLabel(viewModel.agentName(id), color: color, size: 9.5)
+                    .lineLimit(1)
+                    .fixedSize()
+                ChannelMeter(reading: isActive ? viewModel.meter(of: id, at: now) : .silent, color: color,
+                             orientation: .horizontal, length: 70, thickness: 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .opacity(isActive ? 1 : 0.6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(viewModel.agentName(id)), \(role.label.lowercased())")
         }
     }
 }

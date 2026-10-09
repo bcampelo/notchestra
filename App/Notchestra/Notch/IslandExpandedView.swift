@@ -2,7 +2,7 @@ import NotchestraCore
 import SwiftUI
 
 /// Content of the expanded island: run details on hover, the result at the end, the limits with no
-/// run, or the compact layout on Macs without a notch.
+/// run, or the compact layout on Macs without a notch. The six states of `Notch.dc.html`.
 struct IslandExpandedView: View {
     let viewModel: RunViewModel
     let presentation: IslandPresentation
@@ -10,6 +10,7 @@ struct IslandExpandedView: View {
 
     var body: some View {
         content
+            .islandOutline(outline, hasNotch: presentation.hasNotch)
             .padding(.top, presentation.hasNotch ? 4 : 0)
             .checkAnchor("island")
             // The notch is drawn black to blend with the hardware; keep text legible in light mode too.
@@ -18,54 +19,75 @@ struct IslandExpandedView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    /// Amber while asking, green approved, red without approval (and while it stays on screen).
+    private var outline: Color? {
+        switch presentation.mode {
+        case .orchestraApproval: Theme.accent
+        case .result:
+            switch viewModel.state.tone {
+            case .success: Theme.success
+            case .failure: Theme.danger
+            default: nil
+            }
+        case .orchestraResult:
+            switch viewModel.orchestra?.outcome {
+            case .approved, .completed: Theme.success
+            case .failed, .notApproved: Theme.danger
+            default: nil
+            }
+        default: nil
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch presentation.mode {
         case .result:
             RunResultView(viewModel: viewModel)
-                .frame(width: 340, alignment: .leading)
-                .opensWindowOnClick(viewModel)
+                .frame(width: 440, alignment: .leading)
                 .transition(.blurReplace)
         case .compact:
-            IslandCompactPill(viewModel: viewModel)
+            IslandCompactPill(viewModel: viewModel, mode: .compact)
                 .transition(.blurReplace)
         case .limits:
             if let usage {
                 IslandLimitsView(usage: usage)
-                    .frame(width: 300, alignment: .leading)
+                    .frame(width: 400, alignment: .leading)
                     .transition(.blurReplace)
             }
         case .orchestraApproval, .orchestraExpanded, .orchestraResult:
             IslandOrchestraView(viewModel: viewModel, mode: presentation.mode)
-                .frame(width: 360, alignment: .leading)
+                .frame(width: presentation.mode == .orchestraApproval ? 480 : 460, alignment: .leading)
                 .transition(.blurReplace)
         case .orchestraCompact:
-            HStack(spacing: 8) {
-                IslandOrchestraCompactLeading(viewModel: viewModel)
+            HStack(spacing: 10) {
+                IslandCompactLeadingView(viewModel: viewModel, mode: .orchestraCompact)
                 Text(viewModel.orchestra?.islandLine(agentName: viewModel.agentName) ?? "")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
+                IslandCompactTrailingView(viewModel: viewModel, mode: .orchestraCompact)
             }
             .padding(.horizontal, 4)
             .transition(.blurReplace)
         case .expanded, .hidden:
             RunDetailsView(viewModel: viewModel)
-                .frame(width: 340, alignment: .leading)
+                .frame(width: 476, alignment: .leading)
                 .transition(.blurReplace)
         }
     }
 }
 
-/// Compact layout used by the floating island (no notch): badge and round in one line.
+/// Compact layout used by the floating island (no notch): mascot, LED, meter and round in one line.
 struct IslandCompactPill: View {
     let viewModel: RunViewModel
+    var mode: IslandMode = .compact
 
     var body: some View {
-        HStack(spacing: 8) {
-            IslandCompactLeadingView(viewModel: viewModel)
-            IslandCompactTrailingView(viewModel: viewModel)
+        HStack(spacing: 10) {
+            IslandCompactLeadingView(viewModel: viewModel, mode: mode)
+            IslandCompactTrailingView(viewModel: viewModel, mode: mode)
         }
         .padding(.horizontal, 4)
     }

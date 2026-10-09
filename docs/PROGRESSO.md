@@ -741,3 +741,38 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - `caffeinate -dims scripts/autopilot-noite.sh 6 10`.
+
+---
+
+## 2026-10-09 · Prompt 09, passo 6: mascote e ilha (Kiro)
+
+**Feito** (`scripts/test.sh` com 583 testes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`MascotTests`, `IslandModeTests`): `Mascot.name = "Maestro"` (constante única), `MascotPose` com os cinco estados do MASTER derivado da execução, da orquestra e do modo da ilha, `BatonMotion` (a batuta bate a cada linha de saída, para depois de 1,2 s quieta, nunca em loop; parada com "Reduzir movimento"), `OrchestraStage.lineCount` e `IslandMode.resultStays` (sem aprovação ou falha fica até decidir).
+- `MascotView` em Shapes do SwiftUI, sem imagem, com olhos, gravata, batuta e contorno de cada estado como no `Notch.dc.html`.
+- Ilha nos seis estados do canvas, com o mascote no lugar do monograma: compacta (mascote + LED do canal, medidor + `R2/3`), expandida ("Claude Code está revisando", tarefa, `R2/3`, tempo, última linha, um canal por agente, Abrir e parar), pedindo autorização (plano ou tarefa da orquestra, contorno âmbar), aprovado (contorno verde, Ver diff, some em 5 s), sem aprovação (contorno vermelho, Fechar e Abrir execução, fica até decidir) e limites ("LIMITES AGORA · nada rodando"). A orquestra compacta mostra mascote, um LED por agente e `4/7`.
+- Mascote na faixa do maestro do Palco (batuta guiada pelas linhas do palco), no painel "Maestro planejando" e nos estados vazios (lista de execuções, orquestras, palco sem tarefas, nada selecionado).
+- Snapshots em `docs/screens/fase-3-4/`, claro e escuro: `35-mascote`, `36` a `43` (ilha: compacta, expandida, pedindo plano e tarefa, aprovado, sem aprovação, limites, orquestra no hover; cada um no notch e flutuante), `44-lista-vazia`, `45-orquestras-vazia`, `46-palco-sem-tarefas`, `47-maestro-planejando`. `01` a `34` regenerados (o palco agora tem o mascote). Comparados com `Notch.dc.html`.
+
+**Decisões**
+- "Pedindo autorização" do canvas mostra um comando do Kiro. Esse pedido não existe no app; a ilha usa o mesmo estado para o plano pronto e a tarefa que precisa de decisão da orquestra.
+- "Mais 1 rodada" (estado 5 do canvas) é função nova e não entrou. Ficaram Fechar e Abrir execução. "Ver diff" abre a execução, onde ficam os arquivos e o diff.
+- Sem execução, ou execução cancelada, o mascote fica em "Ouvindo", parado.
+- Botões da ilha voltaram para os do sistema (`.bordered`, texto âmbar no principal): com o estilo próprio, o `check-integrations` mostrou que o primeiro clique em "Abrir" se perdia, porque o painel da ilha nunca fica key.
+- O contorno colorido é desenhado por dentro da borda da ilha (a sombra externa do canvas cairia fora da janela do notch).
+- As animações de entrada do resultado saíram; movimento é o passo 7.
+
+**Não verificado**
+- Não abri o app de verdade. O contorno no notch físico, o alinhamento com a borda do DynamicNotchKit e a batuta batendo ao vivo só foram vistos em snapshot e no código.
+- "Reduzir movimento" só foi testado no núcleo.
+
+**O que o Breno precisa conferir na tela**
+1. Execução rodando: no notch, mascote e LED na cor do executor à esquerda, medidor e `R1/3` à direita. A batuta bate enquanto o Kiro escreve e para quando ele fica quieto. Com o revisor, olhos em traço e batuta abaixada.
+2. Passar o mouse: título "Claude Code está revisando", tarefa, `R2/3`, tempo, última linha e os dois canais.
+3. Execução reprovada: contorno vermelho, mascote "Desafinou", a ilha não some sozinha. Fechar esconde; Abrir execução abre a janela.
+4. Execução aprovada: contorno verde, mascote "Bravo", some em 5 s.
+5. Orquestra com plano pronto ou tarefa que falhou: contorno âmbar, mascote "Pedindo", Aprovar e Ver funcionam com um clique.
+6. Palco: mascote na faixa do maestro, batuta seguindo a saída dos agentes. Ajustes do Sistema > Acessibilidade > Tela > Reduzir movimento deixa o mascote parado.
+7. Listas vazias e orquestra sem tarefas no palco com o mascote.
+
+**Próximo passo**
+- Passo 7 do prompt 09 (movimento).
