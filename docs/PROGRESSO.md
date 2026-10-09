@@ -469,3 +469,46 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir a lista acima e decidir os dois achados (claude-flow e `__pycache__`). Depois, revisão da Fase 4 e Fase 3.4 (identidade visual, já com a partitura).
+
+---
+
+## 2026-10-08 · Fechamento da Fase 4 (Kiro)
+
+**Feito** (um commit por item; `scripts/test.sh` com 469 testes e `scripts/build-app.sh` verdes a cada passo)
+1. Bytecode do Python (553f89e). `PYTHONDONTWRITEBYTECODE=1` no `environment` de todas as entradas de `examples/agents.json` (é o arquivo que o app copia na primeira abertura). Seu agents.json não foi tocado. Na página Agentes, o campo Ambiente mostra "Sugestão: PYTHONDONTWRITEBYTECODE=1" com "Adicionar" quando falta; o botão só muda o rascunho, o arquivo muda ao Salvar (`AgentEnvironmentSuggestion`).
+2. Pastas de ferramentas (689197f). `IgnoredPaths`, padrão `[".claude-flow/"]`, em `settings.json` (`ignoredPaths`) e em Ajustes > "Pastas de ferramentas dos agentes" (uma por linha, sem curingas, salva ao sair do campo). O `WorkspaceGuard` (revisor e maestro) não confere nem desfaz esses caminhos; o checkpoint da rodada e o commit de conflito usam `git add -A` com exclusão; não contam como sujeira no review-loop, review-once e compositor. 10 testes, inclusive o `fake-reviewer.sh` criando `.claude-flow/x` (aprova, a pasta fica) e o review-loop com executor e revisor criando a pasta (nada dela no branch). O `fake-executor.sh` ganhou `FAKE_SIDE_EFFECT`.
+3. "Falhou no último teste" (e4a40cf). `AgentCheckLog` em `agent-checks.json`: o Testar da página Agentes e o `notchestra agents check` gravam o resultado com uma impressão digital da definição (editar o agente descarta o resultado). O compositor e o `notchestra orchestrate` passam `failedLastCheck` ao roteador.
+4. Telas (6745799, 912e18b, 05d9a2c).
+   a. Ilha com o ponteiro em cima: "Orquestra 4/7" fixo e os agentes truncados numa linha só; as linhas de baixo continuam listando cada tarefa.
+   b. `DemoOrchestra` passa pelo roteador de verdade (política padrão, Codex não instalado). T1 agora é Kiro · Sonnet revisado por Gemini · Pro, e os motivos dos cartões são os do roteador.
+   c. Cabeçalho da partitura e ilha dizem quem revisa: "Kiro · Opus T3 · Claude · Sonnet revisando T4" (`OrchestraState.workingLabel`). Snapshots de `docs/screens/fase-4/` regenerados.
+
+**Orquestra real em ~/Projetos/notchestra-teste** (`20261008-215100-aa2a`, "Criar slug.py com slugify(texto) e testes unittest")
+- CLI sem `--auto-approve`: o plano foi aprovado respondendo "1" no terminal. Maestro e revisão final `claude-opus`.
+- `--agents examples/agents.json`, porque o seu agents.json só tem kiro, claude, codex e gemini (sem `claude-opus` nem as variantes). `--routing /tmp/routing-fase4.json` para garantir um revisor Claude: t1 `gemini-flash → claude-sonnet`, t2 `kiro-haiku → gemini-pro`.
+- Terminou `approved`: as duas tarefas aprovadas na rodada 1 e a revisão final do claude-opus aprovou (nas duas orquestras anteriores, falhou por `.claude-flow/`). 15 testes passam no branch.
+- Branch `notchestra/orq-20261008-215100-aa2a` só com README.md, slug.py e test_slug.py; nenhum commit desde a base tem `__pycache__`, `.pyc` ou `.claude-flow`. Um merge por tarefa.
+- Checkout do notchestra-teste igual ao de antes (branch `notchestra/20261008-130847-bae8`, `hello.py` e `.claude-flow/` não rastreados, HEAD e main em 48a3ef1). Worktrees removidos.
+- O claude-sonnet teve um comando recusado (aviso `permissionDenied`: `git diff …; python3 -c …` composto, fora do `--allowedTools`). Não afetou o veredito.
+
+**Decisões**
+- A lista de ignorados vale também para o compositor, para `.claude-flow/` sozinho não bloquear "Iniciar" por pasta suja.
+- Sem curingas na lista: entradas são comparadas literalmente e viram pathspecs `:(top,exclude,glob)**/<nome>/**`.
+- O resultado do teste é por definição de agente, não por executável: mudar só o modelo também descarta o teste antigo.
+- O PROGRESSO anterior pedia para decidir os dois achados. Resolvi no app (item 1 e 2); não mexi no seu gitignore global nem no plugin.
+
+**Não verificado**
+- A seção de Ajustes e a sugestão na página Agentes não estão nos snapshots (só no build). Não abri o app.
+- Orquestra pelo app (só pela CLI de novo). Ilha e cabeçalho com "revisando" só nos snapshots.
+- Se o claude-sonnet gravou `.claude-flow/` no worktree desta vez: os worktrees foram limpos. A evidência é a revisão final do claude-opus, que agora passou no mesmo cenário em que falhava.
+
+**O que o Breno precisa conferir na tela**
+1. Agentes: escolha Kiro (do seu agents.json, sem o ambiente). Embaixo de Ambiente aparece a sugestão; "Adicionar" põe a linha no campo, o cartão fica "Alterado" e Salvar grava. Para agentes que já têm a variável, a sugestão some.
+2. Ajustes (⌘,) > "Pastas de ferramentas dos agentes": mostra `.claude-flow/`. Adicione uma linha, clique fora e confira `settings.json`. Uma linha com `*` aparece em laranja como "não será usado". "Restaurar padrão" volta.
+3. Agentes > Testar num agente que falha (por exemplo um executável errado salvo): numa nova orquestra, o plano mostra esse agente em "Pulados: … (falhou no último teste)". Testar de novo com sucesso tira a marca.
+4. Rodando uma orquestra no app: com o ponteiro na ilha, a linha de cima nunca quebra; o cabeçalho da partitura mostra "X revisando T…" quando o revisor trabalha.
+5. Compositor numa pasta só com `.claude-flow/` não rastreado: não aparece aviso de pasta suja.
+6. Se quiser as variantes (`claude-opus` etc.) e o `PYTHONDONTWRITEBYTECODE` no seu agents.json, copie as entradas de `examples/agents.json` ou use a sugestão da página Agentes.
+
+**Próximo passo**
+- Breno conferir a lista. Depois, revisão da Fase 4 e Fase 3.4 (identidade visual).
