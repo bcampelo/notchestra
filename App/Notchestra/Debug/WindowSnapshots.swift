@@ -304,6 +304,7 @@ enum WindowSnapshots {
             Screen(name: "01-partitura-rodando", size: wide, playsLive: false) { model in
                 DemoOrchestra.configure(model)
                 model.showOrchestra(DemoOrchestra.runningId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.runningId)
             },
             Screen(name: "02-partitura-concluida", size: wide, playsLive: false) { model in
                 DemoOrchestra.configure(model)
@@ -312,11 +313,13 @@ enum WindowSnapshots {
             Screen(name: "03-partitura-tarefa-falhou", size: wide, playsLive: false) { model in
                 DemoOrchestra.configure(model)
                 model.showOrchestra(DemoOrchestra.failedId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.failedId)
             },
             // Clicking T3: its run opens over the score, with the way back.
             Screen(name: "04-partitura-execucao-da-tarefa", size: wide, playsLive: false) { model in
                 DemoOrchestra.configure(model)
                 model.showOrchestra(DemoOrchestra.runningId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.runningId)
                 model.openTaskRun(DemoOrchestra.taskRunId)
             },
             Screen(name: "05-compositor-orquestra", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
@@ -343,6 +346,7 @@ enum WindowSnapshots {
             Screen(name: "09-partitura-decisao", size: wide, playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .decision)
                 model.showOrchestra(DemoOrchestra.failedId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.failedId)
             },
             // Long "Recentes": 8 projects and "Ver todos", the footer below the list. Orchestra tasks
             // count in loja-online and say which orchestra and task they are.
@@ -364,6 +368,32 @@ enum WindowSnapshots {
                 model.selectedRunId = DemoFixtures.streamRunId
                 model.selectedRound = 1
                 model.terminal.selectedTab = .agent(agentId: "claude", role: .reviewer)
+            },
+            // Palco (Palco.dc.html): the maestro strip, one tile per active task, "Concluídas".
+            Screen(name: "18-palco-rodando", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.running))
+                model.showOrchestra(DemoStage.id)
+            },
+            // T2 and T3 under review: two LEDs, the reviewer's log and the Revisor | Executor tab.
+            Screen(name: "19-palco-revisando", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.reviewing))
+                model.showOrchestra(DemoStage.id)
+            },
+            // T5 failed after 3 rounds: amber outline with Outro agente, Pular and Ver, first on the stage.
+            Screen(name: "20-palco-decisao", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.decision))
+                model.showOrchestra(DemoStage.id)
+            },
+            // Four chips in "Concluídas", T3 merged a moment ago (green outline for 2 s).
+            Screen(name: "21-palco-concluidas", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.done))
+                model.showOrchestra(DemoStage.id)
+            },
+            // A tile opened: the run of the task, "Voltar ao palco" (Esc) on top.
+            Screen(name: "22-palco-execucao-da-tarefa", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.running))
+                model.showOrchestra(DemoStage.id)
+                model.openTaskRun(DemoOrchestra.taskRunId)
             },
             Screen(name: "06-orquestras-vazia", playsLive: false) { model in
                 DemoOrchestra.configure(model)
@@ -477,18 +507,21 @@ enum WindowSnapshots {
         let done = DemoOrchestra.finished(now: now)
         IslandRendering.isSnapshot = true
         defer { IslandRendering.isSnapshot = false }
-        let cases: [(String, OrchestraState, IslandMode)] = [
-            ("10-ilha-plano-pronto", DemoOrchestra.awaitingApproval(now: now), .orchestraApproval),
-            ("11-ilha-decisao", DemoOrchestra.failed(now: now), .orchestraApproval),
-            ("12-ilha-progresso", DemoOrchestra.running(now: now), .orchestraCompact),
-            ("13-ilha-progresso-hover", DemoOrchestra.running(now: now), .orchestraExpanded),
-            ("14-ilha-resultado", done, .orchestraResult),
+        // Progress on the stage orchestra: the hover shows the last action of each agent.
+        let (stageState, stage) = DemoStage.make(.running, now: now)
+        let cases: [(String, OrchestraState, IslandMode, OrchestraStage)] = [
+            ("10-ilha-plano-pronto", DemoOrchestra.awaitingApproval(now: now), .orchestraApproval, OrchestraStage()),
+            ("11-ilha-decisao", DemoOrchestra.failed(now: now), .orchestraApproval, OrchestraStage()),
+            ("12-ilha-progresso", stageState, .orchestraCompact, stage),
+            ("13-ilha-progresso-hover", stageState, .orchestraExpanded, stage),
+            ("14-ilha-resultado", done, .orchestraResult, OrchestraStage()),
         ]
-        for (label, state, mode) in cases {
+        for (label, state, mode, stage) in cases {
             for (suffix, hasNotch, scheme) in [("notch", true, ColorScheme.dark), ("flutuante-claro", false, .light), ("flutuante-escuro", false, .dark)] {
                 let viewModel = RunViewModel()
                 viewModel.setCatalog(DemoOrchestra.catalog)
                 viewModel.setOrchestra(state)
+                viewModel.setOrchestraStage(stage)
                 let presentation = IslandPresentation()
                 presentation.mode = mode
                 presentation.hasNotch = hasNotch

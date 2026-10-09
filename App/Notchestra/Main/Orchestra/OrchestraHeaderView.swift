@@ -14,6 +14,8 @@ struct OrchestraHeaderView: View {
     let onPause: () -> Void
     let onResume: () -> Void
     let onCancel: () -> Void
+    /// Palco | Partitura, when the orchestra has a plan to show.
+    var viewMode: Binding<OrchestraViewChoice.Mode>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -24,6 +26,16 @@ struct OrchestraHeaderView: View {
                     .textSelection(.enabled)
                     .help(state.request)
                 Spacer(minLength: 12)
+                if let viewMode {
+                    Picker("Vista", selection: viewMode) {
+                        Text("Palco").tag(OrchestraViewChoice.Mode.stage)
+                        Text("Partitura").tag(OrchestraViewChoice.Mode.score)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .help("Palco: cada agente trabalhando. Partitura: o plano com as dependências.")
+                }
                 actions
             }
 

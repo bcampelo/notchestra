@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if case .approvalRequested(let request) = event { notifier.notify(approval: request, state: state) }
         }
+        orchestras.onStage = { [viewModel] stage in viewModel.setOrchestraStage(stage) }
         viewModel.onApproveOrchestraPlan = { [orchestras] in orchestras.approvePlan(nil, channel: "island") }
         viewModel.onRespondOrchestra = { [orchestras] request, option in orchestras.respond(to: request, option: option, channel: "island") }
         shortcuts.activate()

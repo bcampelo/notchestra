@@ -25,6 +25,11 @@ final class OrchestraModel {
     private(set) var router: Router?
     /// Task selected when the approval screen opens (snapshots).
     @ObservationIgnored var initialPlanSelection: String?
+    /// Last lines, rates and actions of the live orchestra's tasks (Palco), published at most
+    /// `UpdateThrottle.maxPerSecond` times per second.
+    private(set) var stage = OrchestraStage()
+    /// Palco or Partitura picked in the header of each orchestra.
+    private var viewChoices: [String: OrchestraViewChoice] = [:]
 
     var selectedId: String? {
         didSet {
@@ -39,6 +44,12 @@ final class OrchestraModel {
     @ObservationIgnored private var control = OrchestraControl()
     @ObservationIgnored private var consumer: Task<Void, Never>?
     @ObservationIgnored private var poller: Task<Void, Never>?
+    /// Every event goes here at once; `stage` is a copy of it, throttled.
+    @ObservationIgnored private var stageStorage = OrchestraStage()
+    @ObservationIgnored private var stageThrottle = UpdateThrottle()
+    @ObservationIgnored private var changesPoller: Task<Void, Never>?
+    /// Called when `stage` is published (the island shows the last action of each agent).
+    @ObservationIgnored var onStage: ((OrchestraStage) -> Void)?
     /// Off for the demo, whose orchestras are fixed.
     @ObservationIgnored private var readsDisk = true
     /// Called for every event of the live orchestra (island, notifications).
@@ -86,6 +97,20 @@ final class OrchestraModel {
 
     func isLive(_ id: String) -> Bool { id == liveId && !liveState.isFinished }
 
+    /// The stage of an orchestra: the live one has lines; the others only their state.
+    func stage(of id: String) -> OrchestraStage {
+        id == liveId ? stage : OrchestraStage()
+    }
+
+    /// Palco or Partitura for the orchestra now.
+    func viewMode(of id: String, state: OrchestraState) -> OrchestraViewChoice.Mode {
+        (viewChoices[id] ?? OrchestraViewChoice()).mode(for: state)
+    }
+
+    func pickView(_ mode: OrchestraViewChoice.Mode, of id: String) {
+        guard let state = state(of: id) else { return }
+        viewChoices[id, default: OrchestraViewChoice()].pick(mode, in: state)
+    }
 
     var runningCount: Int {
         records.filter { record in
@@ -103,6 +128,8 @@ final class OrchestraModel {
         control = OrchestraControl()
         liveId = id
         liveState = OrchestraState()
+        stageStorage = OrchestraStage()
+        stage = stageStorage
         router = Router(policy: policy, catalog: catalog, statuses: statuses)
         isCancelling = false
         lastError = nil
@@ -120,12 +147,18 @@ final class OrchestraModel {
                 self?.failedToStart(String(describing: error))
             }
             self?.isCancelling = false
+            self?.changesPoller?.cancel()
             await self?.refresh()
         }
         selectedId = id
+        pollChanges()
     }
 
     private func apply(_ event: OrchestraEvent) {
+        stageStorage.apply(event)
+        requestStagePublish()
+        // Output lines only feed the stage: the state, the island and the notifications do not change.
+        if case .taskRun(_, .agentOutput) = event { return }
         liveState.apply(event)
         if case .started = event {
             Task { await refresh() }
@@ -139,6 +172,58 @@ final class OrchestraModel {
         if liveState.orchestraId == nil {
             liveId = nil
             if selectedId != nil, records.first(where: { $0.orchestraId == selectedId }) == nil { selectedId = nil }
+        }
+    }
+
+    // MARK: Stage
+
+    private func requestStagePublish() {
+        switch stageThrottle.request(at: Date()) {
+        case .publishNow:
+            publishStage()
+        case .publish(let delay):
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                self?.publishStage()
+            }
+        case .alreadyScheduled:
+            break
+        }
+    }
+
+    private func publishStage() {
+        stageThrottle.published(at: Date())
+        guard stage != stageStorage else { return }
+        stage = stageStorage
+        onStage?(stage)
+    }
+
+    /// +/− of the running tasks, read from their run branches every few seconds.
+    private func pollChanges() {
+        changesPoller?.cancel()
+        guard readsDisk else { return }
+        let runStore = runStore
+        changesPoller = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                guard let self, !Task.isCancelled else { return }
+                let runs = self.liveState.runningTasks.compactMap { task in
+                    self.liveState.progress(of: task.id).currentRunId.map { (task.id, $0) }
+                }
+                for (taskId, runId) in runs {
+                    let files: [ChangedFile]? = await Task.detached {
+                        guard let record = try? runStore.record(runId: runId) else { return nil }
+                        let inspector = GitInspector(directory: URL(fileURLWithPath: record.config.workingDirectory))
+                        if case .files(let files) = await RunChanges.load(record: record, round: nil, inspector: inspector) { return files }
+                        return nil
+                    }.value
+                    guard !Task.isCancelled else { return }
+                    if let files, self.liveState.progress(of: taskId).currentRunId == runId {
+                        self.stageStorage.setChanges(files, of: taskId)
+                        self.requestStagePublish()
+                    }
+                }
+            }
         }
     }
 
@@ -218,8 +303,13 @@ final class OrchestraModel {
     // MARK: Demo
 
     /// Fixed orchestras for snapshots (nothing is read or run). `live` is shown as this app's.
-    func setDemo(records: [OrchestraRecord], states: [String: OrchestraState], live: String?, router: Router? = nil) {
+    func setDemo(
+        records: [OrchestraRecord], states: [String: OrchestraState], live: String?, router: Router? = nil,
+        stage: OrchestraStage = OrchestraStage()
+    ) {
         readsDisk = false
+        stageStorage = stage
+        self.stage = stage
         self.router = router
         self.records = records
         loaded = states

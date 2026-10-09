@@ -1,8 +1,8 @@
 import NotchestraCore
 import SwiftUI
 
-/// Detail of "Orquestras": header and the score. Clicking a card opens the run of the task
-/// (`RunDetailView`, with a way back).
+/// Detail of "Orquestras": header and the stage (Palco) or the score (Partitura). Clicking a tile or
+/// a card opens the run of the task (`RunDetailView`, with a way back).
 struct OrchestraDetailView: View {
     @Bindable var model: MainWindowModel
     let id: String
@@ -10,6 +10,8 @@ struct OrchestraDetailView: View {
 
     private var orchestras: OrchestraModel { model.orchestras }
     private var isLive: Bool { orchestras.isLive(id) }
+    private var mode: OrchestraViewChoice.Mode { orchestras.viewMode(of: id, state: state) }
+    private var hasPlan: Bool { !(state.score?.tasks.isEmpty ?? true) }
 
     var body: some View {
         ScrollView([.vertical]) {
@@ -17,7 +19,8 @@ struct OrchestraDetailView: View {
                 OrchestraHeaderView(
                     state: state, catalog: model.run.catalog, agentName: model.run.agentName, isLive: isLive,
                     isCancelling: isLive && orchestras.isCancelling,
-                    onPause: orchestras.pause, onResume: orchestras.resume, onCancel: orchestras.cancel
+                    onPause: orchestras.pause, onResume: orchestras.resume, onCancel: orchestras.cancel,
+                    viewMode: hasPlan ? Binding(get: { mode }, set: { orchestras.pickView($0, of: id) }) : nil
                 )
                 content
             }
@@ -29,7 +32,15 @@ struct OrchestraDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        if isLive, let request = state.pendingPlanApproval {
+        if hasPlan, mode == .stage {
+            OrchestraStageView(
+                state: state, stage: orchestras.stage(of: id), catalog: model.run.catalog, agentName: model.run.agentName,
+                isLive: isLive,
+                onOpenRun: { model.openTaskRun($0) },
+                onRespond: { request, option in orchestras.respond(to: request, option: option, channel: "window") }
+            )
+            OrchestraResultPanel(state: state)
+        } else if isLive, let request = state.pendingPlanApproval {
             ScoreApprovalView(model: model, state: state, request: request)
         } else if let score = state.score, !score.tasks.isEmpty {
             if isLive {

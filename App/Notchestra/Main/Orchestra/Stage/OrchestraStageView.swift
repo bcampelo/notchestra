@@ -1,0 +1,157 @@
+import NotchestraCore
+import SwiftUI
+
+/// The stage (Palco): the maestro strip, a tile per active task in 2 or 3 columns and the
+/// "Concluídas" strip. Click or Enter opens the run of a tile; ⌘1 to ⌘9 focus the tiles.
+struct OrchestraStageView: View {
+    let state: OrchestraState
+    let stage: OrchestraStage
+    let catalog: AgentCatalog?
+    let agentName: (String) -> String
+    let isLive: Bool
+    let onOpenRun: (String) -> Void
+    let onRespond: (ApprovalRequest, String) -> Void
+
+    @FocusState private var focused: String?
+    @State private var width: CGFloat = 900
+
+    var body: some View {
+        // Once per second: clocks, the lines per second falling when an agent goes quiet, and the
+        // green of a merged tile turning into a chip. Lines arrive through `stage` (at most 10/s).
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let layout = StageLayout(state: state, stage: stage, now: context.date)
+            VStack(alignment: .leading, spacing: 14) {
+                MaestroStripView(
+                    summary: MaestroSummary(state: state, stage: stage), maestro: state.maestro,
+                    elapsed: state.elapsed(now: context.date)
+                )
+                if isLive {
+                    // Task decisions are on their tiles; the final review's stays here.
+                    OrchestraDecisionsPanel(requests: state.pendingApprovals.filter { $0.kind == .finalReviewRejected }, onRespond: onRespond)
+                }
+                grid(layout, now: context.date)
+                doneStrip(layout)
+            }
+            .background(shortcuts(layout))
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    @ViewBuilder
+    private func grid(_ layout: StageLayout, now: Date) -> some View {
+        if layout.tiles.isEmpty {
+            Text(state.isFinished ? "Nenhuma tarefa no palco." : "Nenhuma tarefa ativa agora.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 120)
+        } else {
+            let columns = StageLayout.columns(width: Double(width))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 12, alignment: .top), count: columns), spacing: 12) {
+                ForEach(layout.tiles) { tile in
+                    let progress = state.progress(of: tile.id)
+                    StageTileView(
+                        tile: tile, log: stage.log(of: tile.id), now: now, catalog: catalog,
+                        request: isLive ? request(for: tile.id) : nil,
+                        isFocused: focused == tile.id,
+                        onOpen: { open(progress.currentRunId) },
+                        onRespond: onRespond
+                    )
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($focused, equals: tile.id)
+                    .onKeyPress(.return) {
+                        guard let runId = progress.currentRunId else { return .ignored }
+                        onOpenRun(runId)
+                        return .handled
+                    }
+                }
+            }
+        }
+    }
+
+    private func open(_ runId: String?) {
+        if let runId { onOpenRun(runId) }
+    }
+
+    private func request(for taskId: String) -> ApprovalRequest? {
+        state.pendingApprovals.first { $0.kind == .taskFailed && $0.context["taskId"] == taskId }
+    }
+
+    @ViewBuilder
+    private func doneStrip(_ layout: StageLayout) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            if !layout.done.isEmpty {
+                StageLabel("Concluídas")
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(layout.done) { chip in
+                            StageChipView(chip: chip) { open(state.progress(of: chip.id).currentRunId) }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.never)
+            } else {
+                Spacer()
+            }
+            if !layout.tiles.isEmpty {
+                Text("⌘1–⌘\(min(9, layout.tiles.count)) foca um músico · Enter abre o detalhe")
+                    .font(StageStyle.mono)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+
+    /// ⌘1 to ⌘9: invisible buttons that focus the tiles in stage order.
+    private func shortcuts(_ layout: StageLayout) -> some View {
+        ZStack {
+            ForEach(Array(layout.tiles.prefix(9).enumerated()), id: \.element.id) { index, tile in
+                Button("Focar \(tile.task.label)") { focused = tile.id }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One finished task in "Concluídas": green for merged, grey for skipped or cancelled.
+struct StageChipView: View {
+    let chip: StageChip
+    let onOpen: () -> Void
+
+    @Environment(\.colorScheme) private var scheme
+
+    private var color: Color { chip.status == .merged ? StageStyle.success : StageStyle.idle }
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 8) {
+                Text("\(chip.task.id.uppercased()) · \(chip.task.role ?? chip.task.title)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(StageStyle.primary(scheme))
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(StageStyle.label(scheme))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(color.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(color.opacity(0.3)))
+        }
+        .buttonStyle(.plain)
+        .help("\(chip.task.id.uppercased()) · \(chip.task.title)")
+    }
+
+    private var detail: String {
+        switch chip.status {
+        case .merged: chip.commit.map { String($0.prefix(7)) } ?? "sem mudanças"
+        case .skipped: "pulada"
+        case .cancelled: "cancelada"
+        }
+    }
+}

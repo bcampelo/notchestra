@@ -591,3 +591,38 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 2 do prompt 09 (Palco).
+
+---
+
+## 2026-10-09 · Prompt 09, passo 2: Palco (Kiro)
+
+**Feito** (`scripts/test.sh` com 528 testes e `scripts/build-app.sh` verdes)
+- Núcleo em `Orchestra/Stage/`, com testes: `LineRing` (buffer circular de 14 linhas por agente), `LineRate` (linhas/s e medidor), `UpdateThrottle` (máximo de 10 atualizações/s), `OrchestraStage` (log do executor e do revisor, última ação por agente, arquivos editados, +/−, vereditos, merge), `StageLayout` (ordem dos tiles, estados, "Concluídas", pips, 2 ou 3 colunas), `MaestroSummary` (faixa do maestro) e `OrchestraViewChoice` (Palco ou Partitura).
+- Seletor `Palco | Partitura` no cabeçalho. Abre no Palco durante a execução e na Partitura na aprovação e no fim.
+- Faixa do maestro com LED âmbar no lugar do mascote, estado, última linha, progresso com pips, onda e tempo. Tiles com LED, `T3 · UI`, agentes, pill, `R2/3 · 06:31`, 10 linhas do log em SF Mono, medidor, +/− e pips. Na revisão, dois LEDs, o log do revisor e a aba Revisor | Executor. Decisão com Outro agente, Pular e Ver. Falhou em vermelho. Mesclada fica verde por 2 s e depois vira chip.
+- Clique ou Enter abre a execução, Esc ou ⌘[ volta ("Voltar ao palco"), ⌘1 a ⌘9 focam os tiles.
+- Ilha com o ponteiro em cima: "Kiro · Sonnet T2 · $ npm test -- auth" por agente ativo.
+- `DemoStage` com log ao vivo falso. Snapshots `18-palco-rodando`, `19-palco-revisando`, `20-palco-decisao`, `21-palco-concluidas` e `22-palco-execucao-da-tarefa`, claro e escuro, em `docs/screens/fase-4/`. As outras telas da fase 4 foram regeneradas porque o cabeçalho ganhou o seletor. 12 e 13 da ilha agora usam a orquestra do palco.
+
+**Decisões**
+- O palco é um tipo separado do `OrchestraState`. Linhas de saída não mexem mais no estado, na ilha nem nas notificações, só no palco, que é publicado no máximo 10 vezes por segundo.
+- O +/− vem dos commits de rodada do run (a cada 3 s). Antes do primeiro commit, o tile mostra só a contagem de arquivos editados.
+- As cores do palco ficam em `StageStyle` (valores do MASTER) até o tema do passo 3.
+
+**Não verificado**
+- Não abri o app. Palco com agentes reais, o throttle com saída rápida e os atalhos de teclado só foram vistos nos testes e nos snapshots.
+- A cota gasta por agente na faixa do maestro (canvas e ORQUESTRA.md) não entrou. O passo 2 do prompt 09 não pede.
+- Orquestras lidas do disco (CLI ou já terminadas) aparecem no palco sem log, porque a saída ao vivo não fica no `events.jsonl`.
+
+**O que o Breno precisa conferir na tela**
+1. Nova orquestra pelo app: depois de aprovar, a tela abre no Palco. O seletor troca para a Partitura e volta.
+2. Tiles com as linhas aparecendo ao vivo, sem travar a janela, com "N linhas/s" e o medidor caindo para 0 quando o agente para.
+3. Quando o revisor entra, aparecem os dois LEDs e o log do revisor. A aba "Executor" volta para o log do executor.
+4. Tarefa que falha: o tile âmbar vai para o começo. Outro agente e Pular funcionam, Ver abre a execução.
+5. Tarefa mesclada: contorno verde por cerca de 2 s, depois chip em "Concluídas" com o commit.
+6. ⌘1 a ⌘9 marcam um tile, Enter abre a execução, Esc volta ao palco. Com a busca do terminal aberta, Esc fecha só a busca.
+7. Ilha com o ponteiro em cima durante a orquestra: uma linha por agente com a última ação.
+8. No fim a tela volta para a Partitura com o resultado.
+
+**Próximo passo**
+- Passo 3 do prompt 09 (tokens e componentes, Fase 3.4).

@@ -68,6 +68,13 @@ final class RunViewModel {
     @ObservationIgnored var onApproveOrchestraPlan: (() -> Void)?
     @ObservationIgnored var onRespondOrchestra: ((ApprovalRequest, String) -> Void)?
 
+    /// Last action of each agent of the orchestra (hover), from `OrchestraModel.stage`.
+    private(set) var orchestraStage = OrchestraStage()
+
+    func setOrchestraStage(_ stage: OrchestraStage) {
+        orchestraStage = stage
+    }
+
     func setOrchestra(_ state: OrchestraState) {
         let wasFinished = orchestra?.isFinished ?? false
         if orchestra?.orchestraId != state.orchestraId { orchestraResultDismissed = false }

@@ -113,10 +113,16 @@ struct IslandOrchestraView: View {
             if mode == .orchestraExpanded {
                 ForEach(state.runningTasks) { task in
                     let item = state.progress(of: task.id)
+                    // "Claude · Sonnet T5 · $ swift test": the last action of the agent, on one line.
+                    let action = viewModel.orchestraStage.actionLine(for: task.id, state: state, agentName: name)
                     HStack(spacing: 6) {
                         AgentLED(color: Color(agentId: item.activeAgent ?? item.executor ?? "", catalog: viewModel.catalog), isOn: true, size: 7)
-                        Text(task.id.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
-                        Text(task.title).font(.callout).lineLimit(1)
+                        if let action {
+                            Text(action).font(.callout).lineLimit(1).truncationMode(.tail).help(action)
+                        } else {
+                            Text(task.id.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(task.title).font(.callout).lineLimit(1)
+                        }
                         Spacer(minLength: 4)
                         if item.round > 0 {
                             Text("\(item.round)/\(item.maxRounds)").font(.caption).monospacedDigit().foregroundStyle(.secondary)

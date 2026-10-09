@@ -50,14 +50,21 @@ struct DetailColumn: View {
         if model.showsTaskRun {
             VStack(spacing: 0) {
                 HStack {
+                    let back = backTitle
                     Button {
                         model.selectedRunId = nil
                     } label: {
-                        Label("Voltar para a partitura", systemImage: "chevron.left")
+                        Label(back, systemImage: "chevron.left")
                     }
                     .buttonStyle(.link)
                     .keyboardShortcut("[", modifiers: .command)
-                    .help("Voltar para a partitura (⌘[)")
+                    .help("\(back) (Esc ou ⌘[)")
+                    // Esc goes back too, unless the terminal search is open (Esc closes it).
+                    Button(back) { model.selectedRunId = nil }
+                        .keyboardShortcut(model.terminal.isSearching ? nil : .cancelAction)
+                        .frame(width: 0, height: 0)
+                        .opacity(0)
+                        .accessibilityHidden(true)
                     Spacer()
                 }
                 .padding(.horizontal, 24)
@@ -85,6 +92,12 @@ struct DetailColumn: View {
                 }
             }
         }
+    }
+
+    /// "Voltar ao palco" or "Voltar para a partitura": where the task run was opened from.
+    private var backTitle: String {
+        guard let id = model.orchestras.selectedId, let state = model.orchestras.state(of: id) else { return "Voltar" }
+        return model.orchestras.viewMode(of: id, state: state) == .stage ? "Voltar ao palco" : "Voltar para a partitura"
     }
 
     var body: some View {

@@ -222,15 +222,34 @@ enum DemoOrchestra {
 
     // MARK: Model
 
-    enum Variant { case running, approval, decision }
+    enum Variant {
+        case running, approval, decision
+        /// The stage orchestra (`DemoStage`) at one moment, live with its fake log.
+        case stage(DemoStage.Moment)
+    }
 
     static func configure(_ model: MainWindowModel, variant: Variant = .running, now: Date = Date()) {
         model.run.setCatalog(catalog)
-        let states: [String: OrchestraState] = [
+        var states: [String: OrchestraState] = [
             runningId: running(now: now), finishedId: finished(now: now), failedId: failed(now: now),
             approvalId: awaitingApproval(now: now),
         ]
-        let shown: [String] = variant == .approval ? [approvalId, runningId, finishedId, failedId] : [runningId, finishedId, failedId]
+        var stage = OrchestraStage()
+        var shown: [String] = [runningId, finishedId, failedId]
+        let live: String
+        switch variant {
+        case .approval:
+            shown.insert(approvalId, at: 0)
+            live = approvalId
+        case .running: live = runningId
+        case .decision: live = failedId
+        case .stage(let moment):
+            let (state, log) = DemoStage.make(moment, now: now)
+            states[DemoStage.id] = state
+            stage = log
+            shown.insert(DemoStage.id, at: 0)
+            live = DemoStage.id
+        }
         let records = shown.compactMap { id -> OrchestraRecord? in
             guard let state = states[id], let started = state.startedAt else { return nil }
             var record = OrchestraRecord(
@@ -239,13 +258,9 @@ enum DemoOrchestra {
             record.update(from: state)
             return record
         }
-        let live: String = switch variant {
-        case .approval: approvalId
-        case .running: runningId
-        case .decision: failedId
-        }
-        model.orchestras.setDemo(records: records, states: states, live: live, router: router)
+        model.orchestras.setDemo(records: records, states: states, live: live, router: router, stage: stage)
         model.run.setOrchestra(states[live]!)
+        model.run.setOrchestraStage(stage)
     }
 }
 #endif
