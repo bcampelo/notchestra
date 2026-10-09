@@ -8,6 +8,20 @@ struct SidebarView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
+        // The footer sits below the list, not over it: with `safeAreaInset` the last rows of a long
+        // list ended up under "Ajustes".
+        VStack(spacing: 0) {
+            list
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(height: 1)
+                .padding(.horizontal, 12)
+            footer
+        }
+        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+    }
+
+    private var list: some View {
         List(selection: $model.sidebarSelection) {
             Section {
                 Label("Em andamento", systemImage: "play.circle")
@@ -18,11 +32,28 @@ struct SidebarView: View {
             Section("Recentes") {
                 Label("Todas as execuções", systemImage: "clock")
                     .tag(MainWindowModel.SidebarItem.all)
-                ForEach(model.groups) { group in
+                ForEach(model.sidebarGroups) { group in
                     Label(group.name, systemImage: "folder")
                         .badge(group.runs.count)
                         .help(group.path)
                         .tag(MainWindowModel.SidebarItem.project(group.path))
+                }
+                if model.hasMoreProjects {
+                    Button {
+                        model.showsAllProjects.toggle()
+                    } label: {
+                        Label(
+                            model.showsAllProjects ? "Mostrar menos" : "Ver todos (\(model.groups.count))",
+                            systemImage: model.showsAllProjects ? "chevron.up" : "ellipsis"
+                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(model.showsAllProjects
+                        ? "Mostrar só os \(MainWindowModel.recentProjectLimit) projetos mais recentes"
+                        : "Mostrar os outros \(model.hiddenProjectCount) projetos")
                 }
             }
 
@@ -91,21 +122,21 @@ struct SidebarView: View {
             .padding(.top, 8)
             .padding(.bottom, 10)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                openSettings()
-            } label: {
-                Label("Ajustes", systemImage: "gearshape")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .labelStyle(SidebarLabelStyle())
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .help("Ajustes (⌘,)")
+    }
+
+    private var footer: some View {
+        Button {
+            openSettings()
+        } label: {
+            Label("Ajustes", systemImage: "gearshape")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+        .buttonStyle(.plain)
+        .labelStyle(SidebarLabelStyle())
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .help("Ajustes (⌘,)")
     }
 }
 

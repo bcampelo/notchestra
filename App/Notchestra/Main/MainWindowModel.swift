@@ -119,6 +119,29 @@ final class MainWindowModel {
 
     var groups: [RunHistory.ProjectGroup] { RunHistory.groupByProject(records) }
 
+    /// Projects listed under "Recentes" before "Ver todos".
+    static let recentProjectLimit = 8
+    /// "Ver todos" was clicked: every project is listed.
+    var showsAllProjects = false
+
+    /// Projects in the sidebar: the most recent ones, plus the selected project when it is older.
+    var sidebarGroups: [RunHistory.ProjectGroup] {
+        let all = groups
+        guard !showsAllProjects, all.count > Self.recentProjectLimit else { return all }
+        var shown = Array(all.prefix(Self.recentProjectLimit))
+        if case .project(let path) = sidebarSelection, !shown.contains(where: { $0.path == path }),
+           let selected = all.first(where: { $0.path == path }) {
+            shown.append(selected)
+        }
+        return shown
+    }
+
+    /// Projects left out by the limit (0 when all are listed).
+    var hiddenProjectCount: Int { groups.count - sidebarGroups.count }
+
+    /// More projects than the limit, so the sidebar offers "Ver todos" or "Mostrar menos".
+    var hasMoreProjects: Bool { groups.count > Self.recentProjectLimit }
+
     var liveRunId: String? { run.state.runId }
 
     func status(of record: RunRecord) -> RunHistory.Status {
