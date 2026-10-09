@@ -41,8 +41,8 @@ struct OrchestraStageView: View {
     private func grid(_ layout: StageLayout, now: Date) -> some View {
         if layout.tiles.isEmpty {
             Text(state.isFinished ? "Nenhuma tarefa no palco." : "Nenhuma tarefa ativa agora.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(Theme.bodyFont)
+                .foregroundStyle(Theme.textTertiary)
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else {
             let columns = StageLayout.columns(width: Double(width))
@@ -97,7 +97,7 @@ struct OrchestraStageView: View {
             if !layout.tiles.isEmpty {
                 Text("⌘1–⌘\(min(9, layout.tiles.count)) foca um músico · Enter abre o detalhe")
                     .font(Theme.mono)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Theme.textLabel)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -130,6 +130,10 @@ struct StageChipView: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 8) {
+                Image(systemName: chip.status == .merged ? "checkmark" : "arrow.uturn.forward")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(chip.status == .merged ? Theme.successText : Theme.textTertiary)
+                    .accessibilityHidden(true)
                 Text("\(chip.task.id.uppercased()) · \(chip.task.role ?? chip.task.title)")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textPrimary)

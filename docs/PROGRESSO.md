@@ -697,3 +697,36 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 5 do prompt 09 (orquestra no visual novo), pelo autopilot.
+
+---
+
+## 2026-10-09 · Prompt 09, passo 5: orquestra no visual novo (Kiro)
+
+**Feito** (`scripts/test.sh` com 563 testes e `scripts/build-app.sh` verdes)
+- Núcleo, com testes (`ScoreCardTests`): `ScoreCard` dá o tom do cartão da Partitura (executando, revisando, decisão, falhou, mesclada, na fila, parada), o agente que trabalha agora e os pips de rodada.
+- Cabeçalho da orquestra como no `Palco.dc.html`: `PROJETO · ORQUESTRA` com base e branch em SF Mono, título de 24 pt, seletor `Palco | Partitura` próprio (trilho `panel`, escolhido em `control`), Pausar em `themeSecondary` e Cancelar em `themeDanger`. Fora do Palco aparece a linha de estado (pill, `4/7`, tempo e um LED por agente ativo). No Palco ela some, porque a faixa do maestro já mostra isso.
+- A tela da orquestra usa o fundo `window` (no escuro ela estava com o fundo claro do sistema).
+- Palco: tiles e faixa do maestro em `card` (`#17171B`) como no canvas, caixa de decisão e pill de espera em `inset`, botões dos tiles com `ThemeButtonStyle`, relógio `R1 · 03:12`, chip de "Concluídas" com ✓, `SeverityBadge` reaproveitado.
+- Partitura: cartões com LED (dois LEDs na revisão), `T3 · UI` serigrafado na cor do canal, `StatePill`, agentes em SF Mono nas cores do canal, último veredito com ✓/✗ e `RoundPips`. A borda e o anel acendem na cor do canal do agente que trabalha (executor ou revisor). Decisão em âmbar, falha em vermelho. Linhas do grafo com `success`.
+- Modo aprovação: cartões editáveis com rótulo serigrafado, LED apagado, menus de agente na cor do canal, `MAESTRO` e `ROTEADOR` serigrafados; inspetor com rótulos serigrafados, campos `themeField` e dependências em `FilterChip`; rodapé em painel com Adicionar, Recusar (`themeDanger`) e Aprovar plano (`themePrimary`).
+- Painel de decisões: `DetailPanel` com contorno âmbar, pill "Precisa de você" e botões por papel (principal âmbar, destrutivo vermelho). Resultado com `StatePill`, uma revisão final por onda e as issues com `SeverityBadge`.
+- Snapshots `25` a `34` em `docs/screens/fase-3-4/`, claro e escuro (palco rodando, revisando, decisão e concluídas; partitura do palco, rodando, concluída e com decisão; plano para aprovar e editando tarefa). Conferidos com `Palco.dc.html`.
+
+**Decisões**
+- O cartão da Partitura mostra o id do agente (`kiro-sonnet → gemini-pro`), igual ao tile. Nome e modelo ficam no tooltip. A rodada está nos pips.
+- No cartão a pill de decisão diz "Decisão" ("Precisa de você" não cabe com o rótulo em 252 pt). Os cartões passaram de 224 para 252 pt.
+- O LED âmbar provisório do maestro continua. O mascote é o passo 6.
+
+**Não verificado**
+- Não abri o app de verdade. Tudo foi visto nos snapshots.
+- Em telas estreitas, rótulos longos de tile (`T5 · MIGRAÇÃO`) ainda podem cortar com reticências ao lado da pill e do relógio.
+
+**O que o Breno precisa conferir na tela**
+1. Orquestra no modo escuro: fundo grafite em toda a tela, sem área clara atrás do cabeçalho.
+2. Seletor `Palco | Partitura`: troca a vista. No Palco não há a linha de estado; na Partitura ela aparece com pill, `4/7`, tempo e LEDs.
+3. Partitura durante a execução: o cartão do agente que trabalha tem a borda na cor dele; quando o revisor entra, a borda troca para a cor do revisor e aparecem os dois LEDs.
+4. Tarefa que falha: o painel âmbar com "Tentar com outro agente" em âmbar e "Cancelar tudo" em vermelho; o cartão com contorno âmbar e pill "Decisão".
+5. Modo aprovação: menus "faz" e "revisa" na cor do canal; dependências como chips; Aprovar plano (⌘↩).
+
+**Próximo passo**
+- Passo 6 do prompt 09 (mascote e ilha).

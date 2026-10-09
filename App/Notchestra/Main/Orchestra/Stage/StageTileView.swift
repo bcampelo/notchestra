@@ -47,7 +47,7 @@ struct StageTileView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .topLeading)
-        .background(Theme.panel, in: shape)
+        .background(Theme.card, in: shape)
         .overlay(alignment: .top) {
             // Inner highlight of 1 pt on dark panels, a soft shadow on light ones (MASTER).
             if scheme == .dark {
@@ -59,7 +59,7 @@ struct StageTileView: View {
             shape.inset(by: -4).stroke(ringColor, lineWidth: 4)
         )
         .overlay(isFocused ? shape.inset(by: -2).stroke(Theme.accent, lineWidth: 2) : nil)
-        .shadow(color: scheme == .dark ? .clear : .black.opacity(0.07), radius: 2, y: 1)
+        .themeShadow()
         .opacity(isWaiting ? 0.6 : 1)
         .contentShape(shape)
         .onTapGesture(perform: onOpen)
@@ -105,6 +105,7 @@ struct StageTileView: View {
                 LED(color: executorColor, isOn: tile.status.isActive || tile.status == .decision || tile.status == .merged)
             }
             SilkLabel(task.label, color: isWaiting ? nil : executorColor)
+                .layoutPriority(1)
                 .help(task.role == nil ? task.kind.title : "\(task.label) · \(task.kind.title)")
             Spacer(minLength: 4)
             StatePill(text: pill.text, color: pill.color, background: pill.background, dot: false)
@@ -119,10 +120,11 @@ struct StageTileView: View {
         }
     }
 
-    /// "R2/3 · 03:12": round and time of the current run.
+    /// "R2 · 03:12": round and time of the current run.
     private var clockText: String {
         var parts: [String] = []
-        if tile.round > 0 { parts.append(tile.maxRounds > 0 ? "R\(tile.round)/\(tile.maxRounds)" : "R\(tile.round)") }
+        // "R1 · 03:12" as in the canvas: the pips in the footer show how many rounds are left.
+        if tile.round > 0 { parts.append("R\(tile.round)") }
         if let started = log.startedAt { parts.append(StageClock.text(now.timeIntervalSince(started))) }
         return parts.joined(separator: " · ")
     }
@@ -135,8 +137,8 @@ struct StageTileView: View {
         case .decision: ("Precisa de você", Theme.accentText, Theme.accent.opacity(0.14))
         case .failed: ("Falhou", Theme.dangerText, nil)
         case .merged: ("Mesclada", Theme.successText, nil)
-        case .queued: ("Na fila", Theme.textTertiary, Theme.control)
-        case .waiting(let deps): ("Espera " + deps.map { $0.uppercased() }.joined(separator: " · "), Theme.textTertiary, Theme.control)
+        case .queued: ("Na fila", Theme.textTertiary, Theme.inset)
+        case .waiting(let deps): ("Espera " + deps.map { $0.uppercased() }.joined(separator: " · "), Theme.textTertiary, Theme.inset)
         }
     }
 
@@ -239,7 +241,7 @@ struct StageTileView: View {
                 .foregroundStyle(selected ? Theme.textPrimary : Theme.textLabel)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(selected ? Theme.panel : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .background(selected ? Color(hex: scheme == .dark ? Theme.Hex.terminalTab : Theme.Hex.terminalTabLight) : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -257,14 +259,7 @@ struct StageTileView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let issue = tile.issue {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(issue.severity.title)
-                            .font(.system(size: 9.5, weight: .bold))
-                            .tracking(0.95)
-                            .foregroundStyle(issue.severity == .high ? Theme.dangerText : Theme.accentText)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background((issue.severity == .high ? Theme.danger : Theme.accent).opacity(0.12),
-                                        in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        SeverityBadge(severity: issue.severity)
                         Text(issue.file ?? issue.description)
                             .font(Theme.mono)
                             .foregroundStyle(Theme.textSecondary)
@@ -277,7 +272,7 @@ struct StageTileView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.control.opacity(scheme == .dark ? 0.6 : 0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Theme.inset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack(spacing: 6) {
                 if let request, request.option(id: OrchestraApprovals.TaskOption.retry) != nil {
                     Button {
@@ -285,16 +280,16 @@ struct StageTileView: View {
                     } label: {
                         Text("Outro agente").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(StageButtonStyle(prominent: true))
+                    .buttonStyle(.theme(.primary, size: .small))
                     .help("Tentar de novo com outro executor")
                 }
                 if let request, request.option(id: OrchestraApprovals.TaskOption.skip) != nil {
                     Button("Pular") { onRespond(request, OrchestraApprovals.TaskOption.skip) }
-                        .buttonStyle(StageButtonStyle())
+                        .buttonStyle(.theme(.secondary, size: .small))
                         .help("Deixar a tarefa (e as que dependem dela) de fora e seguir")
                 }
                 Button("Ver", action: onOpen)
-                    .buttonStyle(StageButtonStyle())
+                    .buttonStyle(.theme(.secondary, size: .small))
                     .help("Abrir a execução da tarefa")
             }
         }
@@ -319,7 +314,7 @@ struct StageTileView: View {
                 .background(Theme.danger.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack {
                 Spacer()
-                Button("Ver", action: onOpen).buttonStyle(StageButtonStyle())
+                Button("Ver", action: onOpen).buttonStyle(.theme(.secondary, size: .small))
             }
         }
     }
@@ -437,25 +432,6 @@ struct StageLogLine: View {
         let text = line.text
         guard let first = text.first, !first.isLetter, !first.isNumber, text.dropFirst().first == " " else { return ("", text) }
         return (String(text.prefix(2)), String(text.dropFirst(2)))
-    }
-}
-
-/// Small buttons of the tiles: the amber one for the main choice, panel ones for the rest.
-struct StageButtonStyle: ButtonStyle {
-    var prominent = false
-
-    @Environment(\.colorScheme) private var scheme
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: prominent ? .semibold : .regular))
-            .foregroundStyle(prominent ? Theme.onAccent : Theme.textPrimary)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(prominent ? Theme.accent : Theme.panel, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(prominent ? nil : RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.hairline.opacity(1.5)))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 

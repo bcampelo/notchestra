@@ -534,6 +534,60 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 3.4, passo 5: the orchestra on the MASTER (`Palco.dc.html`): stage, score, approval mode
+    /// and decisions. Rendered with the other `fase-3-4` screens.
+    static var orchestraDesignScreens: [Screen] {
+        let wide = CGSize(width: 1680, height: 1000)
+        return [
+            Screen(name: "25-palco-rodando", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.running))
+                model.showOrchestra(DemoStage.id)
+            },
+            Screen(name: "26-palco-revisando", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.reviewing))
+                model.showOrchestra(DemoStage.id)
+            },
+            Screen(name: "27-palco-decisao", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.decision))
+                model.showOrchestra(DemoStage.id)
+            },
+            Screen(name: "28-palco-concluidas", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.done))
+                model.showOrchestra(DemoStage.id)
+            },
+            // The same stage as the score: cards with the border in the channel of the agent playing.
+            Screen(name: "29-partitura-palco", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.reviewing))
+                model.showOrchestra(DemoStage.id)
+                model.orchestras.pickView(.score, of: DemoStage.id)
+            },
+            Screen(name: "30-partitura-rodando", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.runningId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.runningId)
+            },
+            Screen(name: "31-partitura-concluida", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.finishedId)
+            },
+            // A task failed: the decisions panel above the score.
+            Screen(name: "32-partitura-decisao", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .decision)
+                model.showOrchestra(DemoOrchestra.failedId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.failedId)
+            },
+            Screen(name: "33-plano-para-aprovar", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            Screen(name: "34-plano-editando-tarefa", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanSelection = "t3"
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+        ]
+    }
+
     /// A `ClaudeLimitsModel` over a settings.json in the demo folder (the real one is never touched).
     private static func limitsModel(root: URL, name: String, statusLine: String?) -> ClaudeLimitsModel {
         let dir = root.appendingPathComponent("claude-\(name)", isDirectory: true)
@@ -613,7 +667,7 @@ enum WindowSnapshots {
         case "fase-3-2": sessionScreens
         case "fase-3-3": limitsScreens(root: fixture.root)
         case "fase-4": orchestraScreens
-        case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root)
+        case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root) + orchestraDesignScreens
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }

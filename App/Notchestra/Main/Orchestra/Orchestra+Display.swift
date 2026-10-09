@@ -100,6 +100,15 @@ extension OrchestraState {
         }
     }
 
+    /// Agents or the maestro work now: the pill dot glows like a lit LED.
+    var isPlaying: Bool {
+        switch phase {
+        case .planning, .reviewing: true
+        case .running: !isPaused
+        default: false
+        }
+    }
+
     /// A failed task or the final review waits for the user.
     var hasDecision: Bool { !isFinished && pendingApprovals.contains { $0.kind != .planApproval } }
 }

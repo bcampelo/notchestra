@@ -54,6 +54,9 @@ enum Theme {
     /// Cards of the main window (`Janela.dc.html`): the sidebar graphite in dark mode, `panel` in light mode.
     static let card = Color(light: 0xFBFAF6, dark: 0x17171B)
     static let control = Color(light: 0xE2DDD1, dark: Hex.controlDark)
+    /// A box inside a card (a decision on a tile, a waiting pill): `panel` on the dark card, the
+    /// window beige on the light one (`Palco.dc.html`).
+    static let inset = Color(light: 0xF4F1EA, dark: 0x1D1D23)
     /// Text fields and editors: the list color in dark mode, `panel` in light mode.
     static let field = Color(light: 0xFFFEFB, dark: 0x16161A)
     /// White 7% in dark mode, `#281E14` 11% in light mode.

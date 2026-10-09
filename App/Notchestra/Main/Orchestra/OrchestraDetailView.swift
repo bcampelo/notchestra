@@ -14,17 +14,20 @@ struct OrchestraDetailView: View {
     private var hasPlan: Bool { !(state.score?.tasks.isEmpty ?? true) }
 
     var body: some View {
-        ScrollView([.vertical]) {
-            VStack(alignment: .leading, spacing: 20) {
+        FilledScrollView {
+            VStack(alignment: .leading, spacing: 18) {
                 OrchestraHeaderView(
                     state: state, catalog: model.run.catalog, agentName: model.run.agentName, isLive: isLive,
                     isCancelling: isLive && orchestras.isCancelling,
                     onPause: orchestras.pause, onResume: orchestras.resume, onCancel: orchestras.cancel,
-                    viewMode: hasPlan ? Binding(get: { mode }, set: { orchestras.pickView($0, of: id) }) : nil
+                    viewMode: hasPlan ? Binding(get: { mode }, set: { orchestras.pickView($0, of: id) }) : nil,
+                    showsStateLine: !(hasPlan && mode == .stage)
                 )
                 content
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle("Orquestra")
@@ -51,15 +54,17 @@ struct OrchestraDetailView: View {
             }
             if !score.summary.isEmpty {
                 Text(score.summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.bodyFont)
+                    .lineSpacing(Theme.bodyLineSpacing)
+                    .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ScrollView(.horizontal) {
+                let stage = orchestras.stage(of: id)
                 ScoreGraphView(score: score, state: state) { task in
                     ScoreCardView(
                         task: task, progress: state.progress(of: task.id), catalog: model.run.catalog,
-                        agentName: model.run.agentName
+                        agentName: model.run.agentName, verdicts: stage.log(of: task.id).verdicts
                     ) {
                         if let runId = state.progress(of: task.id).currentRunId { model.openTaskRun(runId) }
                     }
@@ -70,16 +75,17 @@ struct OrchestraDetailView: View {
             .scrollIndicators(.automatic)
             OrchestraResultPanel(state: state)
         } else if state.phase == .planning || state.phase == .idle {
-            DetailPanel(title: "Maestro planejando", systemImage: "wand.and.stars") {
+            DetailPanel(title: "Maestro planejando", tint: Theme.accent) {
                 HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
+                    LED(color: Theme.accent)
                     Text("Lendo o projeto e dividindo o pedido em tarefas.")
-                        .foregroundStyle(.secondary)
+                        .font(Theme.bodyFont)
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 ForEach(Array(state.maestroLines.enumerated()), id: \.offset) { _, line in
                     Text(line)
-                        .font(.system(.callout, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(Theme.monoBody)
+                        .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
                 }
             }
@@ -89,57 +95,68 @@ struct OrchestraDetailView: View {
     }
 }
 
-/// End of the orchestra, and the maestro's final review.
+/// End of the orchestra, and the maestro's final review: the outcome pill, the detail, one verdict
+/// per review with its issues, and where the result is.
 struct OrchestraResultPanel: View {
     let state: OrchestraState
 
     var body: some View {
         if !state.finalVerdicts.isEmpty || state.finalReviewDetail != nil || state.isFinished || isReviewing {
-            DetailPanel(title: "Resultado", systemImage: "checklist") {
+            DetailPanel(title: "Resultado", tint: tint) {
                 if let outcome = state.outcome {
-                    Label(outcome.title, systemImage: outcome.symbol)
-                        .font(.headline)
-                        .foregroundStyle(outcome.color)
+                    StatePill(text: outcome.title, color: outcome.color)
                     if let detail = state.detail {
                         Text(detail)
-                            .font(.callout)
+                            .font(Theme.bodyFont)
+                            .lineSpacing(Theme.bodyLineSpacing)
+                            .foregroundStyle(Theme.textPrimary)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else if isReviewing {
                     HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
+                        LED(color: Theme.accent)
                         Text("O maestro está conferindo o resultado inteiro contra o pedido.")
-                            .foregroundStyle(.secondary)
+                            .font(Theme.bodyFont)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
                 ForEach(state.finalVerdicts.keys.sorted(), id: \.self) { wave in
                     if let verdict = state.finalVerdicts[wave] {
-                        Divider()
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(
-                                (wave == 0 ? "Revisão final" : "Revisão depois da onda \(wave)") + (verdict.approved ? ": aprovada" : ": reprovada"),
-                                systemImage: verdict.approved ? "checkmark.seal.fill" : "xmark.seal.fill"
-                            )
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(verdict.approved ? StatusColor.success : StatusColor.failure)
-                            Text(verdict.summary).font(.callout).textSelection(.enabled)
+                        Rectangle().fill(Theme.hairline).frame(height: 1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 10) {
+                                SilkLabel(wave == 0 ? "Revisão final" : "Revisão depois da onda \(wave)")
+                                StatePill(text: verdict.approved ? "Aprovada" : "Reprovada",
+                                          color: verdict.approved ? Theme.successText : Theme.dangerText)
+                            }
+                            Text(verdict.summary)
+                                .font(Theme.bodyFont)
+                                .foregroundStyle(Theme.textPrimary)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
                             ForEach(Array(verdict.issues.enumerated()), id: \.offset) { _, issue in
-                                Text("• [\(issue.severity.rawValue)] \(issue.description)" + (issue.file.map { " (\($0))" } ?? ""))
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-                                    .textSelection(.enabled)
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    SeverityBadge(severity: issue.severity)
+                                    Text(issue.description + (issue.file.map { " · \($0)" } ?? ""))
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(Theme.textSecondary)
+                                        .textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
                     }
                 }
                 if let detail = state.finalReviewDetail, state.finalVerdicts[state.wave] == nil {
-                    Text(detail).font(.callout).foregroundStyle(StatusColor.failure)
+                    Text(detail).font(Theme.bodyFont).foregroundStyle(Theme.dangerText)
                 }
                 if state.outcome != nil, let branch = state.integrationBranch {
-                    Text("Revise o branch \(branch) e mescle no main quando quiser. A orquestra nunca toca no main.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    (Text("Revise o branch ") + Text(branch).font(Theme.mono).foregroundStyle(Theme.textSecondary)
+                        + Text(" e mescle no main quando quiser. A orquestra nunca toca no main."))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                        .textSelection(.enabled)
                 }
             }
         }
@@ -147,5 +164,15 @@ struct OrchestraResultPanel: View {
 
     private var isReviewing: Bool {
         if case .reviewing = state.phase { true } else { false }
+    }
+
+    private var tint: Color? {
+        switch state.outcome {
+        case .approved, .completed: Theme.success
+        case .failed, .notApproved: Theme.danger
+        case .partial: Theme.accent
+        case .planCancelled, .cancelled: nil
+        case nil: isReviewing ? Theme.accent : nil
+        }
     }
 }

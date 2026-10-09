@@ -58,9 +58,15 @@ struct MaestroStripView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(Theme.panel, in: shape)
+        .background(Theme.card, in: shape)
+        .overlay {
+            // Inner highlight of 1 pt on dark panels (MASTER).
+            if scheme == .dark {
+                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.04), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+            }
+        }
         .overlay(shape.strokeBorder(Theme.accent.opacity(0.22), lineWidth: 1))
-        .shadow(color: scheme == .dark ? .clear : .black.opacity(0.07), radius: 2, y: 1)
+        .themeShadow()
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }

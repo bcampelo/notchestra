@@ -18,7 +18,7 @@ struct ScoreApprovalView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             NoticeBox(
-                systemImage: "hand.raised.fill", color: StatusColor.warning,
+                systemImage: "hand.raised.fill", color: Theme.accentText,
                 text: "Confira o plano antes de qualquer agente mexer no código. Troque agentes, edite, remova ou adicione tarefas e aprove."
             )
             if let editor {
@@ -69,18 +69,21 @@ struct ScoreApprovalView: View {
         HStack(alignment: .center, spacing: 12) {
             if let blocker = editor.blockers.first {
                 Label(blocker.message(agentName: model.run.agentName), systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(StatusColor.failure)
-                    .font(.callout)
+                    .foregroundStyle(Theme.dangerText)
+                    .font(Theme.bodyFont)
                     .lineLimit(2)
             } else if let error = orchestras.lastError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(StatusColor.failure)
-                    .font(.callout)
+                    .foregroundStyle(Theme.dangerText)
+                    .font(Theme.bodyFont)
                     .lineLimit(2)
             } else {
-                Text(editor.isModified ? "Plano editado. As tarefas que você não escolheu foram roteadas de novo." : "\(editor.score.tasks.count) tarefas prontas.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    SilkLabel("Plano")
+                    Text(editor.isModified ? "Editado. As tarefas que você não escolheu foram roteadas de novo." : "\(editor.score.tasks.count) tarefas prontas.")
+                        .font(Theme.bodyFont)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
             Spacer(minLength: 12)
             Button {
@@ -89,33 +92,37 @@ struct ScoreApprovalView: View {
             } label: {
                 Label("Adicionar tarefa", systemImage: "plus")
             }
+            .buttonStyle(.themeSecondary)
             .help("Nova tarefa depois da selecionada")
             if editor.isModified {
                 Button("Desfazer edições") {
                     self.editor?.revert()
                     selectedId = nil
                 }
+                .buttonStyle(.themeSecondary)
             }
             Button("Recusar", role: .destructive) {
                 orchestras.respond(to: request, option: OrchestraApprovals.PlanOption.cancel, channel: "window")
             }
+            .buttonStyle(.themeDanger)
             .help("Não rodar este plano. Nada é criado.")
             Button {
                 orchestras.approvePlan(editor.isModified ? editor.score : nil, channel: "window")
             } label: {
                 HStack(spacing: 8) {
                     Text("Aprovar plano")
-                    Text("⌘↩").fontWeight(.regular).opacity(0.8)
+                    Text("⌘↩").font(Theme.mono).opacity(0.6)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 6)
             }
             .buttonStyle(.themePrimary)
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(!editor.canApprove)
             .help("Começar as tarefas (⌘↩)")
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.035)))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .themePanel(radius: Theme.Radius.tile, padding: nil, background: Theme.card)
     }
 }
 
@@ -134,15 +141,18 @@ struct EditableScoreCard: View {
     let onRemove: () -> Void
 
     @State private var title = ""
-    @Environment(\.colorScheme) private var colorScheme
+
+    private func channelText(_ agent: String?) -> Color {
+        agent.map { Theme.channelText(agentId: $0, catalog: catalog) } ?? Theme.dangerText
+    }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(task.label)
-                    .font(.caption.monospaced().weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            HStack(spacing: 8) {
+                // Nobody plays yet: the LED is unlit, the label takes the executor's channel.
+                LED(color: Theme.ledOff, isOn: false)
+                SilkLabel(task.label, color: task.executor.map { Theme.channelText(agentId: $0, catalog: catalog) })
                 Menu {
                     ForEach(TaskKind.allCases, id: \.self) { kind in
                         Button(kind.title) { onKind(kind) }
@@ -152,80 +162,82 @@ struct EditableScoreCard: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .font(.caption2)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.textTertiary)
                 .help("Tipo e complexidade (o roteador usa os dois)")
                 Spacer(minLength: 4)
                 Button(action: onRemove) {
                     Image(systemName: "trash")
+                        .font(.system(size: 11))
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textLabel)
                 .help("Remover a tarefa (sai das dependências das outras)")
                 .accessibilityLabel("Remover \(task.id.uppercased())")
             }
             TextField("Título da tarefa", text: $title)
                 .textFieldStyle(.plain)
-                .font(.callout.weight(.semibold))
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
                 .onSubmit { onTitle(title) }
                 .onChange(of: title) { _, value in onTitle(value) }
             agentMenu(title: "Executor", selected: task.executor, action: onExecutor)
             agentMenu(title: "Revisor", selected: task.reviewer, action: onReviewer)
             // Why the maestro suggested the agent, then why the router picked these two.
             if let why = task.why {
-                Text("\(Text("Maestro:").fontWeight(.semibold)) \(why)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help("Maestro: \(why)")
+                reason("Maestro", why, lines: 2)
             }
             if let routing = task.routing {
-                Text("\(Text("Roteador:").fontWeight(.semibold)) \(routing.text(agentName: agentName))")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(task.why == nil ? 3 : 2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help(routing.text(agentName: agentName))
+                reason("Roteador", routing.text(agentName: agentName), lines: task.why == nil ? 3 : 2)
             }
             Spacer(minLength: 0)
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Theme.panel)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(hasProblems ? StatusColor.failure : (isSelected ? Theme.accent : Theme.hairline),
-                              lineWidth: hasProblems || isSelected ? 1.5 : 0.5)
-        )
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.3 : 0.06), radius: 3, y: 1)
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .themePanel(radius: Theme.Radius.card, padding: nil, background: Theme.card)
+        .overlay {
+            if hasProblems || isSelected {
+                shape.strokeBorder(hasProblems ? Theme.danger.opacity(0.7) : Theme.accent, lineWidth: 1.5)
+            }
+        }
+        .contentShape(shape)
         .onTapGesture(perform: onSelect)
         .onAppear { title = task.title }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(task.label), \(task.title)")
     }
 
+    private func reason(_ who: String, _ text: String, lines: Int) -> some View {
+        (Text(who.uppercased() + "  ").font(.system(size: 9.5, weight: .semibold)).tracking(9.5 * 0.14).foregroundStyle(Theme.textLabel)
+            + Text(text).font(.system(size: 11)).foregroundStyle(Theme.textTertiary))
+            .lineSpacing(1.5)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
+            .help("\(who): \(text)")
+    }
+
     private func agentMenu(title: String, selected: String?, action: @escaping (String) -> Void) -> some View {
         let name = selected.map(agentName) ?? "Escolher"
         let model = selected.flatMap { id in catalog?.agents.first { $0.id == id }?.model }
         return HStack(spacing: 6) {
-            AgentLED(color: selected.map { Color(agentId: $0, catalog: catalog) } ?? .secondary, isOn: false, isLit: selected != nil)
+            Text(title == "Revisor" ? "revisa" : "faz")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.textLabel)
+                .frame(width: 38, alignment: .leading)
             // Borderless menus draw only one text of the label: keep it a single string.
             Menu {
                 ForEach(catalog?.agents ?? []) { agent in
                     Button(agent.model.map { "\(agent.name) (\($0))" } ?? agent.name) { action(agent.id) }
                 }
             } label: {
-                Text((title == "Revisor" ? "revisa: " : "faz: ") + name + (model.map { " · \($0)" } ?? ""))
+                Text(name + (model.map { " · \($0)" } ?? ""))
             }
             .menuStyle(.borderlessButton)
             .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(selected == nil ? StatusColor.failure : .primary)
+            .foregroundStyle(channelText(selected))
+            .tint(channelText(selected))
         }
-        .font(.caption)
+        .font(.system(size: 12, weight: .medium))
         .lineLimit(1)
         .help("Trocar o \(title.lowercased())")
     }
@@ -249,27 +261,27 @@ struct TaskInspector: View {
         DetailPanel(title: "\(task.id.uppercased()) · \(task.title.isEmpty ? "Sem título" : task.title)", systemImage: "square.and.pencil") {
             ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
                 Label(problem.message(agentName: agentName), systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(StatusColor.failure)
-                    .font(.callout)
+                    .foregroundStyle(Theme.dangerText)
+                    .font(Theme.bodyFont)
             }
             Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 12) {
                 GridRow {
-                    Text("Descrição").foregroundStyle(.secondary)
+                    fieldLabel("Descrição")
                     editor($description, minHeight: 60)
                         .onChange(of: description) { _, value in onDescription(value) }
                 }
                 GridRow {
-                    Text("Critérios").foregroundStyle(.secondary)
+                    fieldLabel("Critérios")
                     VStack(alignment: .leading, spacing: 4) {
                         editor($criteria, minHeight: 70)
                             .onChange(of: criteria) { _, value in onCriteria(value) }
                         Text("Um por linha. O revisor só aprova quando todos são atendidos.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.textTertiary)
                     }
                 }
                 GridRow {
-                    Text("Complexidade").foregroundStyle(.secondary)
+                    fieldLabel("Complexidade")
                     Picker("Complexidade", selection: Binding(get: { task.complexity }, set: onComplexity)) {
                         Text("1 · pequena").tag(1)
                         Text("2 · média").tag(2)
@@ -281,7 +293,7 @@ struct TaskInspector: View {
                 }
                 if !others.isEmpty {
                     GridRow {
-                        Text("Depende de").foregroundStyle(.secondary)
+                        fieldLabel("Depende de")
                         FlowToggles(others: others, selected: Set(task.dependsOn)) { id, on in
                             var deps = task.dependsOn.filter { $0 != id }
                             if on { deps.append(id) }
@@ -290,7 +302,8 @@ struct TaskInspector: View {
                     }
                 }
             }
-            .font(.callout)
+            .font(Theme.bodyFont)
+            .foregroundStyle(Theme.textPrimary)
         }
         .onAppear {
             description = task.description
@@ -298,14 +311,18 @@ struct TaskInspector: View {
         }
     }
 
+    private func fieldLabel(_ text: String) -> some View {
+        SilkLabel(text).padding(.top, 3)
+    }
+
     private func editor(_ text: Binding<String>, minHeight: CGFloat) -> some View {
         TextEditor(text: text)
-            .font(.callout)
+            .font(Theme.bodyFont)
+            .foregroundStyle(Theme.textPrimary)
             .scrollContentBackground(.hidden)
             .padding(6)
             .frame(minHeight: minHeight, maxHeight: 160)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.field))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.buttonBorder, lineWidth: 1))
+            .themeField()
     }
 }
 
@@ -317,29 +334,32 @@ private struct FlowToggles: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(others) { other in
-                Toggle(isOn: Binding(get: { selected.contains(other.id) }, set: { onChange(other.id, $0) })) {
-                    Text(other.id.uppercased()).font(.callout.monospaced())
-                }
-                .toggleStyle(.button)
-                .help(other.title)
+                let isOn = selected.contains(other.id)
+                FilterChip(title: other.id.uppercased(), isSelected: isOn) { onChange(other.id, !isOn) }
+                    .help(other.title)
             }
         }
     }
 }
 
-/// Decisions the live orchestra waits for besides the plan: a failed task, the final review.
+/// Decisions the live orchestra waits for besides the plan (a failed task, the final review): an
+/// amber panel with the detail and one button per choice, the main one in amber.
 struct OrchestraDecisionsPanel: View {
     let requests: [ApprovalRequest]
     let onRespond: (ApprovalRequest, String) -> Void
 
     var body: some View {
         ForEach(requests) { request in
-            DetailPanel(title: title(request), systemImage: "exclamationmark.triangle.fill") {
+            DetailPanel(title: title(request), tint: Theme.accent, accessory: {
+                StatePill(text: "Precisa de você", color: Theme.accentText, background: Theme.accent.opacity(0.14), dot: false)
+            }) {
                 Text(request.detail)
-                    .font(.callout)
+                    .font(Theme.bodyFont)
+                    .lineSpacing(Theme.bodyLineSpacing)
+                    .foregroundStyle(Theme.textPrimary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
+                HStack(spacing: 8) {
                     Spacer()
                     ForEach(request.options) { option in
                         Button(role: option.role == .destructive ? .destructive : nil) {
@@ -347,10 +367,19 @@ struct OrchestraDecisionsPanel: View {
                         } label: {
                             Text(label(option.id))
                         }
+                        .buttonStyle(.theme(style(option.role)))
                         .keyboardShortcut(option.role == .primary ? .defaultAction : nil)
                     }
                 }
             }
+        }
+    }
+
+    private func style(_ role: ApprovalRequest.Option.Role) -> ThemeButtonStyle.Kind {
+        switch role {
+        case .primary: .primary
+        case .destructive: .danger
+        default: .secondary
         }
     }
 
