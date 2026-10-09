@@ -52,6 +52,8 @@ final class AgentsModel {
     }
     /// Called with the saved catalog, so the composer and the island see the change.
     @ObservationIgnored var onSaved: ((AgentCatalog) -> Void)?
+    /// Where test results are kept for the orchestra router. Nil (the demo) keeps them in memory.
+    @ObservationIgnored var checkLogURL: URL? = AgentCheckLog.defaultURL
 
     @ObservationIgnored private var testTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var statusTask: Task<Void, Never>?
@@ -145,11 +147,16 @@ final class AgentsModel {
         guard let agent = agents.first(where: { $0.id == id }), !testing.contains(id) else { return }
         testing.insert(id)
         let provider = checkProvider
+        let logURL = checkLogURL
         testTasks[id] = Task {
             let result = try? await provider(agent)
             self.testing.remove(id)
             self.testTasks[id] = nil
-            if let result { self.tests[id] = TestRecord(result: result, date: Date()) }
+            if let result {
+                let date = Date()
+                self.tests[id] = TestRecord(result: result, date: date)
+                if let logURL { try? AgentCheckLog.record(result, for: agent, at: date, url: logURL) }
+            }
         }
     }
 

@@ -56,6 +56,7 @@ enum DemoComposer {
         composer.projectProvider = { readiness($0) }
         let availability = availability
         composer.availabilityProvider = { _ in availability }
+        composer.checkLogProvider = { AgentCheckLog() }
         let home = DemoFixtures.home
         let recents: [RecentProjects.Entry] = [
             .init(path: "\(home)/notchestra-teste", lastUsed: now.addingTimeInterval(-2 * 3600)),

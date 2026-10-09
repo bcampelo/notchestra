@@ -42,6 +42,8 @@ final class ComposerModel {
 
     private(set) var project: ProjectReadiness?
     private(set) var availability: [String: AgentAvailability] = [:]
+    /// Last "Testar" result of each agent, read with the availability.
+    private(set) var checkLog = AgentCheckLog()
     private(set) var recentProjects: [RecentProjects.Entry] = []
     private(set) var templates: [RunTemplate] = []
     /// Name of the template loaded last, shown next to the "Modelos" menu.
@@ -77,6 +79,8 @@ final class ComposerModel {
     @ObservationIgnored var orchestraInProgress: () -> Bool = { false }
     @ObservationIgnored var orchestraPolicy: () -> Result<RoutingPolicy, OrchestraModel.PolicyError> = { .success(.standard) }
     @ObservationIgnored var usageSnapshots: () -> [String: UsageSnapshot] = { [:] }
+    /// Replaced by the demo, so a test on this Mac does not change the snapshots.
+    @ObservationIgnored var checkLogProvider: @Sendable () -> AgentCheckLog = { AgentCheckLog.load() }
     /// Starts the orchestra (the window model goes to its score).
     @ObservationIgnored var launchOrchestra: ((OrchestraConfig, [String: AgentStatus]) -> Void)?
 
@@ -132,12 +136,16 @@ final class ComposerModel {
 
     // MARK: Orchestra
 
-    /// What the router knows of each agent: installed and the latest limits.
+    /// What the router knows of each agent: installed, whether its last test failed and the latest limits.
     var agentStatuses: [String: AgentStatus] {
         let snapshots = usageSnapshots()
         var statuses: [String: AgentStatus] = [:]
         for agent in catalog?.agents ?? [] {
-            statuses[agent.id] = AgentStatus(isInstalled: availability[agent.id].map(\.isInstalled), usage: snapshots[agent.id])
+            statuses[agent.id] = AgentStatus(
+                isInstalled: availability[agent.id].map(\.isInstalled),
+                failedLastCheck: checkLog.failedLastCheck(agent),
+                usage: snapshots[agent.id]
+            )
         }
         return statuses
     }
@@ -186,6 +194,7 @@ final class ComposerModel {
 
     func refreshAvailability() {
         guard let catalog else { return }
+        checkLog = checkLogProvider()
         let provider = availabilityProvider
         Task {
             let result = await provider(catalog)

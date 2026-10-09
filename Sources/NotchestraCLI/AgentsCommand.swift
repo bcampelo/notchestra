@@ -72,6 +72,8 @@ struct AgentsCommand: AsyncParsableCommand {
                     "✗ could not start: \(reason)"
                 }
                 if !result.succeeded { allPassed = false }
+                // The orchestra router skips agents whose last test failed.
+                try? AgentCheckLog.record(result, for: agent)
                 print("\(agent.id)\(version.map { " (\($0))" } ?? ""): \(line)")
             }
             if !allPassed { throw ExitCode(1) }

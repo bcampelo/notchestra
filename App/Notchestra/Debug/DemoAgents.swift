@@ -63,6 +63,7 @@ enum DemoAgents {
 
         let agents = model.agents
         agents.url = url
+        agents.checkLogURL = nil
         let availability = availability
         agents.availabilityProvider = { _ in availability }
         let versions = versions
@@ -83,6 +84,7 @@ enum DemoAgents {
         let json = catalogJSON.replacingOccurrences(of: #""timeoutSeconds": 1800"#, with: #""timeoutSeconds": "30 min""#)
         try? json.write(to: url, atomically: true, encoding: .utf8)
         agents.url = url
+        agents.checkLogURL = nil
     }
 }
 #endif

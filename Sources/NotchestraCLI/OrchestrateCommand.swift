@@ -107,10 +107,14 @@ struct OrchestrateCommand: AsyncParsableCommand {
         guard outcome == .completed || outcome == .approved else { throw ExitCode(1) }
     }
 
-    /// Installed or not, from the login shell PATH.
+    /// Installed or not (from the PATH) and whether the last `notchestra agents check` or "Testar" failed.
     static func statuses(_ catalog: AgentCatalog) -> [String: AgentStatus] {
         let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return AgentAvailability.check(catalog, searchPath: path).mapValues { AgentStatus(isInstalled: $0.isInstalled) }
+        let checks = AgentCheckLog.load()
+        let failed = checks.failedIds(in: catalog)
+        return AgentAvailability.check(catalog, searchPath: path).reduce(into: [:]) { statuses, item in
+            statuses[item.key] = AgentStatus(isInstalled: item.value.isInstalled, failedLastCheck: failed.contains(item.key))
+        }
     }
 
     /// Asks each request on the terminal.
