@@ -49,7 +49,7 @@ final class SessionReviewModel {
     }
     /// Where reviews are logged and which runner calls the agent.
     @ObservationIgnored var contextProvider: @Sendable (AgentCatalog) -> RunContext = { catalog in
-        RunContext(agents: catalog, store: RunStore(root: NotchestraPaths.reviews))
+        RunContext(agents: catalog, store: RunStore(root: NotchestraPaths.reviews), ignoredPaths: AppSettings.load().ignoredPaths)
     }
 
     @ObservationIgnored private var reviewTask: Task<Void, Never>?

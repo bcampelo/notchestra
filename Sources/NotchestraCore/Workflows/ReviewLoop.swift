@@ -40,7 +40,9 @@ private final class Execution: Sendable {
         self.context = context
         let sink = EventSink(runId: context.runId, store: context.store, continuation: continuation)
         self.sink = sink
-        steps = WorkflowSteps(runId: context.runId, runner: context.runner, store: context.store, sink: sink)
+        steps = WorkflowSteps(
+            runId: context.runId, runner: context.runner, store: context.store, sink: sink, ignoredPaths: context.ignoredPaths
+        )
     }
 
     private var runId: String { context.runId }
@@ -109,7 +111,7 @@ private final class Execution: Sendable {
     private func checkRepository(_ git: Git, path: String) async throws {
         guard try await git.isRepository() else { throw ReviewLoopError.notAGitRepository(path) }
         guard try await git.headCommit() != nil else { throw ReviewLoopError.noCommits(path) }
-        let dirty = try await git.dirtyFiles()
+        let dirty = try await git.dirtyFiles(ignoring: context.ignoredPaths)
         guard dirty.isEmpty else { throw ReviewLoopError.dirtyWorkingTree(path, files: dirty) }
     }
 
@@ -166,11 +168,12 @@ private final class Execution: Sendable {
         )
     }
 
-    /// Commits the round. Returns false when the executor left the tree unchanged (the commit is then empty).
+    /// Commits the round, without the ignored tool folders. Returns false when the executor left the
+    /// tree unchanged (the commit is then empty).
     @discardableResult
     private func checkpoint(_ git: Git, round: Int) async throws -> Bool {
-        let changed = try await !git.dirtyFiles().isEmpty
-        try await git.run(["add", "-A"])
+        let changed = try await !git.dirtyFiles(ignoring: context.ignoredPaths).isEmpty
+        try await git.addAll(ignoring: context.ignoredPaths)
         var arguments = ["commit", "--allow-empty", "--no-verify", "-q", "-m", "notchestra: round \(round)"]
         // Repositories without an identity would make the commit fail; use a neutral one only in that case.
         if (try? await git.run(["config", "user.email"]))?.isEmpty ?? true {

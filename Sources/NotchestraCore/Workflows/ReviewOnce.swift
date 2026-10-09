@@ -47,7 +47,7 @@ public struct ReviewOnce: Workflow {
         let scope: ReviewScope
         switch config.scope {
         case .uncommitted:
-            guard try await !git.dirtyFiles().isEmpty else { throw ReviewOnceError.nothingToReview(.uncommitted) }
+            guard try await !git.dirtyFiles(ignoring: context.ignoredPaths).isEmpty else { throw ReviewOnceError.nothingToReview(.uncommitted) }
             scope = .uncommitted
         case .commits(let base):
             let name = base.trimmingCharacters(in: .whitespaces)
@@ -66,7 +66,7 @@ public struct ReviewOnce: Workflow {
         var record = ReviewOnceRecord(reviewId: runId, config: resolved, startedAt: Date(), headCommit: head)
         try save(record, store)
         let sink = EventSink(runId: runId, store: store, continuation: continuation)
-        let steps = WorkflowSteps(runId: runId, runner: context.runner, store: store, sink: sink)
+        let steps = WorkflowSteps(runId: runId, runner: context.runner, store: store, sink: sink, ignoredPaths: context.ignoredPaths)
         try sink.emit(.runStarted(runId: runId, workflow: Self.name))
         try sink.emit(.roundStarted(round: 1, maxRounds: 1))
 

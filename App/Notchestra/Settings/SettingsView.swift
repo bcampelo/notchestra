@@ -6,6 +6,8 @@ struct SettingsView: View {
     let shortcuts: ShortcutSettingsModel
     /// Nil in the shortcut snapshots, which do not show the limits section.
     var claudeLimits: ClaudeLimitsModel?
+    /// Nil in the older snapshots, which do not show the protection section.
+    var ignoredPaths: IgnoredPathsModel?
     /// Off for snapshots, where the window is not a real scene.
     var managesDock = true
 
@@ -35,6 +37,10 @@ struct SettingsView: View {
 
             if let claudeLimits {
                 ClaudeLimitsSection(model: claudeLimits)
+            }
+
+            if let ignoredPaths {
+                IgnoredPathsSection(model: ignoredPaths)
             }
 
             Section("Arquivos") {

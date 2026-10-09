@@ -17,6 +17,7 @@
 #   FAKE_SLEEP             seconds to sleep between start and end
 #   FAKE_EXIT_CODE         exit with this code after doing the work (default 0)
 #   FAKE_NO_CHANGES        if 1, does not touch any file (round without changes)
+#   FAKE_SIDE_EFFECT       shell code run in the folder after the work (a tool folder, for example)
 set -u
 
 prompt="${1:-}"
@@ -43,6 +44,8 @@ elif [[ "${FAKE_NO_CHANGES:-0}" != "1" ]]; then
     [[ "${FAKE_TAG_WITH_PWD:-0}" == "1" ]] && tag=" $(basename "$PWD")"
     echo "line $((lines + 1))$tag" >> "$file"
 fi
+
+[[ -n "${FAKE_SIDE_EFFECT:-}" ]] && eval "$FAKE_SIDE_EFFECT"
 
 echo "Fake executor received a prompt with ${#prompt} characters."
 echo "fake-executor: working" >&2

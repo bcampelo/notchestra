@@ -13,16 +13,20 @@ public struct RunContext: Sendable {
     public let runner: AgentRunner
     /// Where to persist the run. Nil keeps everything in memory.
     public let store: RunStore?
+    /// Tool folders the reviewer guard skips and the checkpoints do not commit.
+    public let ignoredPaths: IgnoredPaths
 
     public init(
         runId: String = RunStore.makeRunId(),
         agents: AgentCatalog,
         runner: AgentRunner = AgentRunner(),
-        store: RunStore? = RunStore()
+        store: RunStore? = RunStore(),
+        ignoredPaths: IgnoredPaths = .standard
     ) {
         self.runId = runId
         self.agents = agents
         self.runner = runner
         self.store = store
+        self.ignoredPaths = ignoredPaths
     }
 }

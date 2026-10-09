@@ -16,6 +16,8 @@ public actor WorktreeManager {
     public nonisolated let repository: URL
     public nonisolated let orchestraId: String
     public nonisolated let root: URL
+    /// Tool folders (`.claude-flow/`) that the conflict commit leaves out. Task runs get the same list.
+    public nonisolated let ignoredPaths: IgnoredPaths
     private let git: Git
     private var locked = false
     private var lockWaiters: [CheckedContinuation<Void, Never>] = []
@@ -24,9 +26,13 @@ public actor WorktreeManager {
     /// Task worktrees that exist now, by task id (the `-fix` ones under `<taskId>-fix`).
     public private(set) var worktrees: [String: URL] = [:]
 
-    public init(repository: URL, orchestraId: String, root: URL? = nil, runner: AgentRunner = AgentRunner()) {
+    public init(
+        repository: URL, orchestraId: String, root: URL? = nil, runner: AgentRunner = AgentRunner(),
+        ignoredPaths: IgnoredPaths = .standard
+    ) {
         self.repository = repository
         self.orchestraId = orchestraId
+        self.ignoredPaths = ignoredPaths
         self.root = root ?? Self.defaultRoot.appendingPathComponent(orchestraId, isDirectory: true)
         git = Git(runner: runner, directory: repository)
     }
@@ -132,7 +138,7 @@ public actor WorktreeManager {
             } catch is ReviewLoopError {
                 files = try await conflictedFiles(fix)
             }
-            try await fix.run(["add", "-A"])
+            try await fix.addAll(ignoring: ignoredPaths)
             try await fix.run(identity(fix) + [
                 "commit", "--no-verify", "-q", "--allow-empty", "-m", "notchestra: merge \(taskId) with conflicts to resolve",
             ])

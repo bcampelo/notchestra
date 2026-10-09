@@ -55,7 +55,7 @@ final class ComposerModel {
 
     // Replaced by the demo, whose projects and agents do not exist on this Mac.
     @ObservationIgnored var projectProvider: @Sendable (String) async -> ProjectReadiness = { path in
-        await ProjectReadiness.check(path)
+        await ProjectReadiness.check(path, ignoredPaths: AppSettings.load().ignoredPaths)
     }
     @ObservationIgnored var availabilityProvider: @Sendable (AgentCatalog) async -> [String: AgentAvailability] = { catalog in
         AgentAvailability.check(catalog, searchPath: await LoginShell.shared.path())

@@ -7,6 +7,7 @@ struct WorkflowSteps: Sendable {
     let runner: AgentRunner
     let store: RunStore?
     let sink: EventSink
+    var ignoredPaths: IgnoredPaths = .standard
 
     struct AgentRun {
         let text: String
@@ -86,7 +87,7 @@ struct WorkflowSteps: Sendable {
     private func guarded(
         _ reviewer: AgentDefinition, round: Int, directory: URL, body: () async throws -> AgentRun
     ) async throws -> GuardedRun {
-        let workspace = WorkspaceGuard(git: Git(runner: runner, directory: directory))
+        let workspace = WorkspaceGuard(git: Git(runner: runner, directory: directory), ignored: ignoredPaths)
         guard let snapshot = try await workspace.snapshot() else { return .ran(try await body()) }
         let restore = { try await Task.detached { try await workspace.restore(snapshot) }.value }
         let run: AgentRun

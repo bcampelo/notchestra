@@ -108,7 +108,8 @@ final class OrchestraModel {
         lastError = nil
         let orchestra = Orchestra(
             orchestraId: id, config: config, catalog: catalog, policy: policy, statuses: statuses,
-            store: runStore, approvals: approvals, control: control, orchestraStore: store
+            store: runStore, approvals: approvals, control: control, orchestraStore: store,
+            ignoredPaths: AppSettings.load().ignoredPaths
         )
         consumer = Task { [weak self] in
             do {

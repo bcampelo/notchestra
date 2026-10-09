@@ -27,8 +27,10 @@ public struct WorkspaceChange: Sendable, Equatable, Codable {
 /// one is removed. What was dirty before the review is kept.
 ///
 /// Limits: files ignored by `.gitignore` are not checked; empty folders the reviewer created are left.
+/// Paths in `ignored` (tool folders like `.claude-flow/`) are neither checked nor undone.
 struct WorkspaceGuard: Sendable {
     let git: Git
+    var ignored: IgnoredPaths = .standard
 
     enum FileState: Equatable, Sendable {
         case missing
@@ -185,7 +187,8 @@ struct WorkspaceGuard: Sendable {
         let raw = try await git.runRaw(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=none"])
         return raw.split(separator: "\0").compactMap { item in
             guard item.count > 3 else { return nil }
-            return Entry(code: String(item.prefix(2)), path: String(item.dropFirst(3)))
+            let path = String(item.dropFirst(3))
+            return ignored.contains(path) ? nil : Entry(code: String(item.prefix(2)), path: path)
         }
     }
 

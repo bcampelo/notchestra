@@ -185,7 +185,7 @@ struct OrchestraScheduler: Sendable {
 
     /// One review-loop, its events forwarded as `taskRun`.
     private func runLoop(_ taskId: String, purpose: TaskRunPurpose, runId: String, config: ReviewLoopConfig) async -> Completion {
-        let context = RunContext(runId: runId, agents: catalog, runner: runner, store: store)
+        let context = RunContext(runId: runId, agents: catalog, runner: runner, store: store, ignoredPaths: manager.ignoredPaths)
         let session = RunSession(workflow: ReviewLoop(config: config), context: context)
         let updates = session.start()
         let emit = emit

@@ -5,10 +5,16 @@ public struct AppSettings: Sendable, Equatable, Codable {
     /// Global shortcut that opens the main window from any app.
     public var openWindowShortcut: HotKey
     public var openWindowShortcutEnabled: Bool
+    /// Tool folders (`.claude-flow/`) the reviewer guard does not check and the runs do not commit.
+    public var ignoredPaths: IgnoredPaths
 
-    public init(openWindowShortcut: HotKey = .defaultOpenWindow, openWindowShortcutEnabled: Bool = true) {
+    public init(
+        openWindowShortcut: HotKey = .defaultOpenWindow, openWindowShortcutEnabled: Bool = true,
+        ignoredPaths: IgnoredPaths = .standard
+    ) {
         self.openWindowShortcut = openWindowShortcut
         self.openWindowShortcutEnabled = openWindowShortcutEnabled
+        self.ignoredPaths = ignoredPaths
     }
 
     /// The shortcut to register with the system, nil when it is off.
@@ -17,7 +23,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case openWindowShortcut, openWindowShortcutEnabled
+        case openWindowShortcut, openWindowShortcutEnabled, ignoredPaths
     }
 
     public init(from decoder: any Decoder) throws {
@@ -28,6 +34,9 @@ public struct AppSettings: Sendable, Equatable, Codable {
         openWindowShortcut = shortcut.flatMap { $0.problem == nil ? $0 : nil } ?? defaults.openWindowShortcut
         let enabled: Bool? = try? container.decodeIfPresent(Bool.self, forKey: .openWindowShortcutEnabled)
         openWindowShortcutEnabled = enabled ?? defaults.openWindowShortcutEnabled
+        // Missing means the default list; an empty list saved by the user stays empty.
+        let ignored: IgnoredPaths? = try? container.decodeIfPresent(IgnoredPaths.self, forKey: .ignoredPaths)
+        ignoredPaths = ignored ?? defaults.ignoredPaths
     }
 
     // MARK: Disk

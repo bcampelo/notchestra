@@ -6,10 +6,13 @@ import Foundation
 public struct Maestro: Sendable {
     public let agent: AgentDefinition
     let runner: AgentRunner
+    /// Tool folders (`.claude-flow/`) the guard does not check or undo.
+    let ignoredPaths: IgnoredPaths
 
-    public init(agent: AgentDefinition, runner: AgentRunner = AgentRunner()) {
+    public init(agent: AgentDefinition, runner: AgentRunner = AgentRunner(), ignoredPaths: IgnoredPaths = .standard) {
         self.agent = agent
         self.runner = runner
+        self.ignoredPaths = ignoredPaths
     }
 
     /// One call to the maestro, kept for the logs.
@@ -139,7 +142,7 @@ public struct Maestro: Sendable {
     private func guardedRun(
         _ prompt: String, directory: URL, onOutput: (@Sendable (AgentOutputLine) -> Void)?
     ) async throws -> Run {
-        let workspace = WorkspaceGuard(git: Git(runner: runner, directory: directory))
+        let workspace = WorkspaceGuard(git: Git(runner: runner, directory: directory), ignored: ignoredPaths)
         let snapshot = try await workspace.snapshot()
         let run: Run
         do {

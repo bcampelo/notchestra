@@ -20,14 +20,17 @@ public struct Orchestra: Sendable {
     public let worktreeRoot: URL?
     /// Where `orchestra.json`, `events.jsonl` and the maestro logs go. Nil keeps them in memory.
     public let orchestraStore: OrchestraStore?
+    /// Tool folders (`.claude-flow/`) the guard skips and the checkpoints and merges leave out.
+    public let ignoredPaths: IgnoredPaths
 
     public init(
         orchestraId: String = RunStore.makeRunId(), config: OrchestraConfig, catalog: AgentCatalog,
         policy: RoutingPolicy = .standard, statuses: [String: AgentStatus] = [:], runner: AgentRunner = AgentRunner(),
         store: RunStore? = RunStore(), approvals: ApprovalCenter = ApprovalCenter(),
         control: OrchestraControl = OrchestraControl(), worktreeRoot: URL? = nil,
-        orchestraStore: OrchestraStore? = OrchestraStore()
+        orchestraStore: OrchestraStore? = OrchestraStore(), ignoredPaths: IgnoredPaths = .standard
     ) {
+        self.ignoredPaths = ignoredPaths
         self.orchestraId = orchestraId
         self.config = config
         self.catalog = catalog
@@ -79,7 +82,9 @@ public struct Orchestra: Sendable {
         await control.setOnChange { emit($0 ? .paused : .resumed) }
         emit(.started(orchestraId: orchestraId, request: config.request, directory: directory.path))
 
-        let manager = WorktreeManager(repository: directory, orchestraId: orchestraId, root: worktreeRoot, runner: runner)
+        let manager = WorktreeManager(
+            repository: directory, orchestraId: orchestraId, root: worktreeRoot, runner: runner, ignoredPaths: ignoredPaths
+        )
         var prepared = false
         let ending: (OrchestraOutcome, String?)
         do {
@@ -131,7 +136,7 @@ public struct Orchestra: Sendable {
         // 1. Plan.
         emit(.planningStarted(agentId: maestro.id))
         let context = try await ProjectContext.gather(directory: directory, runner: runner)
-        let planned = try await Maestro(agent: maestro, runner: runner).plan(
+        let planned = try await Maestro(agent: maestro, runner: runner, ignoredPaths: ignoredPaths).plan(
             request: config.request, directory: directory, context: context, agents: catalog.agents
         ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
         recorder?.writeMaestro(planned.attempts, prefix: "plan")
@@ -168,7 +173,7 @@ public struct Orchestra: Sendable {
         while true {
             try Task.checkCancellation()
             emit(.finalReviewStarted(agentId: maestro.id, wave: wave))
-            let review = try await Maestro(agent: maestro, runner: runner).review(
+            let review = try await Maestro(agent: maestro, runner: runner, ignoredPaths: ignoredPaths).review(
                 request: config.request, directory: manager.integrationDirectory, baseCommit: base, tasks: tasks,
                 skipped: result.skipped, diff: try await manager.integrationDiff(), wave: wave
             ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }

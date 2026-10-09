@@ -46,7 +46,7 @@ struct ReviewCommand: AsyncParsableCommand {
             acceptanceCriteria: criteria, scope: since.map { .commits(since: $0) } ?? .uncommitted
         )
         let store = RunStore(root: NotchestraPaths.reviews)
-        let context = RunContext(agents: catalog, store: store)
+        let context = RunContext(agents: catalog, store: store, ignoredPaths: AppSettings.load().ignoredPaths)
         print("\(config.reviewer) reviewing \(config.workingDirectory)")
 
         let verbose = verbose

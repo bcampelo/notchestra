@@ -118,9 +118,14 @@ final class ShortcutSettingsModel {
         }
     }
 
+    /// Writes only the shortcut keys over what is on disk, so other settings (the ignored paths,
+    /// saved by `IgnoredPathsModel`) are kept.
     private func save() {
         guard let url else { return }
-        try? settings.save(to: url)
+        var saved = AppSettings.load(from: url)
+        saved.openWindowShortcut = settings.openWindowShortcut
+        saved.openWindowShortcutEnabled = settings.openWindowShortcutEnabled
+        try? saved.save(to: url)
     }
 }
 

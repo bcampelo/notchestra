@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let shortcuts: ShortcutSettingsModel
     /// Claude status line setup (Ajustes > Limites de uso).
     let claudeLimits = ClaudeLimitsModel()
+    let ignoredPaths = IgnoredPathsModel()
     /// Limits of each agent: sidebar, composer and the idle island.
     let usage: UsageModel
     /// Orchestras: sidebar "Orquestras", the composer and the island.

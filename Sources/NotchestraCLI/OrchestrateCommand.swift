@@ -71,7 +71,7 @@ struct OrchestrateCommand: AsyncParsableCommand {
         let orchestra = Orchestra(
             config: config, catalog: catalog, policy: policy,
             statuses: Self.statuses(catalog), store: runsOptions.store, approvals: approvals,
-            orchestraStore: orchestrasOptions.store
+            orchestraStore: orchestrasOptions.store, ignoredPaths: AppSettings.load().ignoredPaths
         )
         let printer = OrchestraPrinter(verbose: verbose)
         let answerer = autoApprove ? nil : Task { await Self.answer(approvals) }

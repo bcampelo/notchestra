@@ -50,12 +50,15 @@ public struct ProjectReadiness: Sendable, Equatable {
     }
 
     /// Reads the folder on disk and its git state.
-    public static func check(_ directory: String, runner: AgentRunner = AgentRunner()) async -> ProjectReadiness {
+    /// `ignoredPaths` do not count as uncommitted changes (the run leaves them out of its commits).
+    public static func check(
+        _ directory: String, runner: AgentRunner = AgentRunner(), ignoredPaths: IgnoredPaths = .standard
+    ) async -> ProjectReadiness {
         let url = NotchestraPaths.resolve(directory.trimmingCharacters(in: .whitespaces))
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
         guard exists else { return ProjectReadiness(path: url.path, state: .notFound) }
-        let status = await GitInspector(directory: url, runner: runner).status()
+        let status = await GitInspector(directory: url, runner: runner, ignoredPaths: ignoredPaths).status()
         let notchestra = ProjectCheck.isNotchestraRepository(url)
             || status.root.map { ProjectCheck.isNotchestraRepository(URL(fileURLWithPath: $0)) } == true
         return ProjectReadiness(path: url.path, exists: true, status: status, isNotchestraRepository: notchestra)

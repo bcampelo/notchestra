@@ -10,7 +10,7 @@ public struct GitInspector: Sendable {
         /// Current branch; nil on a detached HEAD or outside a repository.
         public let branch: String?
         public let hasCommits: Bool
-        /// Paths with uncommitted changes, including untracked files.
+        /// Paths with uncommitted changes, including untracked files, minus the ignored tool folders.
         public let dirtyFiles: [String]
 
         public var isClean: Bool { isRepository && dirtyFiles.isEmpty }
@@ -27,10 +27,13 @@ public struct GitInspector: Sendable {
     }
 
     public let directory: URL
+    /// Left out of `Status.dirtyFiles`: tool folders the runs never commit (`.claude-flow/`).
+    public let ignoredPaths: IgnoredPaths
     private let git: Git
 
-    public init(directory: URL, runner: AgentRunner = AgentRunner()) {
+    public init(directory: URL, runner: AgentRunner = AgentRunner(), ignoredPaths: IgnoredPaths = .standard) {
         self.directory = directory
+        self.ignoredPaths = ignoredPaths
         git = Git(runner: runner, directory: directory)
     }
 
@@ -39,7 +42,7 @@ public struct GitInspector: Sendable {
         let root = try? await git.run(["rev-parse", "--show-toplevel"])
         let branch = try? await git.run(["symbolic-ref", "--short", "-q", "HEAD"])
         let hasCommits = (try? await git.headCommit()) != nil
-        let dirty = (try? await git.dirtyFiles()) ?? []
+        let dirty = (try? await git.dirtyFiles(ignoring: ignoredPaths)) ?? []
         return Status(
             isRepository: true, root: root, branch: branch?.isEmpty == false ? branch : nil,
             hasCommits: hasCommits, dirtyFiles: dirty

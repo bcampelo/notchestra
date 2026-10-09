@@ -49,9 +49,15 @@ struct Git: Sendable {
         }
     }
 
-    /// Paths reported by `git status --porcelain`, including untracked files.
-    func dirtyFiles() async throws -> [String] {
-        try await runRaw(["status", "--porcelain"]).split(separator: "\n").map { String($0.dropFirst(3)) }
+    /// Paths reported by `git status --porcelain`, including untracked files, minus `ignored`.
+    func dirtyFiles(ignoring ignored: IgnoredPaths = .none) async throws -> [String] {
+        let paths = try await runRaw(["status", "--porcelain"]).split(separator: "\n").map { String($0.dropFirst(3)) }
+        return ignored.removing(from: paths)
+    }
+
+    /// `git add -A` of everything except the ignored paths.
+    func addAll(ignoring ignored: IgnoredPaths) async throws {
+        try await run(["add", "-A", "--", ":/"] + ignored.excludePathspecs)
     }
 
     private final class Collector: @unchecked Sendable {

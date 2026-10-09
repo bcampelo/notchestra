@@ -130,7 +130,10 @@ final class RunViewModel {
     func start(_ config: ReviewLoopConfig) {
         guard !state.isActive, let catalog else { return }
         begin()
-        let session = RunSession(workflow: ReviewLoop(config: config), context: RunContext(agents: catalog, store: store))
+        let session = RunSession(
+            workflow: ReviewLoop(config: config),
+            context: RunContext(agents: catalog, store: store, ignoredPaths: AppSettings.load().ignoredPaths)
+        )
         self.session = session
         onCancel = { session.cancel() }
         Task {
