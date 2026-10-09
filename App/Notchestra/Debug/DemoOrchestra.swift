@@ -22,7 +22,9 @@ enum DemoOrchestra {
         variant("claude-opus", "Claude · Opus", "claude", model: "opus", family: "anthropic"),
         variant("claude-sonnet", "Claude · Sonnet", "claude", model: "sonnet", family: "anthropic"),
         variant("gemini-pro", "Gemini · Pro", "agy", model: "gemini-3.1-pro-high", family: "google"),
+        variant("claude-haiku", "Claude · Haiku", "claude", model: "haiku", family: "anthropic"),
         variant("gemini-flash", "Gemini · Flash", "agy", model: "gemini-3.8-flash-medium", family: "google"),
+        AgentDefinition(id: "gemini", name: "Gemini (Antigravity CLI)", executable: "agy", arguments: ["{prompt}"], timeoutSeconds: 900, family: "google"),
     ])
 
     private static func variant(_ id: String, _ name: String, _ executable: String, model: String, family: String) -> AgentDefinition {
@@ -33,30 +35,37 @@ enum DemoOrchestra {
 
     // MARK: Plans
 
+    /// The real router with the default policy. Codex is not installed in the demo, so complex
+    /// tasks are reviewed by Gemini · Pro and every reason on the cards is the router's own.
+    static let router = Router(
+        policy: .standard, catalog: catalog,
+        statuses: DemoComposer.availability.mapValues { AgentStatus(isInstalled: $0.isInstalled) }
+    )
+
     static func cartScore() -> Score {
-        Score(
+        router.route(Score(
             request: "Adicionar carrinho de compras com cupom de desconto: modelo, API, tela, testes e documentação.",
             summary: "Modelo primeiro; API e tela em paralelo depois dele; cupom e docs sobre a API; testes de ponta a ponta no fim.",
             tasks: [
-                task("t1", "Modelo de dados do carrinho", .code, 2, "kiro-sonnet", "claude-sonnet", files: ["src/cart/model.ts"]),
-                task("t2", "Endpoint POST /cart/items", .code, 2, "kiro-sonnet", "gemini-pro", deps: ["t1"], files: ["src/api/cart.ts"]),
-                task("t3", "Tela do carrinho", .ui, 3, "kiro-opus", "gemini-pro", deps: ["t1"], files: ["src/pages/cart.tsx"]),
-                task("t4", "Testes do endpoint", .tests, 2, "gemini-pro", "claude-sonnet", deps: ["t2"], files: ["test/api/cart.test.ts"]),
-                task("t5", "Cupom de desconto", .code, 2, "kiro-sonnet", "gemini-pro", deps: ["t2"], files: ["src/cart/coupon.ts"]),
-                task("t6", "Documentação da API", .docs, 1, "gemini-flash", "claude-sonnet", deps: ["t2"], files: ["docs/api.md"]),
-                task("t7", "Testes de ponta a ponta", .tests, 3, "kiro-opus", "gemini-pro", deps: ["t3", "t4"], files: ["e2e/cart.spec.ts"]),
+                task("t1", "Modelo de dados do carrinho", .code, 2, files: ["src/cart/model.ts"]),
+                task("t2", "Endpoint POST /cart/items", .code, 2, deps: ["t1"], files: ["src/api/cart.ts"]),
+                task("t3", "Tela do carrinho", .ui, 3, deps: ["t1"], files: ["src/pages/cart.tsx"]),
+                task("t4", "Testes do endpoint", .tests, 2, suggested: "gemini-pro", deps: ["t2"], files: ["test/api/cart.test.ts"]),
+                task("t5", "Cupom de desconto", .code, 2, deps: ["t2"], files: ["src/cart/coupon.ts"]),
+                task("t6", "Documentação da API", .docs, 1, deps: ["t2"], files: ["docs/api.md"]),
+                task("t7", "Testes de ponta a ponta", .tests, 3, deps: ["t3", "t4"], files: ["e2e/cart.spec.ts"]),
             ]
-        )
+        ))
     }
 
+    /// A task as the maestro writes it; `router.route` picks the agents and the reason.
     private static func task(
-        _ id: String, _ title: String, _ kind: TaskKind, _ complexity: Int, _ executor: String, _ reviewer: String,
-        deps: [String] = [], files: [String] = [], source: RoutingReason.Source = .policy, skipped: [RoutingReason.Skip] = []
+        _ id: String, _ title: String, _ kind: TaskKind, _ complexity: Int, suggested: String? = nil,
+        deps: [String] = [], files: [String] = []
     ) -> ScoreTask {
         ScoreTask(
             id: id, title: title, description: "", criteria: ["Os testes passam", "Segue o padrão do projeto"],
-            dependsOn: deps, kind: kind, complexity: complexity, files: files, executor: executor, reviewer: reviewer,
-            routing: RoutingReason(executorSource: source, reviewerSource: .policy, reviewerOtherFamily: true, skipped: skipped)
+            dependsOn: deps, kind: kind, complexity: complexity, files: files, suggestedAgent: suggested
         )
     }
 
@@ -142,15 +151,15 @@ enum DemoOrchestra {
 
     /// 3 tasks, all merged, final review approved.
     static func finished(now: Date) -> OrchestraState {
-        let score = Score(
+        let score = router.route(Score(
             request: "Criar calc.py com add e subtract, testes unittest e uma seção Usage no README.",
             summary: "Módulo e docs em paralelo; testes depois do módulo.",
             tasks: [
-                task("t1", "Criar calc.py com add e subtract", .code, 1, "kiro-haiku", "gemini-pro", files: ["calc.py"]),
-                task("t2", "Testes unittest em test_calc.py", .tests, 1, "kiro-haiku", "gemini-pro", deps: ["t1"], files: ["test_calc.py"]),
-                task("t3", "Seção Usage no README", .docs, 1, "gemini-flash", "claude-sonnet", files: ["README.md"]),
+                task("t1", "Criar calc.py com add e subtract", .code, 1, files: ["calc.py"]),
+                task("t2", "Testes unittest em test_calc.py", .tests, 1, deps: ["t1"], files: ["test_calc.py"]),
+                task("t3", "Seção Usage no README", .docs, 1, files: ["README.md"]),
             ]
-        )
+        ))
         var b = Builder(start: now.addingTimeInterval(-26 * 3600))
         b.begin(finishedId, request: score.request)
         b.approve(score, id: finishedId)
@@ -163,15 +172,15 @@ enum DemoOrchestra {
 
     /// T2 failed and waits for a decision; T4 depends on it. T3 merged.
     static func failed(now: Date) -> OrchestraState {
-        let score = Score(
+        let score = router.route(Score(
             request: "Trocar o login por senha por login com link mágico por e-mail.",
             tasks: [
-                task("t1", "Tabela de tokens de login", .code, 2, "kiro-sonnet", "claude-sonnet"),
-                task("t2", "Envio do e-mail com o link", .code, 3, "kiro-opus", "gemini-pro", deps: ["t1"]),
-                task("t3", "Tela \"Confira seu e-mail\"", .ui, 1, "kiro-haiku", "gemini-pro"),
-                task("t4", "Remover o formulário de senha", .refactor, 2, "kiro-sonnet", "claude-sonnet", deps: ["t2", "t3"]),
+                task("t1", "Tabela de tokens de login", .code, 2),
+                task("t2", "Envio do e-mail com o link", .code, 3, deps: ["t1"]),
+                task("t3", "Tela \"Confira seu e-mail\"", .ui, 1),
+                task("t4", "Remover o formulário de senha", .refactor, 2, deps: ["t2", "t3"]),
             ]
-        )
+        ))
         var b = Builder(start: now.addingTimeInterval(-2 * 3600))
         b.begin(failedId, request: score.request)
         b.approve(score, id: failedId)
@@ -193,16 +202,12 @@ enum DemoOrchestra {
 
     /// Plan ready, waiting for approval (step 10).
     static func awaitingApproval(now: Date) -> OrchestraState {
-        var score = cartScore()
-        score.tasks[0].routing = RoutingReason(executorSource: .maestro, reviewerSource: .policy, reviewerOtherFamily: true)
-        score.tasks[2].routing = RoutingReason(
-            executorSource: .policy, reviewerSource: .policy, reviewerOtherFamily: true,
-            skipped: [.init(agentId: "claude-opus", reason: .notAnExecutor)]
-        )
-        score.tasks[3].routing = RoutingReason(
-            executorSource: .policy, reviewerSource: .policy, reviewerOtherFamily: true,
-            skipped: [.init(agentId: "kiro-sonnet", reason: .overQuota(percent: 86, window: .month))]
-        )
+        // The maestro suggested agents for two tasks: one the policy accepts, one it does not.
+        var plan = cartScore()
+        plan.tasks[0].suggestedAgent = "kiro-sonnet"
+        plan.tasks[2].suggestedAgent = "claude-opus"
+        for index in plan.tasks.indices { plan.tasks[index].routing = nil }
+        let score = router.route(plan)
         var b = Builder(start: now.addingTimeInterval(-95))
         b.begin(approvalId, request: score.request)
         b.add(.planReady(score), after: 80)
@@ -234,7 +239,7 @@ enum DemoOrchestra {
         case .running: runningId
         case .decision: failedId
         }
-        model.orchestras.setDemo(records: records, states: states, live: live, router: Router(policy: .standard, catalog: catalog))
+        model.orchestras.setDemo(records: records, states: states, live: live, router: router)
         model.run.setOrchestra(states[live]!)
     }
 }
