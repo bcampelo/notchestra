@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Large multi-line task editor in the system font, with a character count.
+/// The task card of the composer (`Compositor.dc.html`): a large editor in the system font, "TAREFA"
+/// lit in amber with the border while it has focus, and the character count in SF Mono.
 struct ComposerTaskSection: View {
     @Binding var task: String
     let characterCount: Int
@@ -10,41 +11,37 @@ struct ComposerTaskSection: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        DetailPanel(title: title, systemImage: "text.alignleft") {
-            Text(characterCount == 1 ? "1 caractere" : "\(characterCount.formatted()) caracteres")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .accessibilityLabel("\(characterCount) caracteres")
-        } content: {
+        VStack(alignment: .leading, spacing: 10) {
+            SilkLabel(title, color: focused ? Theme.accentText : nil)
+                .accessibilityAddTraits(.isHeader)
             TextEditor(text: $task)
-                .font(.body)
-                .lineSpacing(3)
+                .font(.system(size: 15))
+                .lineSpacing(15 * 0.65 - 4)
+                .foregroundStyle(Theme.textPrimary)
                 .scrollContentBackground(.hidden)
                 .focused($focused)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 10)
-                .frame(minHeight: 180, idealHeight: 220, maxHeight: 420)
+                .frame(minHeight: 200, idealHeight: 260, maxHeight: 420)
                 .background(alignment: .topLeading) {
                     if task.isEmpty {
                         Text(placeholder)
-                            .font(.body)
-                            .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 10)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.textLabel)
+                            .padding(.horizontal, 5)
                             .allowsHitTesting(false)
                     }
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .textBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(focused ? Theme.accent.opacity(0.6) : Color.primary.opacity(0.1), lineWidth: focused ? 2 : 0.5)
-                )
-                .accessibilityLabel("Tarefa")
+                .accessibilityLabel(title)
                 .checkAnchor("task")
+            HStack {
+                Spacer()
+                Text(characterCount == 1 ? "1 caractere" : "\(characterCount.formatted()) caracteres")
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(Theme.textLabel)
+                    .accessibilityLabel("\(characterCount) caracteres")
+            }
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .themePanel(radius: Theme.Radius.panel, padding: nil, background: Theme.card, channel: focused ? Theme.accent : nil)
     }
 }

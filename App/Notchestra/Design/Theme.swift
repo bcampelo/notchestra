@@ -11,8 +11,16 @@ enum Theme {
     enum Hex {
         static let terminalDark: UInt32 = 0x0C0C0E
         static let terminalLight: UInt32 = 0x1C1B19
-        /// Tab bar above the terminal output (`Janela.dc.html`).
+        /// Tab bar above the terminal output (`Janela.dc.html`), and the picked tab.
         static let terminalBar: UInt32 = 0x121215
+        static let terminalBarLight: UInt32 = 0x22211E
+        static let terminalTab: UInt32 = 0x1D1D23
+        static let terminalTabLight: UInt32 = 0x2E2C28
+        /// Terminal text on the warm graphite of the light theme (`JanelaClaro.dc.html`).
+        static let logTextLight: UInt32 = 0xDCD7CC
+        /// Unpicked tab titles and unlit LEDs on the light theme's terminal.
+        static let terminalLabelLight: UInt32 = 0x9A958A
+        static let terminalLEDOffLight: UInt32 = 0x4A4740
         static let controlDark: UInt32 = 0x26262D
         static let accent: UInt32 = 0xF5A524
         static let onAccent: UInt32 = 0x1A1205
@@ -43,9 +51,19 @@ enum Theme {
     static let list = Color(light: 0xEFEBE3, dark: 0x131317)
     static let sidebar = Color(light: 0xEBE7DD, dark: 0x17171B)
     static let panel = Color(light: 0xFBFAF6, dark: 0x1D1D23)
+    /// Cards of the main window (`Janela.dc.html`): the sidebar graphite in dark mode, `panel` in light mode.
+    static let card = Color(light: 0xFBFAF6, dark: 0x17171B)
     static let control = Color(light: 0xE2DDD1, dark: Hex.controlDark)
+    /// Text fields and editors: the list color in dark mode, `panel` in light mode.
+    static let field = Color(light: 0xFFFEFB, dark: 0x16161A)
     /// White 7% in dark mode, `#281E14` 11% in light mode.
     static let hairline = Color(dynamic: NSColor(hex: 0x281E14, alpha: 0.11), dark: NSColor(white: 1, alpha: 0.07))
+    /// Border of the terminal panel: white 7% on graphite, `#281E14` 20% on beige.
+    static let terminalBorder = Color(dynamic: NSColor(hex: 0x281E14, alpha: 0.2), dark: NSColor(white: 1, alpha: 0.07))
+    /// Border of secondary buttons and chips: white 10% in dark mode, `#281E14` 14% in light mode.
+    static let buttonBorder = Color(dynamic: NSColor(hex: 0x281E14, alpha: 0.14), dark: NSColor(white: 1, alpha: 0.10))
+    /// Selected row in the sidebar: the accent at 10% (dark) or 18% (light).
+    static let selection = Color(dynamic: NSColor(hex: Hex.accent, alpha: 0.18), dark: NSColor(hex: Hex.accent, alpha: 0.10))
 
     // MARK: Text
 

@@ -34,6 +34,7 @@ import Testing
         let tabs = TerminalContent.tabs(in: t, round: nil)
         #expect(tabs.map(\.tab) == [kiro, claude, .prompt])
         #expect(tabs.map(\.tab.title) == ["kiro · executor", "claude · revisor", "Prompt"])
+        #expect(tabs.map(\.tab.channelTitle) == ["kiro · exec", "claude · rev", "Prompt"])
         #expect(tabs[0].isRunning)
         #expect(!tabs[1].isRunning)
         #expect(TerminalContent.tabs(in: t, round: 2).map(\.tab) == [kiro, .prompt])

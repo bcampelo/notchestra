@@ -109,7 +109,7 @@ struct ScoreApprovalView: View {
                 }
                 .padding(.horizontal, 14)
             }
-            .buttonStyle(ProminentSidebarButtonStyle())
+            .buttonStyle(.themePrimary)
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(!editor.canApprove)
             .help("Começar as tarefas (⌘↩)")
@@ -304,8 +304,8 @@ struct TaskInspector: View {
             .scrollContentBackground(.hidden)
             .padding(6)
             .frame(minHeight: minHeight, maxHeight: 160)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.field))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.buttonBorder, lineWidth: 1))
     }
 }
 

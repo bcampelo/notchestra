@@ -32,7 +32,7 @@ struct ScoreGraphView<Card: View>: View {
                     let bend = max(24, (end.x - start.x) / 2)
                     path.addCurve(to: end, control1: CGPoint(x: start.x + bend, y: start.y), control2: CGPoint(x: end.x - bend, y: end.y))
                     let done = state?.progress(of: edge.from).status == .merged
-                    let color = done ? StatusColor.success.opacity(0.7) : Color.secondary.opacity(0.45)
+                    let color = done ? StatusColor.success.opacity(0.7) : Theme.textLabel.opacity(0.7)
                     context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: done ? [] : [4, 4]))
                     context.fill(Path(ellipseIn: CGRect(x: end.x - 3.5, y: end.y - 3.5, width: 7, height: 7)), with: .color(color))
                 }

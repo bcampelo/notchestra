@@ -6,6 +6,8 @@ struct SessionDetailView: View {
     @Bindable var model: MainWindowModel
     let session: TerminalSession
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         let sessions = model.sessions
         VStack(spacing: 0) {
@@ -19,11 +21,11 @@ struct SessionDetailView: View {
                 isReviewOpen: sessions.isReviewPanelOpen(session.id),
                 onReview: { sessions.toggleReview(session.id) }
             )
-            Divider()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     ZStack {
-                        Color(nsColor: TerminalStyle.background)
+                        Color(nsColor: TerminalStyle.background(for: scheme))
                         if let terminal = sessions.terminals[session.id] {
                             SessionTerminalView(terminal: terminal)
                         }
@@ -35,7 +37,7 @@ struct SessionDetailView: View {
                     }
                 }
                 if sessions.isReviewPanelOpen(session.id), let review = sessions.reviews[session.id] {
-                    Divider()
+                    Rectangle().fill(Theme.hairline).frame(width: 1)
                     SessionReviewPanel(
                         review: review, canPaste: session.isRunning,
                         onPaste: { sessions.pasteFeedback(session.id) }
@@ -44,6 +46,7 @@ struct SessionDetailView: View {
                 }
             }
         }
+        .background(Theme.window.ignoresSafeArea())
         .navigationTitle(sessions.displayName(of: session))
         .onAppear { sessions.refreshBranch(session.id) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -74,6 +77,7 @@ struct SessionEndBanner: View {
             Button(action: onRestart) {
                 Label("Reiniciar", systemImage: "arrow.clockwise")
             }
+            .buttonStyle(.theme(.secondary, size: .small))
             .keyboardShortcut("r", modifiers: [.command, .shift])
             .help("Abrir o agente de novo na mesma pasta (⇧⌘R)")
             .checkAnchor("session-restart")

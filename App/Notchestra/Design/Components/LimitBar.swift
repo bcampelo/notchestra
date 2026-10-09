@@ -6,7 +6,7 @@ struct LimitBar: View {
     /// 0...1.
     let fraction: Double
     let color: Color
-    /// "62%".
+    /// "62%". Empty hides it (the value is shown elsewhere, as in the sidebar).
     let value: String
     /// "reinicia às 22:00". Nil hides the line.
     var caption: String?
@@ -25,10 +25,12 @@ struct LimitBar: View {
                     }
                 }
                 .frame(height: height)
-                Text(value)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(valueColor)
-                    .frame(minWidth: 34, alignment: .trailing)
+                if !value.isEmpty {
+                    Text(value)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(valueColor)
+                        .frame(minWidth: 34, alignment: .trailing)
+                }
             }
             if let caption {
                 Text(caption)

@@ -2,8 +2,9 @@ import AppKit
 import NotchestraCore
 import SwiftUI
 
-/// Detail of one run (live or past): header, round timeline, and the main area with the terminal on the
-/// left and the verdict, changed files and notices on the right. Selecting a round filters all of it.
+/// Detail of one run (live or past), as in `Janela.dc.html`: header, the agent cards with the rounds,
+/// and the terminal (or the diff of a file) next to the verdict, changed files and notices. Picking a
+/// round filters all of it.
 struct RunDetailView: View {
     @Bindable var model: MainWindowModel
     let detail: RunDetail
@@ -11,7 +12,7 @@ struct RunDetailView: View {
     private var record: RunRecord? { detail.record ?? model.selectedRecord }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 18) {
             RunHeaderView(
                 detail: detail,
                 record: record,
@@ -19,54 +20,59 @@ struct RunDetailView: View {
                 canCancel: model.canCancel(detail),
                 onCancel: model.cancelLiveRun
             )
-            .padding(.horizontal, 28)
-            .padding(.top, 22)
-            .padding(.bottom, 18)
 
-            if !detail.rounds.isEmpty {
-                RoundTimelineView(
-                    rounds: detail.rounds,
-                    maxRounds: detail.maxRounds,
-                    executor: model.run.agentName(record?.config.executor ?? ""),
-                    reviewer: model.run.agentName(record?.config.reviewer ?? ""),
-                    selection: model.selectedRound,
-                    onSelect: model.toggleRound,
+            if !detail.rounds.isEmpty || detail.state.isActive {
+                RunAgentsStrip(
+                    detail: detail, catalog: model.run.catalog, agentName: model.run.agentName,
+                    selectedRound: model.selectedRound, onSelect: model.toggleRound,
                     onSelectAll: { model.selectedRound = nil }
                 )
-                .padding(.bottom, 16)
             }
 
-            Divider()
-
-            HSplitView {
-                Group {
-                    if let path = model.selectedFile {
-                        DiffView(model: model, detail: detail, record: record, path: path)
-                    } else {
-                        TerminalView(model: model, detail: detail)
+            GeometryReader { proxy in
+                // The side column is 330 pt on a wide window and gives room to the terminal on a narrow one.
+                let side = min(330, max(250, proxy.size.width * 0.36))
+                HStack(alignment: .top, spacing: 16) {
+                    output
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            VerdictPanel(
+                                verdict: detail.verdict(round: model.selectedRound),
+                                isWaiting: isWaitingForVerdict,
+                                isRoundSelected: model.selectedRound != nil
+                            )
+                            ChangedFilesPanel(model: model, detail: detail, record: record)
+                            NoticesPanel(notices: detail.notices(round: model.selectedRound), agentName: model.run.agentName)
+                        }
                     }
+                    .scrollIndicators(.automatic)
+                    .frame(width: side)
                 }
-                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                .layoutPriority(1)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        VerdictPanel(
-                            verdict: detail.verdict(round: model.selectedRound),
-                            isWaiting: isWaitingForVerdict,
-                            isRoundSelected: model.selectedRound != nil
-                        )
-                        ChangedFilesPanel(model: model, detail: detail, record: record)
-                        NoticesPanel(notices: detail.notices(round: model.selectedRound), agentName: model.run.agentName)
-                    }
-                    .padding(20)
-                }
-                .frame(minWidth: 300, idealWidth: 340, maxWidth: 560, maxHeight: .infinity)
-                .background(.background)
             }
         }
+        .padding(.horizontal, 28)
+        .padding(.top, 22)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.window.ignoresSafeArea())
         .navigationTitle(record?.projectName ?? "Execução")
         .navigationSubtitle(model.selectedRound.map { "Rodada \($0)" } ?? "")
+    }
+
+    /// The terminal, or the diff of the picked file, on a 16 pt panel. The terminal stays dark in both themes.
+    private var output: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
+        return Group {
+            if let path = model.selectedFile {
+                DiffView(model: model, detail: detail, record: record, path: path)
+            } else {
+                TerminalView(model: model, detail: detail)
+            }
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(model.selectedFile == nil ? Theme.terminalBorder : Theme.hairline, lineWidth: 1))
+        .themeShadow()
     }
 
     /// The selected round (or the run) has no verdict yet but may still get one.

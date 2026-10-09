@@ -7,8 +7,8 @@ struct AgentDetailView: View {
     let agent: AgentDefinition
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        FilledScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 header
                 AgentExecutablePanel(model: model, agent: agent)
                 AgentTestPanel(model: model, agent: agent)
@@ -29,15 +29,17 @@ struct AgentDetailView: View {
             AgentBadge(name: agent.name, size: 52, isWorking: health == .testing)
             VStack(alignment: .leading, spacing: 4) {
                 Text(agent.name)
-                    .font(.largeTitle.weight(.semibold))
+                    .font(Theme.titleFont)
+                    .tracking(Theme.titleTracking)
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 HStack(spacing: 8) {
                     Text(agent.id)
                         .font(.system(.callout, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .textSelection(.enabled)
                         .help("O id identifica o agente nas execuções e nos modelos. Para mudar, edite o agents.json.")
-                    Text("·").foregroundStyle(.tertiary)
+                    Text("·").foregroundStyle(Theme.textLabel)
                     HealthPill(health: health)
                 }
             }
@@ -51,6 +53,7 @@ struct AgentDetailView: View {
                 model.openInEditor()
             }
             .menuStyle(.button)
+            .buttonStyle(.themeSecondary)
             .fixedSize()
             .help("Abrir o agents.json no editor de texto")
         }
@@ -62,12 +65,7 @@ private struct HealthPill: View {
     let health: AgentHealth
 
     var body: some View {
-        Label(health.title, systemImage: health.symbol)
-            .font(.callout.weight(.medium))
-            .foregroundStyle(health.color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(health.color.opacity(0.12)))
+        StatePill(text: health.title, color: health.color)
     }
 }
 
@@ -109,7 +107,7 @@ private struct AgentExecutablePanel: View {
 
     private func rowLabel(_ text: String) -> some View {
         Text(text)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.textTertiary)
             .gridColumnAlignment(.trailing)
     }
 
@@ -122,7 +120,7 @@ private struct AgentExecutablePanel: View {
                     .labelStyle(TintedIconLabelStyle(color: StatusColor.success))
                 Text((path as NSString).abbreviatingWithTildeInPath)
                     .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .textSelection(.enabled)
                     .help(path)
             }
@@ -132,7 +130,7 @@ private struct AgentExecutablePanel: View {
                     .labelStyle(TintedIconLabelStyle(color: StatusColor.failure))
                 Text("Instale a CLI ou informe o caminho completo no campo Executável abaixo.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         case nil:
@@ -147,7 +145,7 @@ private struct AgentExecutablePanel: View {
             Searching()
         case .none:
             Text(model.availability[agent.id] == .notFound ? "—" : "Não informada (sem --version)")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
         case .version(let version):
             Text(version)
                 .font(.system(.callout, design: .monospaced))
@@ -167,11 +165,12 @@ private struct AgentTestPanel: View {
             HStack(alignment: .center, spacing: 16) {
                 Text("Manda um prompt curto pedindo só \"OK\", numa pasta temporária vazia. Gasta alguns tokens. Espera no máximo \(min(agent.timeoutSeconds, AgentCheck.timeoutLimit)) s.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if isTesting {
                     Button("Parar") { model.cancelTest(agent.id) }
+                        .buttonStyle(.themeDanger)
                         .help("Parar o teste")
                 } else {
                     Button {
@@ -179,6 +178,7 @@ private struct AgentTestPanel: View {
                     } label: {
                         Label("Testar", systemImage: "play.fill")
                     }
+                    .buttonStyle(.themeSecondary)
                     .help("Testar se o agente responde")
                 }
             }
@@ -187,7 +187,7 @@ private struct AgentTestPanel: View {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Esperando a resposta de \(agent.name)…")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
                 .font(.callout)
             } else if let record = model.tests[agent.id] {
@@ -196,7 +196,7 @@ private struct AgentTestPanel: View {
             if model.isModified(agent) && !isTesting {
                 Text("O teste usa a versão salva no agents.json, não as alterações abaixo.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
             }
         }
     }
@@ -220,7 +220,7 @@ private struct TestResultBox: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(Formatters.relative(record.date, now: context.date))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
             }
             if let detail = result.detail {
@@ -233,7 +233,7 @@ private struct TestResultBox: View {
             if let hint = result.hint(executable: executable) {
                 Text(hint)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 28)
             }
@@ -257,7 +257,7 @@ private struct Searching: View {
     var body: some View {
         HStack(spacing: 6) {
             ProgressView().controlSize(.mini)
-            Text("Procurando…").foregroundStyle(.secondary)
+            Text("Procurando…").foregroundStyle(Theme.textTertiary)
         }
     }
 }

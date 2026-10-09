@@ -12,14 +12,16 @@ struct NewSessionView: View {
     private static let recentLimit = 6
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        FilledScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nova sessão")
-                        .font(.largeTitle.weight(.semibold))
+                        .font(.system(size: 26, weight: .bold))
+                        .tracking(-0.02 * 26)
+                        .foregroundStyle(Theme.textPrimary)
                     Text("Abre o agente no modo interativo, num terminal de verdade, na pasta escolhida.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 agentSection
@@ -71,7 +73,7 @@ struct NewSessionView: View {
                     .font(.callout)
                     Text("Os argumentos vêm de interactiveArguments no agents.json. Sem esse campo, o executável abre sem argumentos.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -85,20 +87,20 @@ struct NewSessionView: View {
     private var folderSection: some View {
         DetailPanel(title: "Pasta", systemImage: "folder") {
             Button("Escolher pasta…") { choosingFolder = true }
-                .controlSize(.small)
+                .buttonStyle(.theme(.secondary, size: .small))
         } content: {
             if !model.draft.directory.isEmpty {
                 HStack(spacing: 12) {
                     Image(systemName: "folder.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(URL(fileURLWithPath: model.draft.resolvedDirectory).lastPathComponent)
                             .font(.title3.weight(.semibold))
                         Text((model.draft.resolvedDirectory as NSString).abbreviatingWithTildeInPath)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textTertiary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -110,15 +112,15 @@ struct NewSessionView: View {
             } else {
                 Text("Recentes")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                 VStack(spacing: 0) {
                     ForEach(Array(recents.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider().padding(.leading, 40) }
                         RecentProjectRow(entry: entry) { model.draft.directory = entry.path }
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.window))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.textPrimary.opacity(0.08), lineWidth: 0.5))
             }
         }
     }
@@ -137,7 +139,7 @@ struct NewSessionView: View {
                     }
                 }
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     if let id = model.open() { onOpen(id) }
@@ -148,7 +150,7 @@ struct NewSessionView: View {
                     }
                     .padding(.horizontal, 18)
                 }
-                .buttonStyle(ProminentSidebarButtonStyle())
+                .buttonStyle(.themePrimary)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canOpen)
                 .help("Abrir a sessão (⌘↩)")
@@ -156,6 +158,6 @@ struct NewSessionView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
         }
-        .background(.bar)
+        .background(Theme.card)
     }
 }

@@ -33,12 +33,12 @@ struct SessionRow: View {
                     .lineLimit(1)
                 Text(session.projectName)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text("\(session.statusText) · \(Formatters.elapsed(session.elapsed(at: context.date)))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
@@ -55,6 +55,15 @@ struct SessionListView: View {
 
     var body: some View {
         let sessions = model.sessions.sessions
+        VStack(spacing: 0) {
+        ListColumnHeader(title: "Sessões", count: sessions.count) {
+            HeaderIconButton(systemImage: "plus", label: "Nova sessão", help: "Nova sessão (⇧⌘T)") {
+                model.sidebarSelection = .newSession
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 10)
         Group {
             if sessions.isEmpty {
                 ContentUnavailableView {
@@ -73,20 +82,14 @@ struct SessionListView: View {
                     }
                 }
                 .listStyle(.inset)
+                .themeList()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Theme.list.ignoresSafeArea())
         .navigationTitle("Sessões")
         .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 400)
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    model.sidebarSelection = .newSession
-                } label: {
-                    Label("Nova sessão", systemImage: "plus")
-                }
-                .help("Nova sessão (⇧⌘T)")
-            }
-        }
     }
 }
 

@@ -225,6 +225,7 @@ enum SessionCheck {
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )
             if let event { NSApp.postEvent(event, atStart: false) }
+            settle(0.1)
         }
         settle()
     }
@@ -234,9 +235,11 @@ enum SessionCheck {
         return failures == 0 ? 0 : 1
     }
 
-    /// Screen text of the terminal.
+    /// Screen text of the terminal, without line breaks: with the review panel open the terminal is
+    /// narrow and the agent's lines wrap.
     static func text(_ terminal: SessionTerminal) -> String {
-        String(data: terminal.view.terminal.getBufferAsData(), encoding: .utf8) ?? ""
+        (String(data: terminal.view.terminal.getBufferAsData(), encoding: .utf8) ?? "")
+            .replacingOccurrences(of: "\n", with: "")
     }
 
     // MARK: Window and events

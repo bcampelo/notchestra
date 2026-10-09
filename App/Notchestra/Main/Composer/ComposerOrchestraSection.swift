@@ -8,35 +8,30 @@ struct ComposerOrchestraSection: View {
 
     var body: some View {
         DetailPanel(title: "Orquestra", systemImage: "music.quarternote.3") {
-            Button {
+            HeaderIconButton(systemImage: "arrow.clockwise", label: "Procurar os agentes de novo", help: "Procurar os agentes de novo") {
                 model.refreshAvailability()
-            } label: {
-                Image(systemName: "arrow.clockwise")
             }
-            .buttonStyle(.borderless)
-            .help("Procurar os agentes de novo")
-            .accessibilityLabel("Procurar os agentes de novo")
         } content: {
             HStack(spacing: 8) {
                 if let maestro = model.maestro {
                     AgentLED(color: Color(agentId: maestro, catalog: model.catalog), isOn: true)
-                    Text("Maestro").foregroundStyle(.secondary)
+                    Text("Maestro").foregroundStyle(Theme.textTertiary)
                     Text(model.run.agentName(maestro)).fontWeight(.medium)
                     if let modelName = model.catalog?.agents.first(where: { $0.id == maestro })?.model {
-                        Text(modelName).font(.callout.monospaced()).foregroundStyle(.secondary)
+                        Text(modelName).font(.callout.monospaced()).foregroundStyle(Theme.textTertiary)
                     }
                 } else {
                     Image(systemName: "xmark.octagon.fill").foregroundStyle(StatusColor.failure)
-                    Text("Nenhum maestro disponível").foregroundStyle(.secondary)
+                    Text("Nenhum maestro disponível").foregroundStyle(Theme.textTertiary)
                 }
                 Spacer()
             }
             Text("Os agentes de cada tarefa vêm do routing.json, pelo tipo e pela complexidade, pulando quem não está instalado ou passou de 80% da cota. Você vê e pode trocar no plano.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Divider()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
 
             stepperRow(
                 title: "Tarefas ao mesmo tempo", subtitle: "Cada uma num worktree próprio.",
@@ -48,14 +43,14 @@ struct ComposerOrchestraSection: View {
                 value: model.orchestra.maxRounds, range: OrchestraDraft.roundsRange
             ) { model.orchestra.maxRounds = $0 }
 
-            Divider()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
 
             Toggle(isOn: $model.orchestra.autoApprove) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Aprovar o plano sem perguntar")
+                    Text("Aprovar o plano sem perguntar").font(.system(size: 13))
                     Text("Também decide sozinho quando uma tarefa falha: tenta outro agente uma vez e depois pula.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.textTertiary)
                 }
             }
             .toggleStyle(.switch)
@@ -68,15 +63,10 @@ struct ComposerOrchestraSection: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.textTertiary)
             }
             Spacer()
-            Text("\(value)")
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-                .frame(minWidth: 24)
-            Stepper(title, value: Binding(get: { value }, set: set), in: range)
-                .labelsHidden()
+            RoundStepper(value: Binding(get: { value }, set: set), range: range, label: title)
         }
     }
 }

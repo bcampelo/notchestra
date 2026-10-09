@@ -13,6 +13,14 @@ public enum TerminalTab: Sendable, Hashable {
         }
     }
 
+    /// Silk-screened title of the tab (`Janela.dc.html`): "kiro · exec", "claude · rev", "Prompt".
+    public var channelTitle: String {
+        switch self {
+        case .agent(let agentId, let role): "\(agentId) · \(role.channelName)"
+        case .prompt: "Prompt"
+        }
+    }
+
     /// Stable text id, used to tell the text view that the content was replaced.
     public var key: String {
         switch self {
@@ -24,6 +32,14 @@ public enum TerminalTab: Sendable, Hashable {
 
 extension AgentRole {
     /// Role in Portuguese, lowercase, as shown in tabs.
+    /// Short name next to the agent on channel labels ("KIRO · EXEC", "CLAUDE · REV").
+    public var channelName: String {
+        switch self {
+        case .executor: "exec"
+        case .reviewer: "rev"
+        }
+    }
+
     public var terminalName: String {
         switch self {
         case .executor: "executor"

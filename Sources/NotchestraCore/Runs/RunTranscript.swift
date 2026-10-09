@@ -31,6 +31,17 @@ public struct RunTranscript: Sendable, Equatable {
         public internal(set) var duration: Duration?
         /// Started and not finished yet.
         public internal(set) var isRunning = true
+        /// When `agentStarted` arrived. Nil for transcripts built without dates.
+        public internal(set) var startedAt: Date?
+        /// Lines per second while it prints (the meter of the agent card).
+        public internal(set) var rate = LineRate()
+
+        /// Seconds it took (finished) or has taken so far (running, at `now`).
+        public func elapsed(at now: Date) -> TimeInterval? {
+            if let duration { return Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18 }
+            guard let startedAt else { return nil }
+            return max(0, now.timeIntervalSince(startedAt))
+        }
     }
 
     public private(set) var segments: [Segment] = []
@@ -40,16 +51,19 @@ public struct RunTranscript: Sendable, Equatable {
 
     public init() {}
 
-    public mutating func apply(_ event: RunEvent) {
+    public mutating func apply(_ event: RunEvent, at date: Date = Date()) {
         switch event {
         case .roundStarted(let round, _):
             self.round = round
         case .agentStarted(let agentId, let role):
             let attempt = segments.filter { $0.round == round && $0.role == role }.count + 1
-            segments.append(Segment(id: segments.count, round: round, agentId: agentId, role: role, attempt: attempt))
+            var segment = Segment(id: segments.count, round: round, agentId: agentId, role: role, attempt: attempt)
+            segment.startedAt = date
+            segments.append(segment)
         case .agentOutput(let agentId, let line, let stream, let kind):
             guard let index = segments.lastIndex(where: { $0.agentId == agentId && $0.isRunning }) else { return }
             segments[index].lines.append(Line(stream: stream, text: line, kind: kind))
+            segments[index].rate.record(at: date)
             lineCount += 1
         case .agentFinished(let agentId, let exitCode, let duration):
             guard let index = segments.lastIndex(where: { $0.agentId == agentId && $0.isRunning }) else { return }

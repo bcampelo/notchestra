@@ -13,8 +13,8 @@ struct SessionReviewPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label("Revisão", systemImage: "checkmark.seal")
-                    .font(.headline)
+                SilkLabel("Revisão")
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark")
@@ -25,7 +25,7 @@ struct SessionReviewPanel: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            Divider()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     switch review.phase {
@@ -44,19 +44,19 @@ struct SessionReviewPanel: View {
             footer
         }
         .frame(width: 380)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.window)
     }
 
     @ViewBuilder
     private var footer: some View {
         VStack(spacing: 0) {
-            Divider()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack(spacing: 10) {
                 switch review.phase {
                 case .editing:
                     Text(review.blockers.first?.message ?? "Roda só o revisor, uma vez.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
@@ -64,13 +64,14 @@ struct SessionReviewPanel: View {
                     } label: {
                         Text("Revisar").padding(.horizontal, 18)
                     }
-                    .buttonStyle(ProminentSidebarButtonStyle())
+                    .buttonStyle(.themePrimary)
                     .fixedSize()
                         .disabled(!review.canStart)
                         .checkAnchor("review-start")
                 case .reviewing:
                     Spacer()
                     Button(review.state.isCancelling ? "Cancelando…" : "Cancelar", role: .cancel) { review.cancel() }
+                        .buttonStyle(.themeDanger)
                         .disabled(review.state.isCancelling)
                 case .done:
                     if let verdict = review.verdict, !verdict.approved {
@@ -80,7 +81,7 @@ struct SessionReviewPanel: View {
                             Label(review.pasted ? "Colado" : "Colar no terminal", systemImage: review.pasted ? "checkmark" : "text.insert")
                                 .padding(.horizontal, 12)
                         }
-                        .buttonStyle(ProminentSidebarButtonStyle())
+                        .buttonStyle(.themePrimary)
                         .fixedSize()
                         .disabled(!canPaste)
                         .help(canPaste
@@ -90,13 +91,14 @@ struct SessionReviewPanel: View {
                     }
                     Spacer()
                     Button("Revisar de novo") { review.edit() }
+                        .buttonStyle(.themeSecondary)
                         .checkAnchor("review-again")
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
         }
-        .background(.bar)
+        .background(Theme.card)
     }
 }
 
@@ -146,7 +148,7 @@ private struct ReviewChangesSection: View {
             HStack {
                 Text(files.count == 1 ? "1 arquivo" : "\(files.count) arquivos")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                 Spacer()
                 LineCounts(additions: totals.additions, deletions: totals.deletions)
             }
@@ -157,7 +159,7 @@ private struct ReviewChangesSection: View {
                 if files.count > 40 {
                     Text("e mais \(files.count - 40)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
             }
         }
@@ -179,13 +181,13 @@ private struct ReviewChangesSection: View {
             let after = review.commitsAfterBase
             Text(after.count == 1 ? "1 commit para revisar" : "\(after.count) commits para revisar")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(after.prefix(12)) { commit in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(commit.shortHash)
                             .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textTertiary)
                         Text(commit.subject)
                             .font(.callout)
                             .lineLimit(1)
@@ -223,7 +225,7 @@ private struct ReviewFileRow: View {
             if let additions = file.additions, let deletions = file.deletions {
                 LineCounts(additions: additions, deletions: deletions)
             } else {
-                Text("binário").font(.caption).foregroundStyle(.secondary)
+                Text("binário").font(.caption).foregroundStyle(Theme.textTertiary)
             }
         }
     }
@@ -239,7 +241,7 @@ private struct ReviewTaskSection: View {
                     .checkAnchor("review-task")
                 Text("O que o agente devia fazer. Vem preenchida com o que você digitou na sessão.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text("Critérios")
@@ -249,7 +251,7 @@ private struct ReviewTaskSection: View {
                 ReviewTextEditor(text: $review.draft.criteriaText, minHeight: 54)
                 Text("Um por linha. Opcional.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
             }
         }
     }
@@ -265,8 +267,8 @@ private struct ReviewTextEditor: View {
             .scrollContentBackground(.hidden)
             .padding(6)
             .frame(minHeight: minHeight)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.field))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.textPrimary.opacity(0.12), lineWidth: 0.5))
     }
 }
 
@@ -288,7 +290,7 @@ private struct ReviewReviewerSection: View {
                 if review.draft.reviewer == review.sessionAgent {
                     Text("É o mesmo agente da sessão.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
             } else {
                 NoticeBox(systemImage: "exclamationmark.triangle.fill", color: StatusColor.failure, text: "Não foi possível ler agents.json.")
@@ -312,7 +314,7 @@ private struct ReviewProgressSection: View {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(Formatters.elapsed(review.state.elapsed(at: context.date)))
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .monospacedDigit()
                 }
             }
@@ -347,12 +349,12 @@ private struct ReviewResultSection: View {
             if review.pasted {
                 Text("Feedback colado no terminal. Confira e aperte Enter para mandar ao agente.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text("Revisado por \(review.reviewerName) · \(scopeText)")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
         }
     }
 

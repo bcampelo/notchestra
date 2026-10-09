@@ -69,6 +69,68 @@ struct UsageAgentRow: View {
     var onEnable: (() -> Void)?
 
     var body: some View {
+        if allWindows {
+            island
+        } else {
+            sidebar
+        }
+    }
+
+    /// Sidebar (`Janela.dc.html`): "Claude · 5h" and the percent on one line, the 3 pt limit bar of the
+    /// MASTER and the reset time in SF Mono. Above 80% the bar and the value turn amber; stale data is grey.
+    @ViewBuilder
+    private var sidebar: some View {
+        if let snapshot = entry?.snapshot, let window = snapshot.mostUsed(now: now) {
+            let percent = window.currentPercent(now: now)
+            let stale = snapshot.isStale(now: now)
+            let high = percent >= UsageSnapshot.warningPercent
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text("\(agent.name) · \(UsageText.shortName(window))")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(UsageText.percent(percent))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(stale ? Theme.textLabel : high ? Theme.accentText : Theme.textPrimary)
+                }
+                LimitBar(
+                    fraction: percent / 100, color: stale ? UsageBar.stale : high ? UsageBar.high : Theme.channel(of: agent),
+                    value: "", height: 3
+                )
+                if let caption = caption(window: window, snapshot: snapshot, stale: stale) {
+                    Text(caption)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(Theme.textLabel)
+                        .lineLimit(1)
+                }
+            }
+            .help(help)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(agent.name): " + UsageText.spoken(window, now: now) + (stale ? ", atualizado \(UsageText.age(snapshot.readAt, now: now))" : ""))
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(agent.name)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if isReading { ProgressView().controlSize(.mini) }
+                }
+                content
+            }
+            .help(help)
+        }
+    }
+
+    private func caption(window: UsageWindow, snapshot: UsageSnapshot, stale: Bool) -> String? {
+        if stale { return "atualizado \(UsageText.age(snapshot.readAt, now: now))" }
+        return UsageText.reset(window.resetsAt, now: now)
+    }
+
+    private var island: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Circle().fill(Theme.channel(of: agent)).frame(width: 7, height: 7)
@@ -100,20 +162,21 @@ struct UsageAgentRow: View {
         } else if let problem = entry?.problem {
             HStack(spacing: 6) {
                 Text(UsageText.problem(problem, kind: UsageSources.kind(for: agent)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textTertiary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if problem == .statusLineNotEnabled, let onEnable {
                     Button("Ativar…", action: onEnable)
-                        .buttonStyle(.link)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accentText)
                         .font(.caption)
                 }
             }
         } else {
             Text("Lendo…")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.textTertiary)
         }
     }
 

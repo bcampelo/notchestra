@@ -25,6 +25,7 @@ struct RoundPips: View {
         case .approved: Theme.success
         case .rejected: Theme.danger
         case .current: Theme.accent
+        case .stopped: Theme.idle
         case .upcoming: Theme.track
         }
     }
@@ -34,6 +35,7 @@ struct RoundPips: View {
         case .approved: "aprovada"
         case .rejected: "reprovada"
         case .current: "rodando"
+        case .stopped: "parada"
         case .upcoming: "por vir"
         }
     }

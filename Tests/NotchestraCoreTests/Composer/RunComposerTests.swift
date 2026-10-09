@@ -21,6 +21,15 @@ import Testing
 
     // MARK: Criteria
 
+    @Test func swapsExecutorAndReviewer() {
+        var composer = RunComposer(executor: "kiro", reviewer: "claude")
+        composer.swapAgents()
+        #expect(composer.executor == "claude" && composer.reviewer == "kiro")
+        var empty = RunComposer(executor: "kiro")
+        empty.swapAgents()
+        #expect(empty.executor.isEmpty && empty.reviewer == "kiro")
+    }
+
     @Test func alwaysHasOneCriterionRow() {
         var composer = RunComposer()
         #expect(composer.criteria == [""])

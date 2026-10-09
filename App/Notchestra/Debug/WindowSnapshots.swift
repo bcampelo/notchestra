@@ -16,6 +16,8 @@ enum WindowSnapshots {
         var size = CGSize(width: 1280, height: 800)
         /// Plays the live demo run. Off for the composer, which cannot start while a run is active.
         var playsLive = true
+        /// The live run is in its reviewer turn (Fase 3.4 screens).
+        var liveReviewing = false
         /// Uses the demo history with 12 projects and orchestra task runs (`DemoFixtures.make(manyProjects:)`).
         var manyProjects = false
         /// Renders this view instead of the main window (a sheet, which is not part of the window).
@@ -292,7 +294,7 @@ enum WindowSnapshots {
                 return AnyView(ClaudeLimitsReview(plan: plan, error: nil, onConfirm: {}, onCancel: {})
                     .padding(.top, 28)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(Color(nsColor: .windowBackgroundColor)))
+                    .background(Theme.window))
             }) { _ in },
         ]
     }
@@ -427,6 +429,111 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 3.4, passo 4: the main window on the MASTER (`Janela.dc.html`, `JanelaClaro.dc.html`,
+    /// `Compositor.dc.html`). Rendered with the other `fase-3-4` screens.
+    static var windowScreens: [Screen] {
+        let tall = CGSize(width: 1440, height: 900)
+        return [
+            // The canvas: a live run with the reviewer playing, two agent cards and the rounds.
+            Screen(name: "04-janela-revisando", size: tall, liveReviewing: true) { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+            },
+            Screen(name: "05-janela-executor-rodando", size: tall) { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = DemoFixtures.liveRunId
+            },
+            Screen(name: "06-detalhe-aprovada", size: tall) { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+            },
+            // R1 picked in the rounds card: the cards, terminal, verdict and files show round 1 only.
+            Screen(name: "07-detalhe-rodada-filtrada", size: tall) { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261007-180033-1109"
+                model.selectedRound = 1
+            },
+            Screen(name: "08-detalhe-revisor-falhou", size: tall) { model in
+                model.sidebarSelection = .project("\(DemoFixtures.home)/site-pessoal")
+                model.selectedRunId = "20261005-093011-a3f0"
+            },
+            Screen(name: "09-terminal-busca", size: tall) { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+                model.terminal.openSearch()
+                model.terminal.setQuery("validate")
+            },
+            Screen(name: "10-diff", size: tall) { model in
+                model.sidebarSelection = .running
+                model.selectedRunId = DemoFixtures.liveRunId
+                model.selectedFile = "src/signup/validate.ts"
+            },
+            // The "Falhas" chip: rejected and failed runs only.
+            Screen(name: "11-lista-falhas", size: tall) { model in
+                model.sidebarSelection = .all
+                model.listFilter = .failed
+                model.selectedRunId = "20261005-093011-a3f0"
+            },
+            // An orchestra task: the project folder and the task branch, not the removed worktree.
+            Screen(name: "12-tarefa-da-orquestra", size: tall, manyProjects: true) { model in
+                DemoOrchestra.configure(model)
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261008-153000-orqt"
+            },
+            Screen(name: "13-compositor", size: tall, playsLive: false) { model in
+                model.composer.composer = RunComposer(directory: "\(DemoFixtures.home)/notchestra-teste")
+                model.composer.loadTemplate(DemoComposer.fizzTemplate)
+                model.compose()
+            },
+            Screen(name: "14-compositor-vazio", size: tall, playsLive: false) { model in
+                model.composer.composer = RunComposer()
+                model.compose()
+            },
+            Screen(name: "15-compositor-pasta-suja", size: tall, playsLive: false) { model in
+                model.composer.composer = RunComposer(
+                    directory: "\(DemoFixtures.home)/site-pessoal",
+                    task: "Add a dark mode toggle to the header that remembers the choice",
+                    criteria: ["Follows the system setting by default", "Choice survives a reload"],
+                    executor: "kiro", reviewer: "codex", maxRounds: 4
+                )
+                model.compose()
+            },
+            Screen(name: "16-compositor-orquestra", size: tall, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.orchestras.setDemo(records: [], states: [:], live: nil)
+                model.composer.composer = RunComposer(
+                    directory: "\(DemoFixtures.home)/notchestra-teste",
+                    task: "Adicionar carrinho de compras com cupom de desconto: modelo, API, tela, testes e documentação."
+                )
+                model.composer.mode = .orchestra
+                model.compose()
+            },
+            Screen(name: "17-agentes", size: CGSize(width: 1440, height: 1240), playsLive: false) { model in
+                showAgent("kiro", in: model)
+                model.agents.test("kiro")
+            },
+            Screen(name: "18-agentes-sessao-expirada", size: CGSize(width: 1440, height: 1240), playsLive: false) { model in
+                showAgent("claude", in: model)
+                model.agents.test("claude")
+            },
+            Screen(name: "19-sessao", size: tall, playsLive: false) { model in
+                model.sidebarSelection = .session(DemoSessions.claudeId)
+            },
+            Screen(name: "20-sessao-revisao", size: tall, playsLive: false) { model in
+                DemoSessions.showReview(model, .rejected)
+            },
+            Screen(name: "21-nova-sessao", size: tall, playsLive: false) { model in
+                model.sessions.draft = NewSessionDraft(agentId: "kiro", directory: "\(DemoFixtures.home)/api-pagamentos")
+                model.sidebarSelection = .newSession
+            },
+            Screen(name: "22-sidebar-muitos-projetos", size: tall, manyProjects: true) { model in
+                DemoOrchestra.configure(model)
+                model.showsAllProjects = true
+                model.sidebarSelection = .project(DemoOrchestra.directory)
+            },
+        ]
+    }
+
     /// A `ClaudeLimitsModel` over a settings.json in the demo folder (the real one is never touched).
     private static func limitsModel(root: URL, name: String, statusLine: String?) -> ClaudeLimitsModel {
         let dir = root.appendingPathComponent("claude-\(name)", isDirectory: true)
@@ -445,6 +552,17 @@ enum WindowSnapshots {
         ))
     }
 
+    /// Ajustes on the MASTER: the shortcut and the limits sections (Fase 3.4, passo 4).
+    static func designSettingsScreens(root: URL) -> [Screen] {
+        [
+            settings("23-ajustes-atalho") { _ in },
+            limitsSettings("24-ajustes-limites", root: root, statusLine: nil) { limits in
+                limits.review()
+                limits.confirm()
+            },
+        ]
+    }
+
     private static func limitsSettings(
         _ name: String, root: URL, statusLine: String?, setup: @escaping (ClaudeLimitsModel) -> Void
     ) -> Screen {
@@ -457,7 +575,7 @@ enum WindowSnapshots {
                 .scrollContentBackground(.hidden)
                 .padding(.top, 28)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(Color(nsColor: .windowBackgroundColor)))
+                .background(Theme.window))
         }) { _ in }
     }
 
@@ -476,7 +594,7 @@ enum WindowSnapshots {
                 .scrollContentBackground(.hidden)
                 .padding(.top, 28)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(Color(nsColor: .windowBackgroundColor)))
+                .background(Theme.window))
         }) { _ in }
     }
 
@@ -495,7 +613,7 @@ enum WindowSnapshots {
         case "fase-3-2": sessionScreens
         case "fase-3-3": limitsScreens(root: fixture.root)
         case "fase-4": orchestraScreens
-        case "fase-3-4": designScreens
+        case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root)
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
@@ -507,7 +625,10 @@ enum WindowSnapshots {
         for screen in screens {
             for dark in [false, true] {
                 let run = RunViewModel(store: screen.manyProjects ? crowded!.store : fixture.store)
-                if screen.playsLive { DemoFixtures.playLive(on: run) }
+                // The reviewing lines land just before the capture (setup + 1.2 s), so the meter is up.
+                if screen.playsLive {
+                    DemoFixtures.playLive(on: run, now: Date().addingTimeInterval(screen.liveReviewing ? 1.2 : 0), reviewing: screen.liveReviewing)
+                }
                 let model = MainWindowModel(run: run, defaults: nil)
                 model.changesProvider = DemoFixtures.changes
                 model.diffProvider = DemoDiffs.diff
@@ -520,7 +641,7 @@ enum WindowSnapshots {
                 if let content = screen.content {
                     capture(content(model), size: screen.size, dark: dark, to: url)
                 } else {
-                    capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url)
+                    capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url, redrawsClipViews: false)
                 }
             }
         }
@@ -589,7 +710,12 @@ enum WindowSnapshots {
 
     /// Hosts `view` in an off-screen window, lets SwiftUI settle and writes the whole window (title bar
     /// and toolbar included) to a PNG.
-    static func capture<V: View>(_ view: V, size: CGSize, dark: Bool, to url: URL, settle: TimeInterval = 1.2) {
+    /// - Parameter redrawsClipViews: draw every clip view again after the root pass, for a grouped Form
+    ///   (Ajustes), whose scroll pocket mask erases it. Off for the main window, whose own scroll views
+    ///   render in the root pass and would be drawn twice.
+    static func capture<V: View>(
+        _ view: V, size: CGSize, dark: Bool, to url: URL, settle: TimeInterval = 1.2, redrawsClipViews: Bool = true
+    ) {
         let window = OffscreenWindow(
             contentRect: CGRect(origin: CGPoint(x: -30000, y: -30000), size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -598,6 +724,9 @@ enum WindowSnapshots {
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.title = "Notchestra"
+        // As the real window (`.windowStyle(.hiddenTitleBar)`): the content runs under the title bar.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         let host = NSHostingView(rootView: view)
         host.sceneBridgingOptions = [.all]
         window.contentView = host
@@ -605,7 +734,7 @@ enum WindowSnapshots {
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(settle))
 
-        if let frameView = window.contentView?.superview, let png = renderLayers(of: frameView, dark: dark) {
+        if let frameView = window.contentView?.superview, let png = renderLayers(of: frameView, dark: dark, redrawsClipViews: redrawsClipViews) {
             try? png.write(to: url)
         }
         window.orderOut(nil)
@@ -615,7 +744,7 @@ enum WindowSnapshots {
     /// Renders the layer tree. `cacheDisplay` skips content inside vibrancy views (the sidebar), the
     /// layer tree does not. Materials have nothing behind them off screen, so a window background is
     /// painted first.
-    private static func renderLayers(of view: NSView, dark: Bool) -> Data? {
+    private static func renderLayers(of view: NSView, dark: Bool, redrawsClipViews: Bool) -> Data? {
         view.layoutSubtreeIfNeeded()
         view.displayIfNeeded()
         guard let layer = view.layer else { return nil }
@@ -669,9 +798,18 @@ enum WindowSnapshots {
         }
         // A grouped Form outside glass (Ajustes) has the same scroll pocket mask, which erases the form in
         // the root pass: draw its document view again on its own.
+        // The main window's scroll views are drawn the same way: their document at its place, clipped
+        // to the visible part (drawing the clip view itself misplaced a document taller than it).
         if glassViews(in: view).isEmpty {
             for clip in views(in: view, named: "NSClipView") {
-                drawLayer(of: clip, in: view, context: context)
+                if redrawsClipViews {
+                    drawLayer(of: clip, in: view, context: context)
+                } else if let document = (clip as? NSClipView)?.documentView, !(document is NSTextView) {
+                    context.saveGState()
+                    context.clip(to: flipped(clip.convert(clip.bounds, to: view), in: view))
+                    drawLayer(of: document, in: view, context: context)
+                    context.restoreGState()
+                }
             }
         }
         // SwiftTerm draws in `draw(_:)`, which the layer pass leaves blank: draw the terminals directly.

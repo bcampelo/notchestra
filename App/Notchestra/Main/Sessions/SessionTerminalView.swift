@@ -17,6 +17,7 @@ struct SessionTerminalView: NSViewRepresentable {
 
     func updateNSView(_ host: NSView, context: Context) {
         if terminal.container.superview !== host { attach(to: host) }
+        terminal.setBackground(TerminalStyle.background(for: context.environment.colorScheme))
     }
 
     static func dismantleNSView(_ host: NSView, coordinator: ()) {

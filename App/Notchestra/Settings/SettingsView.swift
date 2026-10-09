@@ -30,7 +30,7 @@ struct SettingsView: View {
                 }
                 .disabled(!shortcuts.isEnabled)
             } header: {
-                Text("Atalho global")
+                SilkLabel("Atalho global")
             } footer: {
                 ShortcutStatus(model: shortcuts)
             }
@@ -43,7 +43,7 @@ struct SettingsView: View {
                 IgnoredPathsSection(model: ignoredPaths)
             }
 
-            Section("Arquivos") {
+            Section {
                 LabeledContent("Agentes") {
                     Button("Mostrar agents.json") {
                         NSWorkspace.shared.activateFileViewerSelecting([AgentCatalog.defaultURL])
@@ -55,9 +55,17 @@ struct SettingsView: View {
                         NSWorkspace.shared.open(NotchestraPaths.runs)
                     }
                 }
+            } header: {
+                SilkLabel("Arquivos")
             }
         }
         .formStyle(.grouped)
+        // MASTER surfaces: the window color behind, panels for the groups, the hardware buttons.
+        .scrollContentBackground(.hidden)
+        .listRowBackground(Theme.panel)
+        .buttonStyle(.themeSecondary)
+        .tint(Theme.accent)
+        .background(Theme.window)
         .frame(width: 500)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
@@ -89,12 +97,12 @@ private struct ShortcutField: View {
                 .padding(.horizontal, 10)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .fill(Theme.window)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(
-                            model.isRecording ? Theme.accent : Color(nsColor: .separatorColor),
+                            model.isRecording ? Theme.accent : Theme.hairline,
                             lineWidth: model.isRecording ? 2 : 1
                         )
                 )
@@ -122,21 +130,21 @@ private struct ShortcutStatus: View {
             warning(problem.message)
         } else if model.isRecording {
             Text("Pressione a combinação com ⌘, ⌥ ou ⌃. Esc cancela.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
         } else if let error = model.registrationError {
             warning(error)
         } else if model.isEnabled {
             Text("Abre a janela principal mesmo com outro app na frente. Na barra de menu, “Abrir Notchestra” também tem ⌘0.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
         } else {
             Text("Desligado. A janela abre pela barra de menu ou clicando na ilha do notch.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
         }
     }
 
     private func warning(_ text: String) -> some View {
         Label {
-            Text(text).foregroundStyle(.primary)
+            Text(text).foregroundStyle(Theme.textPrimary)
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
         }

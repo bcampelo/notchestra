@@ -29,7 +29,9 @@ enum DemoFixtures {
     }
 
     /// Plays the live demo run into a view model (same events as on disk).
-    static func playLive(on viewModel: RunViewModel, now: Date = Date()) {
+    /// - Parameter reviewing: the executor finished round 2 and the reviewer (Claude) prints now, a few
+    ///   lines a second, so the agent cards show the reviewer playing with its meter up (`Janela.dc.html`).
+    static func playLive(on viewModel: RunViewModel, now: Date = Date(), reviewing: Bool = false) {
         let run = liveRun(now: now, upToEvent: nil)
         viewModel.setAgentNames(agentNames)
         viewModel.begin(at: run.record.startedAt)
@@ -37,6 +39,28 @@ enum DemoFixtures {
             viewModel.apply(event, at: run.record.startedAt.addingTimeInterval(offset))
         }
         viewModel.setRecord(run.record)
+        guard reviewing else { return }
+        viewModel.apply(.agentFinished(agentId: "kiro", exitCode: 0, duration: .seconds(161)), at: now.addingTimeInterval(-92))
+        viewModel.apply(.agentStarted(agentId: "claude", role: .reviewer), at: now.addingTimeInterval(-91))
+        let lines: [(String, AgentDisplayLine.Kind)] = [
+            ("Lendo a diferença desde 0230723", .text),
+            ("$ git diff --stat 0230723..HEAD", .command),
+            ("• Read src/signup/validate.ts", .tool),
+            ("• Read src/signup/Form.tsx", .tool),
+            ("A rodada 1 apontou espaços no e-mail. Conferindo a correção.", .text),
+            ("$ npm test -- validate", .command),
+            ("✓ 4 testes passaram", .text),
+            ("• Read src/signup/validate.test.ts", .tool),
+            ("$ npm run lint", .command),
+            ("✗ comando negado: npm run lint", .error),
+            ("Conferindo o limite de 8 caracteres da senha", .text),
+            ("$ npm test -- --coverage", .command),
+        ]
+        for (index, line) in lines.enumerated() {
+            // The first half spread over the last minute and a half, the rest in the last two seconds.
+            let ago = index < 6 ? 90 - Double(index) * 15 : 1.9 - Double(index - 6) * 0.3
+            viewModel.apply(.agentOutput(agentId: "claude", line: line.0, stream: .stdout, kind: line.1), at: now.addingTimeInterval(-ago))
+        }
     }
 
     // MARK: Runs

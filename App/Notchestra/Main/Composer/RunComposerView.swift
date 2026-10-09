@@ -1,50 +1,67 @@
 import NotchestraCore
 import SwiftUI
 
-/// Composer of a new run, shown in the detail column. Replaces the old small form window.
-/// Project, task, criteria, agents and rounds, saved templates, and ⌘↩ to start.
+/// Composer of a new run (`Compositor.dc.html`), in place of the list and the detail. On the left the
+/// project, the task and the criteria; on the right the desk with the executor and the reviewer, the
+/// rounds, the saved templates, the limit warnings and the start button. ⌘↩ starts, Esc closes.
 struct RunComposerView: View {
     @Bindable var model: ComposerModel
     /// Past runs, to suggest their folders as recent projects.
     var runs: [RunRecord] = []
-    /// Limits, for the warning in the agents section.
+    /// Limits, for the agent cards and the warnings.
     var usage: UsageModel?
+    /// Esc: back to the run that was on screen. Nil hides the hint.
+    var onClose: (() -> Void)?
 
     @State private var savingTemplate = false
 
+    private var isOrchestra: Bool { model.mode == .orchestra }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                Picker("Modo", selection: $model.mode) {
-                    Text("Execução simples").tag(ComposerModel.Mode.single)
-                    Text("Orquestra").tag(ComposerModel.Mode.orchestra)
+        VStack(alignment: .leading, spacing: 22) {
+            header
+            HStack(alignment: .top, spacing: 20) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ComposerProjectSection(model: model)
+                        if isOrchestra {
+                            ComposerTaskSection(
+                                task: $model.composer.task, characterCount: model.composer.taskCharacterCount, title: "Pedido",
+                                placeholder: "Descreva o que você quer pronto. O maestro divide em tarefas, escolhe os agentes e mostra o plano antes de começar."
+                            )
+                        } else {
+                            ComposerTaskSection(task: $model.composer.task, characterCount: model.composer.taskCharacterCount)
+                            ComposerCriteriaSection(model: model)
+                        }
+                    }
+                    .padding(.bottom, 4)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 320)
-                .help("Execução simples: um executor e um revisor. Orquestra: o maestro divide o pedido em tarefas para vários agentes.")
-                ComposerProjectSection(model: model)
-                if model.mode == .orchestra {
-                    ComposerTaskSection(
-                        task: $model.composer.task, characterCount: model.composer.taskCharacterCount, title: "Pedido",
-                        placeholder: "Descreva o que você quer pronto. O maestro divide em tarefas, escolhe os agentes e mostra o plano antes de começar."
-                    )
-                    ComposerOrchestraSection(model: model)
-                } else {
-                    ComposerTaskSection(task: $model.composer.task, characterCount: model.composer.taskCharacterCount)
-                    ComposerCriteriaSection(model: model)
-                    ComposerAgentsSection(model: model, usage: usage)
+                .scrollIndicators(.automatic)
+                .frame(maxWidth: .infinity)
+
+                VStack(alignment: .leading, spacing: 16) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if isOrchestra {
+                                ComposerOrchestraSection(model: model)
+                            } else {
+                                ComposerAgentsSection(model: model, usage: usage)
+                                if !model.templates.isEmpty || model.templateError != nil { templates }
+                            }
+                        }
+                    }
+                    .scrollIndicators(.automatic)
+                    footer
                 }
+                .frame(width: 380)
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 28)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .navigationTitle(model.mode == .orchestra ? "Nova orquestra" : "Nova execução")
+        .padding(.horizontal, 36)
+        .padding(.top, 28)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.window.ignoresSafeArea())
+        .navigationTitle(isOrchestra ? "Nova orquestra" : "Nova execução")
         .onAppear { model.prepare(runs: runs) }
         .onChange(of: model.run.state.phase) { _, phase in model.runPhaseChanged(phase) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -65,63 +82,63 @@ struct RunComposerView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.mode == .orchestra ? "Nova orquestra" : "Nova execução")
-                    .font(.largeTitle.weight(.semibold))
-                Text(model.mode == .orchestra
+                Text(isOrchestra ? "Nova orquestra" : "Nova execução")
+                    .font(.system(size: 26, weight: .bold))
+                    .tracking(-0.02 * 26)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(isOrchestra
                      ? "O maestro divide o pedido em tarefas, cada uma com um executor e um revisor. Você aprova o plano antes de começar."
-                     : "Um agente executa a tarefa e outro revisa. Se reprovar, o feedback volta para quem executou.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                     : "Escreva a tarefa e escolha os canais. Se o revisor reprovar, o feedback volta para quem executou.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
-            if model.mode == .single { templatesMenu }
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 6) {
+                    FilterChip(title: "Execução simples", isSelected: !isOrchestra) { model.mode = .single }
+                    FilterChip(title: "Orquestra", isSelected: isOrchestra) { model.mode = .orchestra }
+                }
+                .help("Execução simples: um executor e um revisor. Orquestra: o maestro divide o pedido em tarefas para vários agentes.")
+                Text(onClose == nil ? "⌘↩ para iniciar" : "⌘↩ para iniciar · esc para fechar")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.textLabel)
+            }
+            if let onClose {
+                Button("Fechar", action: onClose)
+                    .keyboardShortcut(.cancelAction)
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
-    private var templatesMenu: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            Menu {
-                if model.templates.isEmpty {
-                    Text("Nenhum modelo salvo")
-                } else {
-                    Section("Carregar") {
-                        ForEach(model.templates) { template in
-                            Button(template.name) { model.loadTemplate(template) }
-                        }
-                    }
-                }
-                Divider()
-                Button("Salvar como modelo…") { savingTemplate = true }
-                    .disabled(model.composer.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if !model.templates.isEmpty {
-                    Menu("Apagar modelo") {
-                        ForEach(model.templates) { template in
-                            Button(template.name, role: .destructive) { model.deleteTemplate(template) }
-                        }
-                    }
-                }
-            } label: {
-                Label("Modelos", systemImage: "square.stack")
-            }
-            .menuStyle(.button)
-            .fixedSize()
-            .help("Carregar ou salvar a combinação de tarefa, critérios, agentes e rodadas")
+    // MARK: Templates
 
-            if let name = model.loadedTemplate {
-                Text("Modelo: \(name)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            if let error = model.templateError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(StatusColor.failure)
-                    .lineLimit(2)
-                    .frame(maxWidth: 260, alignment: .trailing)
+    /// "MODELOS SALVOS": one chip per template (click loads, the menu deletes), the loaded one amber.
+    private var templates: some View {
+        DetailPanel(title: "Modelos salvos") {
+            VStack(alignment: .leading, spacing: 8) {
+                FlowLayout(spacing: 6) {
+                    ForEach(model.templates) { template in
+                        TemplateChip(name: template.name, isLoaded: model.loadedTemplate == template.name) {
+                            model.loadTemplate(template)
+                        }
+                        .contextMenu {
+                            Button("Apagar modelo", role: .destructive) { model.deleteTemplate(template) }
+                        }
+                    }
+                }
+                if let error = model.templateError {
+                    Text(error)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.dangerText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -129,29 +146,37 @@ struct RunComposerView: View {
     // MARK: Footer
 
     private var footer: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(alignment: .center, spacing: 12) {
-                statusMessage
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 10) {
+            statusMessage
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
                 Button {
                     model.start()
                 } label: {
                     HStack(spacing: 8) {
-                        Text(model.mode == .orchestra ? "Planejar" : "Iniciar")
-                        Text("⌘↩").fontWeight(.regular).opacity(0.8)
+                        Text(isOrchestra ? "Planejar orquestra" : "Iniciar execução")
+                        Text("⌘↩").font(.system(size: 12, weight: .medium, design: .monospaced)).opacity(0.6)
                     }
-                    .padding(.horizontal, 18)
+                    .font(.system(size: 14, weight: .bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
                 }
-                .buttonStyle(ProminentSidebarButtonStyle())
+                .buttonStyle(.themePrimary)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canStart)
-                .help(model.mode == .orchestra ? "Pedir o plano ao maestro (⌘↩)" : "Iniciar a execução (⌘↩)")
+                .help(isOrchestra ? "Pedir o plano ao maestro (⌘↩)" : "Iniciar a execução (⌘↩)")
+                if !isOrchestra {
+                    Button {
+                        savingTemplate = true
+                    } label: {
+                        Text("Salvar modelo").padding(.vertical, 5)
+                    }
+                    .buttonStyle(.themeSecondary)
+                    .disabled(model.composer.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Salvar a tarefa, os critérios, os agentes e as rodadas como modelo")
+                }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
         }
-        .background(.bar)
     }
 
     @ViewBuilder
@@ -159,56 +184,126 @@ struct RunComposerView: View {
         if model.isStarting {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Preparando…").foregroundStyle(.secondary)
+                FooterText("Preparando…")
             }
-            .font(.callout)
         } else if let error = model.startError {
-            Label {
-                Text(error).lineLimit(4).textSelection(.enabled)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.failure)
-            }
-            .font(.callout)
-        } else if model.mode == .orchestra {
+            FooterText(error, symbol: "exclamationmark.triangle.fill", color: Theme.dangerText)
+                .textSelection(.enabled)
+        } else if isOrchestra {
             orchestraStatus
         } else if let blocker = model.blockers.first(where: { !$0.isEmptyField && $0 != .checkingProject }) {
-            Label {
-                Text(blocker.message(agentName: model.run.agentName))
-                    .lineLimit(2)
-            } icon: {
-                Image(systemName: "xmark.octagon.fill").foregroundStyle(StatusColor.failure)
-            }
-            .font(.callout)
+            FooterText(blocker.message(agentName: model.run.agentName), symbol: "xmark.octagon.fill", color: Theme.dangerText)
         } else if let first = model.blockers.first {
-            Text(first.message(agentName: model.run.agentName))
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            FooterText(first.message(agentName: model.run.agentName))
         } else {
-            Text("Tudo pronto.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            FooterText("Tudo pronto.")
         }
     }
 
     @ViewBuilder
     private var orchestraStatus: some View {
         if let blocker = model.orchestraBlockers.first(where: { !$0.isEmptyField && $0 != .checkingProject }) {
-            Label {
-                Text(blocker.message).lineLimit(3)
-            } icon: {
-                Image(systemName: "xmark.octagon.fill").foregroundStyle(StatusColor.failure)
-            }
-            .font(.callout)
+            FooterText(blocker.message, symbol: "xmark.octagon.fill", color: Theme.dangerText)
         } else if let first = model.orchestraBlockers.first {
-            Text(first.message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            FooterText(first.message)
         } else {
-            Text("Tudo pronto. O plano aparece para você aprovar antes de qualquer agente mexer no código.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+            FooterText("Tudo pronto. O plano aparece para você aprovar antes de qualquer agente mexer no código.")
         }
+    }
+}
+
+/// One line of the footer: quiet text, or a reason in red with its symbol.
+private struct FooterText: View {
+    let text: String
+    var symbol: String?
+    var color: Color = Theme.textTertiary
+
+    init(_ text: String, symbol: String? = nil, color: Color = Theme.textTertiary) {
+        self.text = text
+        self.symbol = symbol
+        self.color = color
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
+            }
+            Text(text)
+                .foregroundStyle(symbol == nil ? Theme.textTertiary : Theme.textPrimary)
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12))
+    }
+}
+
+/// A saved template: amber outline when it is the one loaded.
+private struct TemplateChip: View {
+    let name: String
+    let isLoaded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(name)
+                .font(.system(size: 12))
+                .foregroundStyle(isLoaded ? Theme.accentText : Theme.textSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .overlay(Capsule().strokeBorder(isLoaded ? Theme.accent.opacity(0.45) : Theme.buttonBorder, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(isLoaded ? "Modelo carregado" : "Carregar o modelo \(name)")
+        .accessibilityAddTraits(isLoaded ? .isSelected : [])
+    }
+}
+
+/// Lays chips in rows, wrapping when the width ends.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].indices.isEmpty, rows[rows.count - 1].width + spacing + size.width > width {
+                rows.append(Row())
+            }
+            var row = rows[rows.count - 1]
+            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+            rows[rows.count - 1] = row
+        }
+        return rows.filter { !$0.indices.isEmpty }
     }
 }
 

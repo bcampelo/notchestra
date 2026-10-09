@@ -47,6 +47,13 @@ public struct RunComposer: Sendable, Equatable {
         self.maxRounds = maxRounds
     }
 
+    // MARK: Agents
+
+    /// "⇄ inverter" of the composer: the executor reviews and the reviewer executes.
+    public mutating func swapAgents() {
+        (executor, reviewer) = (reviewer, executor)
+    }
+
     // MARK: Task
 
     public var taskCharacterCount: Int { task.count }

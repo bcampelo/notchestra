@@ -30,6 +30,18 @@ extension RunHistory.Status {
         }
     }
 
+    /// Fill color of the LED and the pill background (not a text color).
+    var pillColor: Color {
+        switch self {
+        case .running: Theme.accent
+        case .interrupted: Theme.accent
+        case .failed: Theme.danger
+        case .finished(.approved): Theme.success
+        case .finished(.cancelled): Theme.idle
+        case .finished: Theme.danger
+        }
+    }
+
     var title: String {
         switch self {
         case .running: "Em andamento"

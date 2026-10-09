@@ -659,3 +659,41 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 4 do prompt 09 (janela principal no visual novo).
+
+---
+
+## 2026-10-09 · Prompt 09, passo 4: janela principal no visual novo (Kiro)
+
+O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), antes do commit. Esta sessão terminou o trabalho e commitou.
+
+**Feito** (`scripts/test.sh` com 555 testes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- MASTER aplicado na sidebar, lista de execuções (chips Todas, Rodando, Aprovadas e Falhas, pips por rodada), detalhe da execução (cabeçalho com projeto e branch, faixa com os dois agentes e "Rodadas", terminal, veredito, arquivos com barra +/−, avisos), diff, compositor (simples e orquestra), Agentes, Ajustes e sessões interativas. Modo claro console bege completo. O terminal continua escuro nos dois modos (grafite quente `#1C1B19` no claro).
+- Limites na sidebar com a `LimitBar` nova (3 pt, cor do canal, âmbar acima de 80%).
+- Núcleo, com testes (`RunWindowDisplayTests`): `RunLocation`, `RoundTimeline`, `RunAgentCard`, `RunListFilter` e `ChangeBar`.
+- Tarefa de orquestra: o cabeçalho mostra `LOJA-ONLINE · T3` e `base → notchestra/orq-…-t3`. "Abrir pasta", "Terminal" e o clique no nome abrem a pasta do projeto, não o worktree. "Arquivos alterados" e o diff também leem o git na pasta do projeto, porque o branch da tarefa fica lá depois que o worktree é apagado.
+- Faixa branca em cima do detalhe do agente (17, e também 02 e 21): o `ScrollView` do `FilledScrollView` encostava na área segura do topo, crescia por baixo da barra de título e o recorte da borda de rolagem apagava essa faixa (pixels transparentes). Agora ele fica 1 pt abaixo da borda.
+- "Rodadas" com 4 ou 5 rodadas: os segmentos encolhem (26, 16 ou 10 pt) em vez de cortar R4 na borda. Só rola se nem 10 pt couber.
+- Cores do sistema trocadas pelos tokens: arestas do `ScoreGraphView`, editor do modo aprovação (`textBackgroundColor`), busca do terminal, textos `.primary` do compositor e dos Ajustes, e os links "Mostrar cópia do settings.json anterior" e "Ativar…" (antes azul do sistema, agora `accentText`).
+- Snapshots `04` a `24` em `docs/screens/fase-3-4/`, claro e escuro, mais `01` a `03` regenerados. Comparados com `Janela.dc.html`, `JanelaClaro.dc.html`, `Main.dc.html` e `Compositor.dc.html` renderizados no Chrome headless.
+
+**Decisões**
+- A sidebar fica visível no compositor. No `Compositor.dc.html` ela vira uma faixa de ícones. Aqui o compositor só ocupa o lugar da lista.
+- "Inserir modelo" e "@ arquivo" no campo da tarefa (canvas do compositor) não entraram. São funções novas, não visual.
+- O mascote dos canvas fica para o passo 6.
+- Telas da orquestra (palco, partitura, aprovação) e a ilha ainda têm `.secondary` do sistema. Elas são dos passos 5 e 6.
+
+**Não verificado**
+- Não abri o app de verdade. Tudo foi visto nos snapshots e nos checks automáticos.
+- Não sei se a faixa branca aparecia também na janela real ou só na captura fora da tela. A correção vale para os dois casos.
+- O toggle dos Ajustes aparece cinza nos snapshots porque a janela fora da tela não fica ativa. Na tela ele deve ficar âmbar (`.tint(Theme.accent)`).
+- "Arquivos alterados" de uma tarefa de orquestra já terminada só foi conferido pelo código. A demo não tem repositório git de verdade.
+
+**O que o Breno precisa conferir na tela**
+1. Modo claro e escuro em todas as páginas: sem branco do sistema, sem faixa clara no topo de Agentes e Nova sessão.
+2. Uma execução com 5 rodadas: "Rodadas" mostra R1 a R5 inteiros. Clique numa rodada para filtrar e em "Todas" para voltar.
+3. Tarefa de uma orquestra já terminada: cabeçalho com o projeto e o branch da tarefa. "Abrir pasta" e "Terminal" abrem o projeto. "Arquivos alterados" e o diff carregam, sem erro de pasta.
+4. Sidebar: barra de limite fina na cor do agente, âmbar acima de 80%.
+5. Ajustes: toggle âmbar ligado, link "Mostrar cópia…" em âmbar.
+
+**Próximo passo**
+- Passo 5 do prompt 09 (orquestra no visual novo), pelo autopilot.

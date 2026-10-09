@@ -1,51 +1,38 @@
 import NotchestraCore
 import SwiftUI
 
-/// Card used by the panels on the right of the run detail.
+/// Panel of the main window (`Janela.dc.html`): a silk-screened title ("VEREDITO · R1") with an
+/// accessory on the right, on the MASTER panel style.
 struct DetailPanel<Accessory: View, Content: View>: View {
     let title: String
-    let systemImage: String
+    /// Symbol of the old panel header. The MASTER panels have no icon; kept so callers stay the same.
+    var systemImage: String?
+    /// Lights the border in a channel or state color (an agent playing, a decision).
+    var tint: Color?
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(title, systemImage: systemImage)
-                    .font(.headline)
-                    .labelStyle(PanelTitleLabelStyle())
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center) {
+                SilkLabel(title)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 accessory
             }
             content
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.035))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-        )
+        .themePanel(radius: Theme.Radius.tile, padding: nil, background: Theme.card, channel: tint)
         .accessibilityElement(children: .contain)
     }
 }
 
 extension DetailPanel where Accessory == EmptyView {
-    init(title: String, systemImage: String, @ViewBuilder content: () -> Content) {
-        self.init(title: title, systemImage: systemImage, accessory: { EmptyView() }, content: content)
-    }
-}
-
-/// Panel titles: the icon in secondary color, not tinted.
-private struct PanelTitleLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 7) {
-            configuration.icon.foregroundStyle(.secondary)
-            configuration.title
-        }
+    init(title: String, systemImage: String? = nil, tint: Color? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, systemImage: systemImage, tint: tint, accessory: { EmptyView() }, content: content)
     }
 }
 
@@ -59,8 +46,8 @@ struct PanelEmptyText: View {
 
     var body: some View {
         Text(text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            .font(.system(size: 12.5))
+            .foregroundStyle(Theme.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

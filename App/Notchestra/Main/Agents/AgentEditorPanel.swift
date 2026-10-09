@@ -52,7 +52,7 @@ struct AgentEditorPanel: View {
             if model.isModified(agent) {
                 Text("Alterações não salvas")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
             }
         } content: {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 18) {
@@ -81,7 +81,7 @@ struct AgentEditorPanel: View {
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .frame(width: 90)
-                        Text("segundos").foregroundStyle(.secondary)
+                        Text("segundos").foregroundStyle(Theme.textTertiary)
                     }
                 }
                 FieldRow("Saída", hint: outputHint, problems: []) {
@@ -152,6 +152,7 @@ struct AgentEditorPanel: View {
                 .frame(width: 96)
                 .accessibilityLabel("Cor em hexadecimal")
             Button("Padrão") { setColor("") }
+                .buttonStyle(.theme(.secondary, size: .small))
                 .disabled(draft.colorText.isEmpty)
                 .help("Voltar para a cor padrão do agente")
         }
@@ -184,6 +185,7 @@ struct AgentEditorPanel: View {
             footerMessage
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Desfazer") { model.revert(agent.id) }
+                .buttonStyle(.themeSecondary)
                 .disabled(model.drafts[agent.id] == nil)
                 .help("Voltar ao que está salvo no agents.json")
             Button {
@@ -191,7 +193,7 @@ struct AgentEditorPanel: View {
             } label: {
                 Text("Salvar").padding(.horizontal, 14)
             }
-            .buttonStyle(ProminentSidebarButtonStyle())
+            .buttonStyle(.themePrimary)
             .keyboardShortcut("s")
             .disabled(!model.canSave(agent))
             .help("Salvar no agents.json (⌘S)")
@@ -219,7 +221,7 @@ struct AgentEditorPanel: View {
         } else {
             Text((model.url.path as NSString).abbreviatingWithTildeInPath)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -256,7 +258,7 @@ private struct FieldRow<Control: View>: View {
                 if let hint {
                     Text(hint)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -276,22 +278,23 @@ private struct EnvironmentSuggestionBox: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "lightbulb")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Sugestão: \(entries.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
                     .font(.system(.callout, design: .monospaced))
                 Text("Evita que testes Python deixem __pycache__/ no projeto. Sem isso, um revisor que roda os testes é reprovado por alterar arquivos e o executor commita os .pyc.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Adicionar", action: add)
+                .buttonStyle(.theme(.secondary, size: .small))
                 .help("Adicionar ao ambiente. O agents.json só muda quando você salvar.")
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.textPrimary.opacity(0.05)))
         .accessibilityElement(children: .combine)
     }
 }
@@ -313,11 +316,11 @@ private struct CodeEditor: View {
             .fixedSize(horizontal: false, vertical: true)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor))
+                    .fill(Theme.field)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5)
+                    .strokeBorder(Theme.textPrimary.opacity(0.15), lineWidth: 0.5)
             )
             .accessibilityLabel(label)
     }

@@ -41,11 +41,11 @@ struct DiffView: View {
     var body: some View {
         VStack(spacing: 0) {
             bar
-            Divider()
+            Rectangle().fill(Theme.hairline).frame(height: 1)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Theme.panel)
         .task(id: key) {
             guard let record else { return }
             let key = key
@@ -66,24 +66,19 @@ struct DiffView: View {
             } label: {
                 Label("Terminal", systemImage: "chevron.left")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.theme(.secondary, size: .small))
             .fixedSize()
             .keyboardShortcut(.cancelAction)
             .help("Voltar para o terminal (Esc)")
 
-            Divider().frame(height: 16)
-
-            Image(systemName: "doc.text")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
             // The folder is dropped when it does not fit, instead of showing "…p".
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     fileName
                     if !folder.isEmpty {
                         Text(folder)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(Theme.textLabel)
                             .lineLimit(1)
                             .fixedSize()
                     }
@@ -105,22 +100,21 @@ struct DiffView: View {
                 LineCounts(additions: diff.additions, deletions: diff.deletions)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 38)
-        .background(.bar)
+        .padding(.horizontal, 12)
+        .frame(height: 42)
+        .background(Theme.card)
     }
 
     private var fileName: some View {
         Text(name)
-            .font(.headline)
+            .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+            .foregroundStyle(Theme.textPrimary)
             .lineLimit(1)
             .truncationMode(.middle)
     }
 
     private func rangeLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
+        SilkLabel(text)
             .lineLimit(1)
             .fixedSize()
     }
@@ -181,8 +175,8 @@ private struct DiffLinesView: View {
                 }
                 if rows.hiddenLines > 0 {
                     Text("Mais \(rows.hiddenLines.formatted(.number.locale(Formatters.locale))) linhas não mostradas. Mostrando as primeiras \(DiffRows.defaultLimit.formatted(.number.locale(Formatters.locale))).")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.textTertiary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)
                 }
@@ -203,11 +197,11 @@ private struct DiffLinesView: View {
                     .lineLimit(1)
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.textTertiary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, numberWidth * 2 + 8)
         .padding(.vertical, 6)
-        .background(Color.primary.opacity(0.045))
+        .background(Theme.control.opacity(0.55))
         .padding(.top, isFirst ? 0 : 10)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Trecho \(range) \(context)")
@@ -223,7 +217,7 @@ private struct DiffLinesView: View {
                 .frame(width: 20)
             Text(line.text.isEmpty ? " " : line.text)
                 .font(line.kind == .note ? DiffStyle.font.italic() : DiffStyle.font)
-                .foregroundStyle(line.kind == .note ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .foregroundStyle(line.kind == .note ? Theme.textTertiary : Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.trailing, 16)
@@ -237,7 +231,7 @@ private struct DiffLinesView: View {
     private func number(_ value: Int?) -> some View {
         Text(value.map(String.init) ?? "")
             .font(DiffStyle.numberFont)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(Theme.textLabel)
             .frame(width: numberWidth, alignment: .trailing)
             .padding(.trailing, 4)
             .textSelection(.disabled)
@@ -255,15 +249,15 @@ private struct DiffLinesView: View {
         switch kind {
         case .added: StatusColor.success
         case .removed: StatusColor.failure
-        case .context, .note: .secondary
+        case .context, .note: Theme.textTertiary
         }
     }
 
     private func lineBackground(_ kind: FileDiff.Line.Kind) -> Color {
-        let strength = colorScheme == .dark ? 0.2 : 0.13
+        let strength = colorScheme == .dark ? 0.14 : 0.12
         switch kind {
-        case .added: return StatusColor.success.opacity(strength)
-        case .removed: return StatusColor.failure.opacity(strength)
+        case .added: return Theme.success.opacity(strength)
+        case .removed: return Theme.danger.opacity(strength)
         case .context, .note: return .clear
         }
     }

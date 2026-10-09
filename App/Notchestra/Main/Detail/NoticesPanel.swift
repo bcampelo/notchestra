@@ -1,29 +1,21 @@
 import NotchestraCore
 import SwiftUI
 
-/// Refused tool calls, rounds without changes and the reason of a failure.
+/// Refused tool calls, rounds without changes and the reason of a failure, each on its own tinted card
+/// (`Janela.dc.html`): amber for warnings, red for errors. Nothing when there is nothing to say.
 struct NoticesPanel: View {
     let notices: [RunNotice]
     let agentName: (String) -> String
 
     var body: some View {
-        DetailPanel(title: "Avisos", systemImage: "exclamationmark.bubble") {
-            if !notices.isEmpty {
-                Text("\(notices.count)")
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-        } content: {
-            if notices.isEmpty {
-                PanelEmptyText("Nenhum aviso.")
-            } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(notices) { notice in
-                        NoticeRow(notice: notice, agentName: agentName)
-                    }
+        if !notices.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(notices) { notice in
+                    NoticeRow(notice: notice, agentName: agentName)
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(notices.count == 1 ? "1 aviso" : "\(notices.count) avisos")
         }
     }
 }
@@ -32,22 +24,31 @@ private struct NoticeRow: View {
     let notice: RunNotice
     let agentName: (String) -> String
 
-    private var color: Color { notice.severity == .error ? StatusColor.failure : StatusColor.warning }
+    private var isError: Bool { notice.severity == .error }
+    private var tint: Color { isError ? Theme.danger : Theme.accent }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: notice.severity == .error ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(color)
-                .symbolRenderingMode(.hierarchical)
+            Image(systemName: isError ? "xmark.octagon" : "exclamationmark.triangle")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isError ? Theme.dangerText : Theme.accentText)
                 .frame(width: 16)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.callout.weight(.medium))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 details
             }
             .textSelection(.enabled)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).strokeBorder(tint.opacity(0.25), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
@@ -72,48 +73,48 @@ private struct NoticeRow: View {
         switch notice.kind {
         case .failure(let message):
             Text(message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .permissionDenied(_, _, let denials):
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(denials.enumerated()), id: \.offset) { _, denial in
                     Text("\(denial.tool): \(denial.detail)")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(2)
                         .truncationMode(.middle)
                 }
             }
             Text("A revisão pode ter sido parcial. Ajuste as ferramentas permitidas no agents.json.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .noChanges:
             Text("O executor terminou sem alterar nenhum arquivo. Confira se a pasta do projeto é a certa.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .reviewerChangedFiles(_, let changes, let movedHead, let notRestored):
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
                     Text("\(Self.label(change.kind)): \(change.path)")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 if movedHead {
                     Text("Também fez commit, trocou de branch ou mexeu no index.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             Text(notRestored.isEmpty
                 ? "As mudanças do revisor foram desfeitas. O que já estava alterado antes da revisão foi mantido."
                 : "Não deu para desfazer: \(notRestored.joined(separator: ", ")). Confira a pasta.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

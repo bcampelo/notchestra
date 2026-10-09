@@ -28,7 +28,7 @@ public struct RunDetail: Sendable, Equatable {
 
     public mutating func apply(_ event: RunEvent, at date: Date = Date()) {
         state.apply(event, at: date)
-        transcript.apply(event)
+        transcript.apply(event, at: date)
         switch event {
         case .roundStarted(let round, _):
             if !rounds.contains(where: { $0.round == round }) { rounds.append(RoundProgress(round: round)) }

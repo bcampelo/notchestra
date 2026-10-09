@@ -19,6 +19,8 @@ struct NotchestraApp: App {
                 .providesOpenWindow(to: appDelegate.opener)
         }
         .defaultSize(width: 1280, height: 820)
+        // The columns run up to the top; the traffic lights sit over the sidebar (`Janela.dc.html`).
+        .windowStyle(.hiddenTitleBar)
         .commands { MainCommands(opener: appDelegate.opener) }
 
         Settings {

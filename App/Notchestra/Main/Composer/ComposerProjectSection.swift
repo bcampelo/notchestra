@@ -12,23 +12,55 @@ struct ComposerProjectSection: View {
     private static let recentLimit = 5
 
     var body: some View {
-        DetailPanel(title: "Projeto", systemImage: "folder") {
-            if !model.composer.directory.isEmpty { switchMenu }
-        } content: {
-            if model.composer.directory.isEmpty {
-                emptyState
-            } else {
-                chosenProject
+        VStack(alignment: .leading, spacing: 10) {
+            Group {
+                if model.composer.directory.isEmpty {
+                    DetailPanel(title: "Projeto") { emptyState }
+                } else {
+                    chosenProject
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 16)
+                        .themePanel(radius: Theme.Radius.panel, padding: nil, background: Theme.card)
+                }
             }
+            if !model.composer.directory.isEmpty { recentChips }
             Text(model.mode == .orchestra
                  ? "As tarefas rodam em worktrees a partir do último commit e são mescladas no branch notchestra/orq-…. A sua pasta e o main não mudam."
                  : "Cada rodada vira um commit num branch notchestra/… novo. A pasta precisa estar limpa.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { model.chooseProject(url.path) }
+        }
+    }
+
+    /// "RECENTES" with one chip per other recent project.
+    @ViewBuilder
+    private var recentChips: some View {
+        let others = model.recentProjects.filter { $0.path != model.composer.resolvedDirectory }.prefix(Self.recentLimit)
+        if !others.isEmpty {
+            HStack(spacing: 6) {
+                SilkLabel("Recentes").padding(.trailing, 4)
+                ForEach(Array(others)) { entry in
+                    Button {
+                        model.chooseProject(entry.path)
+                    } label: {
+                        Text(entry.name)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .overlay(Capsule().strokeBorder(Theme.buttonBorder, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(entry.path)
+                    .checkAnchor("recent-chip:\(entry.name)")
+                }
+            }
         }
     }
 
@@ -41,9 +73,6 @@ struct ComposerProjectSection: View {
             PanelEmptyText("Escolha a pasta de um repositório git.")
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Recentes")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
                 VStack(spacing: 0) {
                     ForEach(Array(recents.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider().padding(.leading, 40) }
@@ -51,24 +80,19 @@ struct ComposerProjectSection: View {
                             .checkAnchor("recent:\(entry.name)")
                     }
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                )
+                .background(Theme.window, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
             }
         }
         Button("Escolher pasta…") { choosingFolder = true }
+            .buttonStyle(.themeSecondary)
             .checkAnchor("choose-folder")
     }
 
     // MARK: Chosen
 
     private var switchMenu: some View {
-        Menu("Trocar") {
+        Menu {
             let recents = model.recentProjects.filter { $0.path != model.composer.resolvedDirectory }
             if !recents.isEmpty {
                 Section("Recentes") {
@@ -79,47 +103,62 @@ struct ComposerProjectSection: View {
                 Divider()
             }
             Button("Escolher pasta…") { choosingFolder = true }
+        } label: {
+            Text("Trocar")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textPrimary)
         }
-        .menuStyle(.button)
-        .controlSize(.small)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .fixedSize()
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.buttonBorder, lineWidth: 1))
+        .help("Trocar de projeto")
     }
 
     private var chosenProject: some View {
         let path = model.composer.resolvedDirectory
         let project = model.currentProject
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 14) {
+                Image(systemName: "folder")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.control, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(URL(fileURLWithPath: path).lastPathComponent)
-                        .font(.title3.weight(.semibold))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
                     Button {
                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
                     } label: {
                         Text((path as NSString).abbreviatingWithTildeInPath)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(Theme.textLabel)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    .buttonStyle(.link)
-                    .font(.callout)
+                    .buttonStyle(.plain)
                     .help("Mostrar no Finder")
                 }
                 Spacer(minLength: 8)
+                ProjectStatusLine(project: project)
                 Button {
                     model.checkProject()
                 } label: {
                     Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.textLabel)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .help("Verificar de novo")
                 .accessibilityLabel("Verificar a pasta de novo")
+                switchMenu
             }
-
-            ProjectStatusLine(project: project)
 
             if let project, case .dirty(let files) = project.state, model.mode == .orchestra {
                 NoticeBox(
@@ -141,52 +180,55 @@ struct ComposerProjectSection: View {
     }
 }
 
-/// Branch and clean or dirty state of the chosen folder.
+/// Branch and clean or dirty state of the chosen folder, as chips (`main`, `● limpa`).
 private struct ProjectStatusLine: View {
     let project: ProjectReadiness?
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 6) {
             if let project {
                 if let branch = project.branch {
-                    Label(branch, systemImage: "arrow.triangle.branch")
-                        .foregroundStyle(.secondary)
+                    chip { Text(branch).font(.system(size: 11, design: .monospaced)) }
                         .textSelection(.enabled)
                 } else if project.state != .notARepository && project.state != .notFound {
-                    Label("Sem branch (HEAD solto)", systemImage: "arrow.triangle.branch")
-                        .foregroundStyle(.secondary)
+                    chip { Text("HEAD solto").font(.system(size: 11, design: .monospaced)) }
                 }
-                stateLabel(project.state)
+                stateChip(project.state)
             } else {
                 HStack(spacing: 6) {
-                    ProgressView().controlSize(.small)
-                    Text("Verificando…").foregroundStyle(.secondary)
+                    ProgressView().controlSize(.mini)
+                    Text("Verificando…").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
                 }
             }
         }
-        .font(.callout)
-        .labelStyle(.titleAndIcon)
+        .fixedSize()
     }
 
-    @ViewBuilder
-    private func stateLabel(_ state: ProjectReadiness.State) -> some View {
-        switch state {
-        case .clean:
-            Label("Limpa", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(StatusColor.success)
-        case .dirty(let files):
-            Label(files.count == 1 ? "1 alteração pendente" : "\(files.count) alterações pendentes", systemImage: "xmark.circle.fill")
-                .foregroundStyle(StatusColor.failure)
-        case .noCommits:
-            Label("Sem commits", systemImage: "xmark.circle.fill")
-                .foregroundStyle(StatusColor.failure)
-        case .notARepository:
-            Label("Não é um repositório git", systemImage: "xmark.circle.fill")
-                .foregroundStyle(StatusColor.failure)
-        case .notFound:
-            Label("Pasta não encontrada", systemImage: "xmark.circle.fill")
-                .foregroundStyle(StatusColor.failure)
+    private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .foregroundStyle(Theme.textSecondary)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .overlay(Capsule().strokeBorder(Theme.buttonBorder, lineWidth: 1))
+    }
+
+    private func stateChip(_ state: ProjectReadiness.State) -> some View {
+        let (text, color): (String, Color) = switch state {
+        case .clean: ("limpa", Theme.success)
+        case .dirty(let files): (files.count == 1 ? "1 alteração" : "\(files.count) alterações", Theme.danger)
+        case .noCommits: ("sem commits", Theme.danger)
+        case .notARepository: ("não é git", Theme.danger)
+        case .notFound: ("não encontrada", Theme.danger)
         }
+        return chip {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 6, height: 6)
+                Text(text).font(.system(size: 12))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Pasta: \(text)")
     }
 }
 
@@ -212,7 +254,7 @@ private struct ProjectBlockedBox: View {
                     if files.count > Self.fileLimit {
                         Text("e mais \(files.count - Self.fileLimit)")
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textTertiary)
                     }
                 }
                 .padding(.leading, 28)
@@ -234,16 +276,16 @@ struct NoticeBox: View {
                 .frame(width: 20)
                 .accessibilityHidden(true)
             Text(text)
-                .font(.callout)
+                .font(.system(size: 12.5))
+                .lineSpacing(2)
+                .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(color.opacity(0.1))
-        )
+        .background(color.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).strokeBorder(color.opacity(0.25), lineWidth: 1))
     }
 }
 
@@ -258,25 +300,25 @@ struct RecentProjectRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: "folder")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.name)
                     Text((entry.path as NSString).abbreviatingWithTildeInPath)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 Spacer(minLength: 8)
                 Text(entry.lastUsed, format: .relative(presentation: .named))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
-            .background(hovering ? Color.primary.opacity(0.05) : .clear)
+            .background(hovering ? Theme.textPrimary.opacity(0.05) : .clear)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

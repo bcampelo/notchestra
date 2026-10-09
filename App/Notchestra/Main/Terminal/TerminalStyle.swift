@@ -1,17 +1,40 @@
 import AppKit
 import NotchestraCore
+import SwiftUI
 
 /// Colors and fonts of the terminal. Always dark, like Terminal and the Xcode console in dark mode,
 /// so agent output reads the same in light and dark appearance.
 @MainActor
 enum TerminalStyle {
-    /// MASTER `terminal` (dark value). The terminal views force the dark scheme on their content and
-    /// draw this color from AppKit and SwiftUI, so it is one fixed color for now; the warm graphite of
-    /// the light theme (`Theme.terminal`) comes with the main window restyle (Fase 3.4, passo 4).
+    /// MASTER `terminal` of the dark theme. The terminal views force the dark scheme on their content,
+    /// so the window's scheme is passed explicitly: `background(for:)` gives the warm graphite of the
+    /// light theme (`#1C1B19`, `JanelaClaro.dc.html`).
     static let background = NSColor(hex: Theme.Hex.terminalDark)
     /// Tab bar above the output (`Janela.dc.html`).
     static let bar = NSColor(hex: Theme.Hex.terminalBar)
     static let separator = NSColor(white: 1, alpha: 0.06)
+
+    static func background(for scheme: ColorScheme) -> NSColor {
+        NSColor(hex: scheme == .dark ? Theme.Hex.terminalDark : Theme.Hex.terminalLight)
+    }
+
+    static func bar(for scheme: ColorScheme) -> NSColor {
+        NSColor(hex: scheme == .dark ? Theme.Hex.terminalBar : Theme.Hex.terminalBarLight)
+    }
+
+    /// The picked tab of the bar.
+    static func tab(for scheme: ColorScheme) -> NSColor {
+        NSColor(hex: scheme == .dark ? Theme.Hex.terminalTab : Theme.Hex.terminalTabLight)
+    }
+
+    /// Unpicked tab titles (`text.label` on the dark terminal, `#9A958A` on the warm one).
+    static func label(for scheme: ColorScheme) -> NSColor {
+        NSColor(hex: scheme == .dark ? 0x6E6E78 : Theme.Hex.terminalLabelLight)
+    }
+
+    static func ledOff(for scheme: ColorScheme) -> NSColor {
+        NSColor(hex: scheme == .dark ? 0x3A3A42 : Theme.Hex.terminalLEDOffLight)
+    }
 
     /// Terminal text (#C9C9D0).
     static let text = NSColor(hex: Theme.Hex.logText)

@@ -8,6 +8,16 @@ struct OrchestraListView: View {
     private var orchestras: OrchestraModel { model.orchestras }
 
     var body: some View {
+        VStack(spacing: 0) {
+        ListColumnHeader(title: "Orquestras", count: orchestras.records.count) {
+            HeaderIconButton(systemImage: "arrow.clockwise", label: "Atualizar", help: "Ler as orquestras de novo (⌘R)") {
+                Task { await orchestras.refresh() }
+            }
+            .keyboardShortcut("r")
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 10)
         Group {
             if orchestras.records.isEmpty && orchestras.hasLoaded {
                 ContentUnavailableView {
@@ -32,21 +42,14 @@ struct OrchestraListView: View {
                         .tag(record.orchestraId)
                 }
                 .listStyle(.inset)
+                .themeList()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Theme.list.ignoresSafeArea())
         .navigationTitle("Orquestras")
         .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    Task { await orchestras.refresh() }
-                } label: {
-                    Label("Atualizar", systemImage: "arrow.clockwise")
-                }
-                .help("Ler as orquestras de novo (⌘R)")
-                .keyboardShortcut("r")
-            }
-        }
     }
 }
 

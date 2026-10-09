@@ -100,6 +100,13 @@ final class SessionTerminal: NSObject {
         install(view)
     }
 
+    /// The terminal's background for the window's theme (`#0C0C0E` dark, `#1C1B19` light).
+    func setBackground(_ color: NSColor) {
+        container.layer?.backgroundColor = color.cgColor
+        guard view.nativeBackgroundColor != color else { return }
+        view.nativeBackgroundColor = color
+    }
+
     private func install(_ view: InputTerminalView) {
         view.processDelegate = self
         view.onInput = { [weak self] bytes in self?.typed.feed(bytes) }

@@ -10,25 +10,36 @@ struct MainWindow: View {
     /// Off for snapshots, where the window is not a real scene.
     var managesDock = true
 
-    @State private var columns = NavigationSplitViewVisibility.all
-
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
+        // Three fixed columns drawn by the app (`Janela.dc.html`), not a NavigationSplitView: the system
+        // sidebar is a glass panel and the toolbar a glass strip, which the MASTER surfaces replace.
+        HStack(spacing: 0) {
             SidebarView(model: model)
-        } content: {
-            if model.sidebarSelection == .agents {
-                AgentListView(model: model.agents)
-            } else if model.sidebarSelection?.isSessions == true {
-                SessionListView(model: model)
-            } else if model.sidebarSelection == .orchestras {
-                OrchestraListView(model: model)
-            } else {
-                RunListView(model: model)
+                .frame(width: 240)
+            // The composer takes the list's room too (`Compositor.dc.html`).
+            if !model.isComposing {
+            ColumnDivider()
+            Group {
+                if model.sidebarSelection == .agents {
+                    AgentListView(model: model.agents)
+                } else if model.sidebarSelection?.isSessions == true {
+                    SessionListView(model: model)
+                } else if model.sidebarSelection == .orchestras {
+                    OrchestraListView(model: model)
+                } else {
+                    RunListView(model: model)
+                }
             }
-        } detail: {
+            .frame(width: 360)
+            }
+            ColumnDivider()
             DetailColumn(model: model)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.window.ignoresSafeArea())
         }
         .frame(minWidth: 1020, minHeight: 640)
+        .flatScrollEdges()
+        .background(Theme.window.ignoresSafeArea())
         .task { await model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             Task { await model.refresh() }
@@ -56,7 +67,7 @@ struct DetailColumn: View {
                     } label: {
                         Label(back, systemImage: "chevron.left")
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.theme(.secondary, size: .small))
                     .keyboardShortcut("[", modifiers: .command)
                     .help("\(back) (Esc ou ⌘[)")
                     // Esc goes back too, unless the terminal search is open (Esc closes it).
@@ -67,9 +78,8 @@ struct DetailColumn: View {
                         .accessibilityHidden(true)
                     Spacer()
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 8)
-                Divider()
+                .padding(.horizontal, 28)
+                .padding(.top, 14)
                 if let detail = model.selectedDetail {
                     RunDetailView(model: model, detail: detail)
                 } else {
@@ -102,7 +112,9 @@ struct DetailColumn: View {
 
     var body: some View {
         if model.isComposing {
-            RunComposerView(model: model.composer, runs: model.records, usage: model.usage)
+            RunComposerView(model: model.composer, runs: model.records, usage: model.usage) {
+                model.closeComposer()
+            }
         } else if model.sidebarSelection == .orchestras {
             orchestraDetail
         } else if model.sidebarSelection == .newSession {
@@ -138,5 +150,12 @@ struct DetailColumn: View {
                 Button("Nova execução") { model.compose() }
             }
         }
+    }
+}
+
+/// 1 pt hairline between the columns, up to the top of the window.
+private struct ColumnDivider: View {
+    var body: some View {
+        Rectangle().fill(Theme.hairline).frame(width: 1).ignoresSafeArea()
     }
 }

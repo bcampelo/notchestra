@@ -21,7 +21,7 @@ struct SaveTemplateSheet: View {
                     .font(.headline)
                 Text("Guarda a tarefa, os critérios, os agentes e as rodadas para usar de novo.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -32,7 +32,7 @@ struct SaveTemplateSheet: View {
                 if replaces {
                     Text("Já existe um modelo com esse nome. Ele será atualizado.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
             }
             Toggle("Guardar também a pasta do projeto", isOn: $includingProject)

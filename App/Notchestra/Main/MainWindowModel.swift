@@ -68,19 +68,23 @@ final class MainWindowModel {
             loadSelected()
         }
     }
+    /// Chip picked above the run list (Todas, Rodando, Aprovadas, Falhas).
+    var listFilter: RunListFilter = .all
     /// Round picked in the timeline; nil shows the whole run.
     var selectedRound: Int?
     /// File picked in "Arquivos alterados": its diff replaces the terminal. Kept when the round changes,
     /// so the same file can be compared round by round.
     var selectedFile: String?
     /// Reads the files changed by a run. Replaced by the demo, whose projects do not exist on disk.
+    /// Git runs in the project, not in an orchestra task's worktree (removed at the end): the round
+    /// commits are on the task branch, which the project shares.
     @ObservationIgnored var changesProvider: @Sendable (RunRecord, Int?) async -> RunChanges.Result = { record, round in
-        let inspector = GitInspector(directory: URL(fileURLWithPath: record.config.workingDirectory))
+        let inspector = GitInspector(directory: URL(fileURLWithPath: RunLocation(record: record).folder))
         return await RunChanges.load(record: record, round: round, inspector: inspector)
     }
     /// Reads the diff of one file (whole run or round). Replaced by the demo.
     @ObservationIgnored var diffProvider: @Sendable (RunRecord, Int?, String) async -> RunChanges.DiffResult = { record, round, path in
-        let inspector = GitInspector(directory: URL(fileURLWithPath: record.config.workingDirectory))
+        let inspector = GitInspector(directory: URL(fileURLWithPath: RunLocation(record: record).folder))
         return await RunChanges.diff(record: record, round: round, path: path, inspector: inspector)
     }
     /// The composer (new run) replaces the detail column.
@@ -172,12 +176,28 @@ final class MainWindowModel {
     }
 
     var listedRuns: [RunRecord] {
-        switch sidebarSelection {
+        let section: [RunRecord] = switch sidebarSelection {
         case .running: runningRuns
         case .all, nil: records
         case .project(let path): records.filter { $0.projectPath == path }
         case .agents, .session, .newSession, .orchestras: []
         }
+        return listFilter.apply(section) { status(of: $0) }
+    }
+
+    /// Selects the run above (−1) or below (+1) the selected one in the list. False at the ends.
+    @discardableResult
+    func selectAdjacentRun(_ offset: Int) -> Bool {
+        let runs = listedRuns
+        guard !runs.isEmpty else { return false }
+        guard let current = runs.firstIndex(where: { $0.runId == selectedRunId }) else {
+            selectedRunId = (offset > 0 ? runs.first : runs.last)?.runId
+            return true
+        }
+        let next = current + offset
+        guard runs.indices.contains(next) else { return false }
+        selectedRunId = runs[next].runId
+        return true
     }
 
     var listTitle: String {
@@ -257,6 +277,7 @@ final class MainWindowModel {
     /// goes to "Em andamento").
     func show(runId: String) {
         let isListed = listedRuns.contains { $0.runId == runId }
+        if !isListed { listFilter = .all }
         if !isListed || sidebarSelection == .agents || sidebarSelection?.isSessions == true || sidebarSelection == nil {
             sidebarSelection = runId == liveRunId && run.state.isActive ? .running : .all
         }
@@ -326,6 +347,11 @@ final class MainWindowModel {
     func compose() {
         selectedRunId = nil
         isComposing = true
+    }
+
+    /// Esc in the composer: back to the list and whatever it shows.
+    func closeComposer() {
+        isComposing = false
     }
 
     /// The live run started: go straight to its detail.

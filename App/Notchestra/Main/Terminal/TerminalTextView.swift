@@ -5,11 +5,13 @@ import SwiftUI
 /// managed by `TerminalController`, so thousands of lines are appended without re-rendering.
 struct TerminalTextView: NSViewRepresentable {
     let controller: TerminalController
+    /// Background of the window's theme (the content itself is always drawn dark).
+    var background: NSColor = TerminalStyle.background
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = TerminalStyle.background
+        scrollView.backgroundColor = background
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
@@ -22,7 +24,7 @@ struct TerminalTextView: NSViewRepresentable {
             textView.isRichText = true
             textView.allowsUndo = false
             textView.drawsBackground = true
-            textView.backgroundColor = TerminalStyle.background
+            textView.backgroundColor = background
             textView.textColor = TerminalStyle.text
             textView.font = TerminalStyle.font
             textView.textContainerInset = NSSize(width: 14, height: 12)
@@ -38,7 +40,11 @@ struct TerminalTextView: NSViewRepresentable {
         return scrollView
     }
 
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {}
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        guard scrollView.backgroundColor != background else { return }
+        scrollView.backgroundColor = background
+        (scrollView.documentView as? NSTextView)?.backgroundColor = background
+    }
 
     static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
         coordinator.stop()

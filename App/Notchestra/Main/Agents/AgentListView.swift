@@ -6,6 +6,17 @@ struct AgentListView: View {
     @Bindable var model: AgentsModel
 
     var body: some View {
+        VStack(spacing: 0) {
+        ListColumnHeader(title: "Agentes", count: model.agents.count) {
+            HeaderIconButton(systemImage: "arrow.clockwise", label: "Procurar de novo", help: "Ler o agents.json e procurar os executáveis de novo (⌘R)") {
+                model.reload()
+                model.refreshStatus()
+            }
+            .keyboardShortcut("r")
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 10)
         Group {
             if let error = model.loadError {
                 ContentUnavailableView {
@@ -31,22 +42,14 @@ struct AgentListView: View {
                     .tag(agent.id)
                 }
                 .listStyle(.inset)
+                .themeList()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Theme.list.ignoresSafeArea())
         .navigationTitle("Agentes")
         .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    model.reload()
-                    model.refreshStatus()
-                } label: {
-                    Label("Procurar de novo", systemImage: "arrow.clockwise")
-                }
-                .help("Ler o agents.json e procurar os executáveis de novo (⌘R)")
-                .keyboardShortcut("r")
-            }
-        }
         .onAppear { model.reload() }
     }
 }
@@ -69,15 +72,15 @@ private struct AgentRow: View {
                     if isModified {
                         Text("Alterado")
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textTertiary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                            .background(Capsule().fill(Theme.textPrimary.opacity(0.08)))
                     }
                 }
                 Text(AgentDraft(agent).commandLine)
                     .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Label {
@@ -89,7 +92,7 @@ private struct AgentRow: View {
                         .foregroundStyle(health.color)
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
             }
         }
         .padding(.vertical, 6)

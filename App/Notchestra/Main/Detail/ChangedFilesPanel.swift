@@ -39,7 +39,7 @@ struct ChangedFilesPanel: View {
             case .files(let files) where files.isEmpty:
                 PanelEmptyText(model.selectedRound == nil ? "Nenhum arquivo alterado desde o commit base." : "Nenhum arquivo alterado nesta rodada.")
             case .files(let files):
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     ForEach(files) { file in
                         ChangedFileRow(file: file, isSelected: model.selectedFile == file.path) {
                             model.toggleFile(file.path)
@@ -89,46 +89,48 @@ private struct ChangedFileRow: View {
 
     private var label: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .frame(width: 16)
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 Text(name)
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                     .layoutPriority(1)
                 if !folder.isEmpty {
                     Text(folder)
-                        .foregroundStyle(isSelected ? AnyShapeStyle(Theme.onAccent.opacity(0.75)) : AnyShapeStyle(.secondary))
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(Theme.textLabel)
                         .lineLimit(1)
                         .truncationMode(.head)
                 }
+                if file.status == .added || file.status == .deleted {
+                    Text(file.status == .added ? "novo" : "apagado")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .fixedSize()
+                        .foregroundStyle(file.status == .added ? Theme.successText : Theme.dangerText)
+                }
             }
-            .font(.callout)
             Spacer(minLength: 8)
             if file.isBinary {
                 Text("binário")
-                    .font(.caption)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(Theme.onAccent.opacity(0.75)) : AnyShapeStyle(.secondary))
+                    .font(Theme.mono)
+                    .foregroundStyle(Theme.textLabel)
             } else {
-                LineCounts(additions: file.additions ?? 0, deletions: file.deletions ?? 0, onAccent: isSelected)
+                LineCounts(additions: file.additions ?? 0, deletions: file.deletions ?? 0)
+                ChangeBlocks(additions: file.additions ?? 0, deletions: file.deletions ?? 0)
             }
         }
-        .foregroundStyle(isSelected ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.primary))
         .padding(.horizontal, 6)
-        .padding(.vertical, 5)
+        .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isSelected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.primary.opacity(isHovered ? 0.06 : 0)))
+                .fill(isSelected ? Theme.selection : Theme.textPrimary.opacity(isHovered ? 0.05 : 0))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(isSelected ? Theme.accent.opacity(0.5) : .clear, lineWidth: 1)
         )
         .contentShape(Rectangle())
-    }
-
-    private var symbol: String {
-        switch file.status {
-        case .added: "plus.square"
-        case .deleted: "minus.square"
-        case .modified, .other: "pencil.line"
-        }
     }
 
     private var statusTitle: String {
@@ -140,20 +142,44 @@ private struct ChangedFileRow: View {
     }
 }
 
-/// "+12 −3", green and red. On the accent background of a selected row both turn white.
+/// "+12 −3", green and red in SF Mono; a side without lines is grey.
 struct LineCounts: View {
     let additions: Int
     let deletions: Int
-    var onAccent = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("+\(additions)").foregroundStyle(onAccent ? Theme.onAccent : StatusColor.success)
-            Text("−\(deletions)").foregroundStyle(onAccent ? Theme.onAccent.opacity(0.75) : StatusColor.failure)
+            Text("+\(additions)").foregroundStyle(additions > 0 ? Theme.successText : Theme.textLabel)
+            Text("−\(deletions)").foregroundStyle(deletions > 0 ? Theme.dangerText : Theme.textLabel)
         }
-        .font(.system(.caption, design: .monospaced).weight(.medium))
+        .font(.system(size: 11, design: .monospaced))
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(additions) linhas adicionadas, \(deletions) removidas")
+    }
+}
+
+/// The 5×8 pt blocks of `ChangeBar`: green added, red removed, the rest on the track.
+struct ChangeBlocks: View {
+    let additions: Int
+    let deletions: Int
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(ChangeBar.blocks(additions: additions, deletions: deletions).enumerated()), id: \.offset) { _, block in
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(color(block))
+                    .frame(width: 5, height: 8)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func color(_ block: ChangeBar.Block) -> Color {
+        switch block {
+        case .added: Theme.success
+        case .removed: Theme.danger
+        case .empty: Theme.track
+        }
     }
 }

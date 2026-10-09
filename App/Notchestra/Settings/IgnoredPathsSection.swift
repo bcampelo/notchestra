@@ -29,15 +29,15 @@ struct IgnoredPathsSection: View {
                     .disabled(!model.isModified)
             }
         } header: {
-            Text("Pastas de ferramentas dos agentes")
+            SilkLabel("Pastas de ferramentas dos agentes")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Uma por linha, relativas ao projeto, valem em qualquer subpasta. Termine com / para pasta. O revisor pode criar ou mudar esses caminhos sem ser reprovado, e os commits das rodadas e os merges da orquestra não os incluem.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                 if !model.droppedLines.isEmpty {
                     Label {
                         Text("Sem curingas: \(model.droppedLines.joined(separator: ", ")) não será usado.")
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Theme.textPrimary)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
                     }

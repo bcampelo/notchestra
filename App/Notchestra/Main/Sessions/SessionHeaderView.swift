@@ -22,12 +22,14 @@ struct SessionHeaderView: View {
                 HStack(spacing: 10) {
                     SessionLED(session: session, executable: executable, size: 10)
                     Text(name)
-                        .font(.title2.weight(.semibold))
+                        .font(.system(size: 20, weight: .bold))
+                        .tracking(-0.4)
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                     if let command = session.commandLine {
                         Text(command)
-                            .font(.system(.callout, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(Theme.textTertiary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .textSelection(.enabled)
@@ -41,32 +43,34 @@ struct SessionHeaderView: View {
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([folder])
                 } label: {
-                    Label((folder.path as NSString).abbreviatingWithTildeInPath, systemImage: "folder")
+                    Text((folder.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.plain)
                 .help("Mostrar no Finder")
                 if let branch {
-                    Text("·").foregroundStyle(.tertiary)
-                    Label(branch, systemImage: "arrow.triangle.branch")
-                        .foregroundStyle(.secondary)
+                    Text("·").foregroundStyle(Theme.textLabel)
+                    Text(branch)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(Theme.textLabel)
                         .lineLimit(1)
                         .textSelection(.enabled)
                 }
-                Text("·").foregroundStyle(.tertiary)
+                Text("·").foregroundStyle(Theme.textLabel)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Label("\(session.statusText) · \(Formatters.elapsed(session.elapsed(at: context.date)))", systemImage: "clock")
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                    Text("\(session.statusText) · \(StageClock.text(session.elapsed(at: context.date)))")
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
                 }
             }
-            .font(.callout)
-            .labelStyle(.titleAndIcon)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
     }
 
     private var actions: some View {
@@ -74,16 +78,19 @@ struct SessionHeaderView: View {
             Button(action: onRestart) {
                 Label("Reiniciar", systemImage: "arrow.clockwise")
             }
+            .buttonStyle(.themeSecondary)
             .disabled(!session.canRestart)
             .help("Encerrar e abrir o agente de novo na mesma pasta")
             Button(role: .cancel, action: onStop) {
                 Label(session.status == .stopping ? "Encerrando…" : "Encerrar", systemImage: "stop.fill")
             }
+            .buttonStyle(.themeDanger)
             .disabled(!session.canStop)
             .help("Encerrar o processo do agente")
             Button(action: onReview) {
                 Label("Mandar para revisão", systemImage: isReviewOpen ? "checkmark.seal.fill" : "checkmark.seal")
             }
+            .buttonStyle(isReviewOpen ? .theme(.primary) : .theme(.secondary))
             .checkAnchor("review-toggle")
             .help(isReviewOpen ? "Fechar o painel de revisão" : "Rodar um revisor uma vez sobre as mudanças da pasta")
         }

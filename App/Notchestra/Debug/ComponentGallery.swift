@@ -91,7 +91,7 @@ struct ComponentGallery: View {
             Button {} label: {
                 Text("Nova execução").frame(maxWidth: .infinity)
             }
-            .buttonStyle(ProminentSidebarButtonStyle())
+            .buttonStyle(.themePrimary)
         }
     }
 

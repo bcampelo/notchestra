@@ -19,12 +19,12 @@ struct ClaudeLimitsSection: View {
                     Text("Claude Code")
                     Text(statusText)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
             }
             .checkAnchor("claude-limits")
         } header: {
-            Text("Limites de uso")
+            SilkLabel("Limites de uso")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let error = model.error {
@@ -32,12 +32,13 @@ struct ClaudeLimitsSection: View {
                         .foregroundStyle(StatusColor.warning)
                 }
                 Text("O Claude só informa os limites para quem assina Pro ou Max, depois da primeira resposta de cada sessão. O Notchestra instala uma status line que guarda esses números.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textTertiary)
                 if let backup = model.lastBackup {
                     Button("Mostrar cópia do settings.json anterior") {
                         NSWorkspace.shared.activateFileViewerSelecting([backup])
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accentText)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -122,15 +123,15 @@ struct ClaudeLimitsReview: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textTertiary)
             Text(text)
                 .font(.system(.caption, design: .monospaced))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color(nsColor: .separatorColor)))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.field))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.hairline))
         }
     }
 
@@ -138,7 +139,7 @@ struct ClaudeLimitsReview: View {
         Label {
             Text(text).fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(.secondary)
+            Image(systemName: symbol).foregroundStyle(Theme.textTertiary)
         }
         .font(.callout)
     }
