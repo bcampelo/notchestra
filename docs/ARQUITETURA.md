@@ -398,6 +398,13 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - Reprovado na última onda, ou maestro que falha na revisão: pedido `finalReviewRejected` (`accept` termina `.notApproved` com o resumo; `cancel` termina `.cancelled`). Com `autoApprove`, `accept`. As ondas não pedem aprovação do plano.
 - `fake-planner.sh` responde revisões finais quando o prompt pede o bloco de veredito (`FAKE_REVIEW_APPROVE_AT`, `FAKE_REVIEW_ISSUES`, `FAKE_REVIEW_EXIT_CODE`, `FAKE_REVIEW_PROMPT_FILE`).
 
+### Persistência e estado
+
+- `OrchestraState` (puro, como o `RunState`). `apply(_:at:)` recebe `OrchestraEvent` e calcula fase (`planning`, `awaitingApproval`, `running`, `reviewing(wave)`, `finished`), a partitura atual (agentes depois de trocas, ondas no fim), `TaskProgress` por tarefa (estado `pending`, `running`, `resolvingConflict`, `waitingDecision`, `merged`, `skipped`, `cancelled`; execuções, tentativa, agentes, rodada, agente ativo e papel, último veredito, commit, arquivos em conflito, motivo, onda), pedidos abertos, respostas, vereditos finais, pausa, tempo (congela no fim) e as últimas linhas do maestro. `progress` dá o "4/7" (mescladas e puladas contam como feitas), `runningTasks` as que têm agente agora. No fim, tarefas que ainda rodavam viram `cancelled`. `replay` reconstrói do disco.
+- `OrchestraStore` em `Application Support/Notchestra/orchestras/<id>/`: `orchestra.json` (`OrchestraRecord`: config com a pasta resolvida, horários, resultado e `detail`, maestro, partitura, resumo por tarefa com os `runIds` no `RunStore`, branch de integração, base, decisões e ondas), `events.jsonl` (`StoredOrchestraEvent`, `{"at", "event"}` no `Codable` sintetizado; sem saída ao vivo: linhas dos agentes ficam no log da execução, as do maestro em `maestro/`) e `maestro/` (`plan-prompt.md`, `plan-output.txt`, `plan-retry-*`, `review-<onda>-*`). Linha final truncada é pulada. `list()` mais nova primeiro.
+- `OrchestraRecorder` (interno) aplica cada evento num `OrchestraState`, grava no `events.jsonl` e regrava o `orchestra.json` a cada evento que não é de execução. `finishedAt` só aparece no `.finished`, depois da limpeza, então "aberta" quer dizer rodando ou interrompida.
+- As execuções das tarefas são execuções normais do `RunStore` (aparecem no histórico), no branch `notchestra/orq-<id>-<tarefa>`. A ligação fica no `orchestra.json`.
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`
@@ -429,10 +436,12 @@ notchestra agents check [ids]
 notchestra runs list
 notchestra runs show <runId>
 notchestra usage [ids]
+notchestra orchestras list
+notchestra orchestras show <orchestraId>
 notchestra orchestrate --task "..." --dir . [--auto-approve] [--parallel N] [--max-rounds N] [--maestro id] [--no-final-review] [--max-waves N]
 ```
 
-`orchestrate` roda a `Orchestra`. Sem `--auto-approve`, os pedidos de aprovação são perguntados no terminal (opção numerada, canal `cli`). O status de instalado de cada agente vem do PATH do terminal.
+`orchestras list` mostra resultado, tarefas mescladas, pasta e pedido. `orchestras show <id|prefixo|last>` mostra a partitura com estado, agentes, rodada, último veredito, motivo e as execuções de cada tarefa, os vereditos finais e as decisões (opção, canal, quem). `orchestrate` roda a `Orchestra` e grava em `orchestras/`; no Ctrl-C espera o `orchestra.json` fechar (agentes parados, worktrees removidos) antes de sair. Sem `--auto-approve`, os pedidos de aprovação são perguntados no terminal (opção numerada, canal `cli`). O status de instalado de cada agente vem do PATH do terminal.
 
 `review` roda o `ReviewOnce` (o "Mandar para revisão" das sessões) e grava em `reviews/`. `agents check` usa o mesmo `AgentCheck` do botão Testar; resposta vazia é falha (`emptyAnswer`, com o que o agente disse no stderr). `usage` lê os limites pelo `UsageReader.standard()`: uma linha por janela (percentual, reset, há quanto tempo e plano) ou o motivo de não ter dado. Acima de 80% aparece `!`.
 

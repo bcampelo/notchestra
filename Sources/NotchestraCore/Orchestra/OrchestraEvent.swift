@@ -26,7 +26,7 @@ public enum TaskRunPurpose: String, Codable, Sendable {
 }
 
 /// Everything a UI needs to follow an orchestra. Task runs forward their `RunEvent`s.
-public enum OrchestraEvent: Sendable, Equatable {
+public enum OrchestraEvent: Sendable, Equatable, Codable {
     case started(orchestraId: String, request: String, directory: String)
     case planningStarted(agentId: String)
     case maestroOutput(line: String, stream: AgentOutputLine.Stream)
@@ -40,7 +40,7 @@ public enum OrchestraEvent: Sendable, Equatable {
     /// A task got new agents (a retry with another agent).
     case taskRerouted(taskId: String, executor: String, reviewer: String, routing: RoutingReason)
     case taskStarted(taskId: String, runId: String, executor: String, reviewer: String, attempt: Int, purpose: TaskRunPurpose)
-    case taskRun(taskId: String, RunEvent)
+    case taskRun(taskId: String, event: RunEvent)
     /// The run of the task ended. `outcome` is nil when the workflow threw (git, disk).
     case taskFinished(taskId: String, runId: String, outcome: RunOutcome?, detail: String?)
     /// Merged into the integration branch. `commit` is nil when the task changed nothing.
@@ -53,7 +53,7 @@ public enum OrchestraEvent: Sendable, Equatable {
     /// The maestro reviews the whole integration diff. `wave` is 0 after the plan, N after wave N.
     case finalReviewStarted(agentId: String, wave: Int)
     /// Nil when the maestro failed or answered without a valid verdict (`detail` says why).
-    case finalVerdict(wave: Int, Verdict?, detail: String?)
+    case finalVerdict(wave: Int, verdict: Verdict?, detail: String?)
     /// Correction tasks from a rejected final review, already routed.
     case waveStarted(wave: Int, tasks: [ScoreTask])
     case paused

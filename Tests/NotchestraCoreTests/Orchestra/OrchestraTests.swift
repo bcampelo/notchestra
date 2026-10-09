@@ -11,6 +11,7 @@ final class OrchestraFixture: @unchecked Sendable {
     var store: RunStore { base.store }
     var log: URL { base.scratch.file("executor-log") }
     var worktrees: URL { base.scratch.url.appendingPathComponent("worktrees") }
+    var orchestras: OrchestraStore { OrchestraStore(root: base.scratch.url.appendingPathComponent("orchestras")) }
 
     init() throws {
         base = try ReviewLoopFixture()
@@ -50,7 +51,8 @@ final class OrchestraFixture: @unchecked Sendable {
                                     maxRounds: maxRounds, autoApprove: autoApprove, finalReview: finalReview,
                                     maxWaves: maxWaves),
             catalog: catalog, policy: policy ?? self.policy(), runner: TestSupport.runner(), store: store,
-            approvals: approvals, control: control, worktreeRoot: worktrees.appendingPathComponent("o1")
+            approvals: approvals, control: control, worktreeRoot: worktrees.appendingPathComponent("o1"),
+            orchestraStore: orchestras
         )
     }
 
@@ -330,7 +332,7 @@ extension Array where Element == OrchestraEvent {
         let empty = try TempDir()
         let orchestra = Orchestra(
             config: OrchestraConfig(request: "x", workingDirectory: empty.url.path), catalog: f.catalog(), policy: f.policy(),
-            runner: TestSupport.runner(), store: nil
+            runner: TestSupport.runner(), store: nil, orchestraStore: nil
         )
         await #expect(throws: OrchestraError.notAGitRepository(empty.url.path)) {
             for try await _ in orchestra.run() {}
@@ -338,11 +340,11 @@ extension Array where Element == OrchestraEvent {
         let noMaestro = Orchestra(
             config: OrchestraConfig(request: "x", workingDirectory: f.repo.url.path), catalog: f.catalog(),
             policy: RoutingPolicy(maestro: ["ghost"], executors: [], reviewers: [], conflictResolvers: []),
-            runner: TestSupport.runner(), store: nil
+            runner: TestSupport.runner(), store: nil, orchestraStore: nil
         )
         await #expect(throws: OrchestraError.noMaestro) { for try await _ in noMaestro.run() {} }
         await #expect(throws: OrchestraError.invalidConfig(["request is empty."])) {
-            for try await _ in Orchestra(config: OrchestraConfig(request: " ", workingDirectory: "/"), catalog: f.catalog()).run() {}
+            for try await _ in Orchestra(config: OrchestraConfig(request: " ", workingDirectory: "/"), catalog: f.catalog(), store: nil, orchestraStore: nil).run() {}
         }
     }
 
@@ -442,5 +444,164 @@ extension Array where Element == OrchestraEvent {
         #expect(tasks.count == 1)
         #expect(tasks[0].criteria == ["Half done."])
         #expect(tasks[0].complexity == 2)
+    }
+}
+
+@Suite(.serialized) struct OrchestraStoreTests {
+    let f: OrchestraFixture
+    init() throws { f = try OrchestraFixture() }
+
+    @Test func savesTheRecordEventsAndMaestroLogs() async throws {
+        let events = try await f.run(f.orchestra(f.catalog(), finalReview: true))
+        let store = f.orchestras
+        let record = try store.record(id: "o1")
+        #expect(record.outcome == .approved)
+        #expect(!record.isOpen)
+        #expect(record.config.workingDirectory == f.repo.url.path)
+        #expect(record.integrationBranch == "notchestra/orq-o1")
+        #expect(record.maestro == "maestro")
+        #expect(record.progress.merged == 3)
+        #expect(record.progress.total == 3)
+        #expect(record.approvals.map(\.optionId) == ["approve"])
+        // Each task points to its run in the RunStore.
+        for (taskId, summary) in record.tasks {
+            #expect(summary.status == .merged)
+            let run = try #require(summary.runIds.first)
+            #expect(try f.store.record(runId: run).branch == "notchestra/orq-o1-\(taskId)")
+        }
+        // No live output in events.jsonl; replay gives the same state as the live events.
+        let stored = try store.events(id: "o1")
+        #expect(!stored.contains { OrchestraStore.isLiveOutput($0.event) })
+        var live = OrchestraState()
+        for event in events { live.apply(event) }
+        let replayed = OrchestraState.replay(stored)
+        #expect(replayed.tasks == live.tasks)
+        #expect(replayed.score == live.score)
+        #expect(replayed.phase == .finished(.approved))
+        #expect(replayed.finalVerdicts[0]?.approved == true)
+        #expect(store.readMaestro(id: "o1", file: "plan-prompt.md")?.contains("Make three files") == true)
+        #expect(store.readMaestro(id: "o1", file: "plan-output.txt")?.contains(ScoreParser.openMarker) == true)
+        #expect(store.readMaestro(id: "o1", file: "review-0-prompt.md")?.contains("git diff") == true)
+        #expect(store.list().map(\.orchestraId) == ["o1"])
+    }
+
+    @Test func eventsRoundTripAndTruncatedLinesAreSkipped() throws {
+        let store = f.orchestras
+        let task = ScoreTask(id: "t1", title: "A", executor: "x", reviewer: "y", routing: RoutingReason(executorSource: .maestro))
+        let plan = OrchestraApprovals.plan(orchestraId: "o2", score: Score(request: "r", tasks: [task]))
+        let request = ApprovalRequest(id: plan.id, kind: plan.kind, title: plan.title, detail: plan.detail, options: plan.options,
+                                      createdAt: Date(timeIntervalSince1970: 7), context: plan.context)
+        let all: [OrchestraEvent] = [
+            .started(orchestraId: "o2", request: "r", directory: "/d"),
+            .planReady(Score(request: "r", tasks: [task])),
+            .approvalRequested(request),
+            .approvalResolved(ApprovalResponse(requestId: request.id, optionId: "approve", channel: "window", respondedAt: Date(timeIntervalSince1970: 3))),
+            .taskStarted(taskId: "t1", runId: "r1", executor: "x", reviewer: "y", attempt: 1, purpose: .work),
+            .taskRun(taskId: "t1", event: .agentFinished(agentId: "x", exitCode: 0, duration: .seconds(2))),
+            .taskRun(taskId: "t1", event: .verdict(round: 1, Verdict(approved: true, summary: "ok", issues: []))),
+            .taskConflict(taskId: "t1", files: ["a"]),
+            .finalVerdict(wave: 0, verdict: nil, detail: "no"),
+            .waveStarted(wave: 1, tasks: [task]),
+            .finished(.partial, detail: "d"),
+        ]
+        for event in all { try store.append(event, id: "o2", at: Date(timeIntervalSince1970: 10)) }
+        try store.append(.taskRun(taskId: "t1", event: .agentOutput(agentId: "x", line: "hi")), id: "o2")
+        try store.append(.maestroOutput(line: "x", stream: .stdout), id: "o2")
+        let url = store.directory(for: "o2").appendingPathComponent("events.jsonl")
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(#"{"at": "2026-"#.utf8))
+        try handle.close()
+        #expect(try store.events(id: "o2").map(\.event) == all)
+    }
+}
+
+@Suite struct OrchestraStateTests {
+    private func task(_ id: String, deps: [String] = []) -> ScoreTask {
+        ScoreTask(id: id, title: id.uppercased(), dependsOn: deps, executor: "kiro", reviewer: "claude")
+    }
+
+    @Test func followsAnOrchestraFromPlanToTheEnd() {
+        var state = OrchestraState()
+        let start = Date(timeIntervalSince1970: 1000)
+        state.apply(.started(orchestraId: "o", request: "Do it", directory: "/p"), at: start)
+        #expect(state.phase == .planning)
+        state.apply(.planningStarted(agentId: "claude-opus"))
+        state.apply(.maestroOutput(line: "  thinking  ", stream: .stderr))
+        state.apply(.maestroOutput(line: " ", stream: .stdout))
+        #expect(state.maestroLines == ["thinking"])
+        let plan = Score(request: "Do it", tasks: [task("t1"), task("t2"), task("t3", deps: ["t1"])])
+        state.apply(.planReady(plan))
+        let request = OrchestraApprovals.plan(orchestraId: "o", score: plan)
+        state.apply(.approvalRequested(request))
+        #expect(state.phase == .awaitingApproval)
+        #expect(state.pendingPlanApproval == request)
+        #expect(state.progress == (0, 3))
+        state.apply(.approvalResolved(ApprovalResponse(requestId: request.id, optionId: "approve", channel: "island")))
+        #expect(state.pendingApprovals.isEmpty)
+        var edited = plan
+        edited.tasks.removeLast()
+        state.apply(.planApproved(edited))
+        #expect(state.phase == .running)
+        #expect(state.tasks.keys.sorted() == ["t1", "t2"])
+        state.apply(.integrationReady(branch: "notchestra/orq-o", baseCommit: "abc"))
+
+        state.apply(.taskStarted(taskId: "t1", runId: "r1", executor: "kiro", reviewer: "claude", attempt: 1, purpose: .work))
+        state.apply(.taskStarted(taskId: "t2", runId: "r2", executor: "kiro", reviewer: "claude", attempt: 1, purpose: .work))
+        state.apply(.taskRun(taskId: "t1", event: .roundStarted(round: 2, maxRounds: 3)))
+        state.apply(.taskRun(taskId: "t1", event: .agentStarted(agentId: "claude", role: .reviewer)))
+        #expect(state.runningTasks.map(\.id) == ["t1", "t2"])
+        #expect(state.progress(of: "t1").round == 2)
+        #expect(state.progress(of: "t1").activeAgent == "claude")
+        #expect(state.progress(of: "t1").activeRole == .reviewer)
+        state.apply(.taskRun(taskId: "t1", event: .verdict(round: 2, Verdict(approved: true, summary: "ok", issues: []))))
+        state.apply(.taskRun(taskId: "t1", event: .runFinished(.approved)))
+        state.apply(.taskFinished(taskId: "t1", runId: "r1", outcome: .approved, detail: "Approved"))
+        state.apply(.taskMerged(taskId: "t1", commit: "c1"))
+        #expect(state.progress(of: "t1").status == .merged)
+        #expect(state.progress(of: "t1").lastVerdict?.approved == true)
+        #expect(state.progress == (1, 2))
+
+        state.apply(.taskFinished(taskId: "t2", runId: "r2", outcome: .maxRoundsReached, detail: "Not approved"))
+        state.apply(.taskFailed(taskId: "t2", detail: "Not approved"))
+        #expect(state.progress(of: "t2").status == .waitingDecision)
+        #expect(state.progress(of: "t2").detail == "Not approved")
+        state.apply(.taskRerouted(taskId: "t2", executor: "gemini", reviewer: "claude", routing: RoutingReason(executorSource: .policy)))
+        #expect(state.progress(of: "t2").status == .pending)
+        #expect(state.score?.task(id: "t2")?.executor == "gemini")
+        state.apply(.taskStarted(taskId: "t2", runId: "r3", executor: "gemini", reviewer: "claude", attempt: 2, purpose: .work))
+        #expect(state.progress(of: "t2").runIds == ["r2", "r3"])
+        #expect(state.progress(of: "t2").attempt == 2)
+        state.apply(.taskConflict(taskId: "t2", files: ["a.txt"]))
+        state.apply(.taskStarted(taskId: "t2", runId: "r4", executor: "kiro", reviewer: "claude", attempt: 2, purpose: .resolveConflict))
+        #expect(state.progress(of: "t2").status == .resolvingConflict)
+        #expect(state.progress(of: "t2").conflictFiles == ["a.txt"])
+        state.apply(.taskMerged(taskId: "t2", commit: nil))
+
+        state.apply(.finalReviewStarted(agentId: "claude-opus", wave: 0))
+        #expect(state.phase == .reviewing(wave: 0))
+        state.apply(.finalVerdict(wave: 0, verdict: Verdict(approved: false, summary: "no", issues: []), detail: nil))
+        state.apply(.waveStarted(wave: 1, tasks: [ScoreTask(id: "w1-1", title: "Fix", executor: "kiro", reviewer: "claude")]))
+        #expect(state.wave == 1)
+        #expect(state.progress == (2, 3))
+        #expect(state.progress(of: "w1-1").wave == 1)
+        state.apply(.paused)
+        #expect(state.isPaused)
+        state.apply(.taskStarted(taskId: "w1-1", runId: "r5", executor: "kiro", reviewer: "claude", attempt: 1, purpose: .work))
+        state.apply(.finished(.cancelled, detail: "Stopped"), at: start.addingTimeInterval(90))
+        #expect(state.outcome == .cancelled)
+        #expect(state.progress(of: "w1-1").status == .cancelled)
+        #expect(!state.isPaused)
+        #expect(state.elapsed(now: start.addingTimeInterval(500)) == 90)
+        #expect(state.detail == "Stopped")
+    }
+
+    @Test func skippedTasksCountAsDone() {
+        var state = OrchestraState()
+        state.apply(.planApproved(Score(request: "r", tasks: [task("t1"), task("t2", deps: ["t1"])])))
+        state.apply(.taskSkipped(taskId: "t1", dependency: nil))
+        state.apply(.taskSkipped(taskId: "t2", dependency: "t1"))
+        #expect(state.progress == (2, 2))
+        #expect(state.progress(of: "t2").skippedBecause == "t1")
     }
 }

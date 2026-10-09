@@ -18,12 +18,15 @@ public struct Orchestra: Sendable {
     public let control: OrchestraControl
     /// Worktrees folder. Nil uses `WorktreeManager.defaultRoot/<orchestraId>`.
     public let worktreeRoot: URL?
+    /// Where `orchestra.json`, `events.jsonl` and the maestro logs go. Nil keeps them in memory.
+    public let orchestraStore: OrchestraStore?
 
     public init(
         orchestraId: String = RunStore.makeRunId(), config: OrchestraConfig, catalog: AgentCatalog,
         policy: RoutingPolicy = .standard, statuses: [String: AgentStatus] = [:], runner: AgentRunner = AgentRunner(),
         store: RunStore? = RunStore(), approvals: ApprovalCenter = ApprovalCenter(),
-        control: OrchestraControl = OrchestraControl(), worktreeRoot: URL? = nil
+        control: OrchestraControl = OrchestraControl(), worktreeRoot: URL? = nil,
+        orchestraStore: OrchestraStore? = OrchestraStore()
     ) {
         self.orchestraId = orchestraId
         self.config = config
@@ -35,6 +38,7 @@ public struct Orchestra: Sendable {
         self.approvals = approvals
         self.control = control
         self.worktreeRoot = worktreeRoot
+        self.orchestraStore = orchestraStore
     }
 
     public func run() -> AsyncThrowingStream<OrchestraEvent, Error> {
@@ -53,8 +57,17 @@ public struct Orchestra: Sendable {
 
     // MARK: Steps
 
-    private func execute(_ emit: @escaping @Sendable (OrchestraEvent) -> Void) async throws {
+    private func execute(_ send: @escaping @Sendable (OrchestraEvent) -> Void) async throws {
         let (directory, maestroAgent) = try await checkPreconditions()
+        var resolved = config
+        resolved.workingDirectory = directory.path
+        let recorder = orchestraStore.map {
+            OrchestraRecorder(store: $0, record: OrchestraRecord(orchestraId: orchestraId, config: resolved, startedAt: Date()))
+        }
+        let emit: @Sendable (OrchestraEvent) -> Void = { event in
+            recorder?.record(event)
+            send(event)
+        }
         let router = Router(policy: policy, catalog: catalog, statuses: statuses)
         await control.setOnChange { emit($0 ? .paused : .resumed) }
         emit(.started(orchestraId: orchestraId, request: config.request, directory: directory.path))
@@ -64,7 +77,7 @@ public struct Orchestra: Sendable {
         let ending: (OrchestraOutcome, String?)
         do {
             ending = try await phases(directory: directory, maestro: maestroAgent, router: router, manager: manager,
-                                      prepared: &prepared, emit: emit)
+                                      recorder: recorder, prepared: &prepared, emit: emit)
         } catch is CancellationError {
             ending = (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
         } catch {
@@ -106,7 +119,7 @@ public struct Orchestra: Sendable {
 
     private func phases(
         directory: URL, maestro: AgentDefinition, router: Router, manager: WorktreeManager,
-        prepared: inout Bool, emit: @escaping @Sendable (OrchestraEvent) -> Void
+        recorder: OrchestraRecorder?, prepared: inout Bool, emit: @escaping @Sendable (OrchestraEvent) -> Void
     ) async throws -> (OrchestraOutcome, String?) {
         // 1. Plan.
         emit(.planningStarted(agentId: maestro.id))
@@ -114,6 +127,7 @@ public struct Orchestra: Sendable {
         let planned = try await Maestro(agent: maestro, runner: runner).plan(
             request: config.request, directory: directory, context: context, agents: catalog.agents
         ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
+        recorder?.writeMaestro(planned.attempts, prefix: "plan")
         let score: Score
         switch planned.outcome {
         case .score(let parsed): score = parsed
@@ -151,13 +165,14 @@ public struct Orchestra: Sendable {
                 request: config.request, directory: manager.integrationDirectory, baseCommit: base, tasks: tasks,
                 skipped: result.skipped, diff: try await manager.integrationDiff(), wave: wave
             ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
+            recorder?.writeMaestro(review.attempts, prefix: "review-\(wave)")
             let verdict: Verdict
             switch review.outcome {
             case .verdict(let parsed):
                 verdict = parsed
-                emit(.finalVerdict(wave: wave, parsed, detail: nil))
+                emit(.finalVerdict(wave: wave, verdict: parsed, detail: nil))
             case .failed(let detail), .invalid(let detail):
-                emit(.finalVerdict(wave: wave, nil, detail: detail))
+                emit(.finalVerdict(wave: wave, verdict: nil, detail: detail))
                 return try await decideFinal(summary: "The final review could not run: \(detail)", result: result,
                                              manager: manager, emit: emit)
             }

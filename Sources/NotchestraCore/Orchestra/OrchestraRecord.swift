@@ -1,0 +1,72 @@
+import Foundation
+
+/// `orchestra.json`: what the orchestra was asked, how it ended and where each task's runs are.
+public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
+    public struct TaskSummary: Codable, Sendable, Equatable {
+        public var status: OrchestraState.TaskStatus
+        /// Runs in the `RunStore`, oldest first.
+        public var runIds: [String]
+        public var commit: String?
+        public var detail: String?
+    }
+
+    public var id: String { orchestraId }
+    public let orchestraId: String
+    public let config: OrchestraConfig
+    public let startedAt: Date
+    public var finishedAt: Date?
+    public var outcome: OrchestraOutcome?
+    public var detail: String?
+    public var maestro: String?
+    /// The plan as it runs (agents after reroutes, waves appended).
+    public var score: Score?
+    public var tasks: [String: TaskSummary]
+    public var integrationBranch: String?
+    public var baseCommit: String?
+    public var approvals: [ApprovalResponse]
+    public var waves: Int
+
+    public init(orchestraId: String, config: OrchestraConfig, startedAt: Date) {
+        self.orchestraId = orchestraId
+        self.config = config
+        self.startedAt = startedAt
+        tasks = [:]
+        approvals = []
+        waves = 0
+    }
+
+    /// No `finishedAt`: running here, in another process, or interrupted.
+    public var isOpen: Bool { finishedAt == nil }
+
+    /// Merged and total tasks.
+    public var progress: (merged: Int, total: Int) {
+        (tasks.values.filter { $0.status == .merged }.count, score?.tasks.count ?? tasks.count)
+    }
+
+    /// Updates everything that comes from the state.
+    mutating func update(from state: OrchestraState) {
+        maestro = state.maestro
+        score = state.score
+        integrationBranch = state.integrationBranch
+        baseCommit = state.baseCommit
+        approvals = state.approvals
+        waves = state.wave
+        outcome = state.outcome
+        detail = state.detail
+        finishedAt = state.finishedAt
+        tasks = state.tasks.mapValues {
+            TaskSummary(status: $0.status, runIds: $0.runIds, commit: $0.commit, detail: $0.detail)
+        }
+    }
+}
+
+/// An `OrchestraEvent` with the time it happened, as stored in `events.jsonl`.
+public struct StoredOrchestraEvent: Codable, Sendable, Equatable {
+    public let at: Date
+    public let event: OrchestraEvent
+
+    public init(at: Date, event: OrchestraEvent) {
+        self.at = at
+        self.event = event
+    }
+}

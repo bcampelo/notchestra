@@ -20,6 +20,7 @@ struct OrchestrateCommand: AsyncParsableCommand {
 
     @OptionGroup var agentsOptions: AgentsOptions
     @OptionGroup var runsOptions: RunsDirectoryOptions
+    @OptionGroup var orchestrasOptions: OrchestrasDirectoryOptions
 
     @Option(name: .long, help: "What you want done.")
     var task: String
@@ -69,7 +70,8 @@ struct OrchestrateCommand: AsyncParsableCommand {
         let approvals = ApprovalCenter()
         let orchestra = Orchestra(
             config: config, catalog: catalog, policy: policy,
-            statuses: Self.statuses(catalog), store: runsOptions.store, approvals: approvals
+            statuses: Self.statuses(catalog), store: runsOptions.store, approvals: approvals,
+            orchestraStore: orchestrasOptions.store
         )
         let printer = OrchestraPrinter(verbose: verbose)
         let answerer = autoApprove ? nil : Task { await Self.answer(approvals) }
@@ -90,7 +92,18 @@ struct OrchestrateCommand: AsyncParsableCommand {
             throw ExitCode(2)
         }
         answerer?.cancel()
+        if interrupt.interrupted {
+            // The stream ends as soon as it is cancelled; wait until the agents stopped and the
+            // worktrees are gone (orchestra.json gets finishedAt last).
+            let store = orchestrasOptions.store
+            let deadline = Date().addingTimeInterval(60)
+            while Date() < deadline, (try? store.record(id: orchestra.orchestraId))?.finishedAt == nil,
+                  (try? store.record(id: orchestra.orchestraId)) != nil {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
         if outcome == nil { print("\n■ Result: cancelled") }
+        print("Details: notchestra orchestras show \(orchestra.orchestraId)")
         guard outcome == .completed || outcome == .approved else { throw ExitCode(1) }
     }
 

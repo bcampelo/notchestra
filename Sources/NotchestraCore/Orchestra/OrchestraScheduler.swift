@@ -195,7 +195,7 @@ struct OrchestraScheduler: Sendable {
             for await update in updates {
                 switch update {
                 case .event(let event):
-                    emit(.taskRun(taskId: taskId, event))
+                    emit(.taskRun(taskId: taskId, event: event))
                     if case .runFinished(let finished) = event { outcome = finished }
                 case .detail(let text): detail = text
                 case .failed(let message): detail = message
