@@ -16,6 +16,8 @@ enum WindowSnapshots {
         var size = CGSize(width: 1280, height: 800)
         /// Plays the live demo run. Off for the composer, which cannot start while a run is active.
         var playsLive = true
+        /// Uses the demo history with 12 projects and orchestra task runs (`DemoFixtures.make(manyProjects:)`).
+        var manyProjects = false
         /// Renders this view instead of the main window (a sheet, which is not part of the window).
         var content: ((MainWindowModel) -> AnyView)?
         let setup: (MainWindowModel) -> Void
@@ -342,6 +344,18 @@ enum WindowSnapshots {
                 DemoOrchestra.configure(model, variant: .decision)
                 model.showOrchestra(DemoOrchestra.failedId)
             },
+            // Long "Recentes": 8 projects and "Ver todos", the footer below the list. Orchestra tasks
+            // count in loja-online and say which orchestra and task they are.
+            Screen(name: "15-sidebar-muitos-projetos", size: CGSize(width: 1280, height: 900), manyProjects: true) { model in
+                DemoOrchestra.configure(model)
+                model.sidebarSelection = .all
+                model.selectedRunId = "20261008-153000-orqt"
+            },
+            Screen(name: "16-sidebar-ver-todos", size: CGSize(width: 1280, height: 900), manyProjects: true) { model in
+                DemoOrchestra.configure(model)
+                model.showsAllProjects = true
+                model.sidebarSelection = .project(DemoOrchestra.directory)
+            },
             Screen(name: "06-orquestras-vazia", playsLive: false) { model in
                 DemoOrchestra.configure(model)
                 model.orchestras.setDemo(records: [], states: [:], live: nil)
@@ -422,9 +436,12 @@ enum WindowSnapshots {
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
         if set == "fase-4" { renderOrchestraIsland(to: directory) }
-        for screen in list where filter.map({ screen.name.contains($0) }) ?? true {
+        let screens = list.filter { screen in filter.map { screen.name.contains($0) } ?? true }
+        let crowded = screens.contains(where: \.manyProjects) ? DemoFixtures.make(manyProjects: true) : nil
+        defer { if let crowded { try? FileManager.default.removeItem(at: crowded.root) } }
+        for screen in screens {
             for dark in [false, true] {
-                let run = RunViewModel(store: fixture.store)
+                let run = RunViewModel(store: screen.manyProjects ? crowded!.store : fixture.store)
                 if screen.playsLive { DemoFixtures.playLive(on: run) }
                 let model = MainWindowModel(run: run, defaults: nil)
                 model.changesProvider = DemoFixtures.changes
@@ -571,7 +588,14 @@ enum WindowSnapshots {
                 drawLayer(of: content, in: view, context: context)
                 // List rows inside glass are not part of the hosting view's rendered layer tree.
                 for row in views(in: content, named: "ListTableRowView") {
+                    // Rows prepared outside the visible part of the list (below a fixed footer) must
+                    // stay hidden, as on screen.
+                    context.saveGState()
+                    if let scroll = row.enclosingScrollView {
+                        context.clip(to: flipped(scroll.convert(scroll.bounds, to: view), in: view))
+                    }
                     drawLayer(of: row, in: view, context: context)
+                    context.restoreGState()
                 }
             }
         }
@@ -592,6 +616,12 @@ enum WindowSnapshots {
         }
         guard let image = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    }
+
+    /// `rect` in the bottom-up coordinates of the bitmap context when `root` is flipped.
+    private static func flipped(_ rect: CGRect, in root: NSView) -> CGRect {
+        guard root.isFlipped else { return rect }
+        return CGRect(x: rect.minX, y: root.bounds.height - rect.maxY, width: rect.width, height: rect.height)
     }
 
     private static func glassViews(in view: NSView) -> [NSView] {

@@ -16,11 +16,14 @@ enum DemoFixtures {
     }
 
     /// Writes the demo history under a new temporary folder.
-    static func make(now: Date = Date()) -> Fixture {
+    /// - Parameter manyProjects: adds runs in 9 more projects (12 in all) and orchestra task runs, for
+    ///   the sidebar with a long "Recentes".
+    static func make(now: Date = Date(), manyProjects: Bool = false) -> Fixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("notchestra-demo-\(UUID().uuidString)", isDirectory: true)
         let store = RunStore(root: root.appendingPathComponent("runs", isDirectory: true))
         for run in pastRuns(now: now) { write(run, to: store) }
+        if manyProjects { for run in moreProjectRuns(now: now) { write(run, to: store) } }
         write(liveRun(now: now, upToEvent: nil), to: store)
         return Fixture(root: root, store: store)
     }
@@ -90,6 +93,47 @@ enum DemoFixtures {
         var run = builder.build(finished: nil)
         if let upToEvent { run.events = Array(run.events.prefix(upToEvent)) }
         return run
+    }
+
+    /// One approved run in each of 8 more projects, plus three task runs of the orchestra on
+    /// `loja-online`, which work in worktrees but count in the project.
+    static func moreProjectRuns(now: Date) -> [DemoRun] {
+        let projects: [(String, String)] = [
+            ("app-financas", "Export the monthly report as CSV"),
+            ("blog-tecnico", "Add reading time to each post"),
+            ("cli-backup", "Skip files listed in .backupignore"),
+            ("dotfiles", "Install script for a new Mac"),
+            ("portfolio", "Lazy load the project images"),
+            ("chatbot-suporte", "Answer with the order status"),
+            ("painel-admin", "Filter users by sign-up date"),
+            ("scraper-precos", "Retry requests that time out"),
+        ]
+        var runs = projects.enumerated().map { index, item in
+            let start = now.addingTimeInterval(-Double(index + 1) * 26 * 3600)
+            var b = Builder(
+                config: config(project: item.0, task: item.1, criteria: ["Tests pass"], maxRounds: 3),
+                runId: String(format: "20261001-%02d0000-more", index), start: start
+            )
+            b.round(1, executorLines: executorLines(files: ["main.py"]), reviewerLines: reviewerLines(approved: true),
+                    verdict: Verdict(approved: true, summary: "Done.", issues: []))
+            return b.build(finished: .approved)
+        }
+        let tasks = [("t1", "Modelo do carrinho e do cupom"), ("t2", "API do carrinho"), ("t3", "Tela do carrinho")]
+        for (index, task) in tasks.enumerated() {
+            let worktree = "/Users/breno/Library/Application Support/Notchestra/worktrees/\(DemoOrchestra.runningId)/\(task.0)"
+            let config = ReviewLoopConfig(
+                executor: "kiro", reviewer: "claude", maxRounds: 3, workingDirectory: worktree, task: task.1,
+                branch: "notchestra/orq-\(DemoOrchestra.runningId)-\(task.0)"
+            )
+            var b = Builder(config: config, runId: "20261008-15\(index + 1)000-orqt", start: now.addingTimeInterval(-Double(3 - index) * 600))
+            b.round(1, executorLines: executorLines(files: ["cart.py"]), reviewerLines: reviewerLines(approved: true),
+                    verdict: Verdict(approved: true, summary: "Done.", issues: []))
+            var run = b.build(finished: .approved)
+            run.record.branch = config.branch
+            run.record.orchestra = RunOrigin(orchestraId: DemoOrchestra.runningId, taskId: task.0, projectPath: DemoOrchestra.directory)
+            runs.append(run)
+        }
+        return runs
     }
 
     static func pastRuns(now: Date) -> [DemoRun] {
