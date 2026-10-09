@@ -730,3 +730,14 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 6 do prompt 09 (mascote e ilha).
+
+---
+
+## 2026-10-09 · Passo 5 e Fase 4.1 planejada (Claude)
+
+- Passo 5 do prompt 09 aprovado pelo Claude (bd9d258). O autopilot marcou falha porque o revisor alterou `Package.resolved` depois de aprovar; a proteção desfez. O critério do revisor agora proíbe comandos que alteram arquivos versionados.
+- Pedido do Breno: o orquestrador escolhe o modelo mais eficiente para cada tarefa e, entre os que fazem bem, o mais barato. Tela mais simples, workflow claro e terminal separado por agente.
+- `docs/prompts/10-kiro-fase-4-1-eficiencia.md` com os passos 8 a 10. `scripts/autopilot-noite.sh` agora vai até o passo 10.
+
+**Próximo passo**
+- `caffeinate -dims scripts/autopilot-noite.sh 6 10`.

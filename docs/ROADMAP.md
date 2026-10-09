@@ -56,6 +56,12 @@ Foco do Breno: enxergar tudo o que os agentes fazem e escrever prompts com confo
 - Mascote animado na ilha, na sidebar e nos estados vazios
 - Cor de canal configurável por agente
 
+## Fase 4.1 · Eficiência, custo e tela simples
+- Roteador escolhe o modelo que faz bem a tarefa pelo menor custo (perfil de modelo, nível por tipo, histórico de aprovação)
+- Custo estimado no plano e custo real no fim
+- Aprovação enxuta, partitura como workflow e terminal separado por agente
+- Especificação em `docs/prompts/10-kiro-fase-4-1-eficiencia.md`
+
 ## Fase 3.5 · Controle remoto
 Detalhes em `docs/ideias/controle-remoto.md`.
 - `ApprovalCenter` e pontos de decisão no fluxo (limite de rodadas, reprovações seguidas, resultado final)

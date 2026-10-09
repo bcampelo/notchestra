@@ -1,0 +1,41 @@
+# Prompt 10 · Kiro · Fase 4.1 (eficiência, custo e tela simples)
+
+Passos 8 a 10 do `scripts/autopilot-noite.sh`, depois dos passos 1 a 7 do prompt 09. As regras do prompt 09 valem aqui, com snapshots em `docs/screens/fase-4-1/`.
+
+## O que o Breno quer
+
+- O maestro e o roteador escolhem, para cada tarefa, o modelo que faz o trabalho bem pelo menor custo. Eficiência primeiro, economia depois. Nunca escolher um modelo mais barato que vai fazer um trabalho mal feito.
+- O fluxo fica claro e simples. Ele escreve o pedido, vê o plano com os agentes e o que cada um vai fazer, valida, e só então o maestro divide para os agentes.
+- Uma vista de workflow de tudo o que está sendo feito (a Partitura).
+- Abrir o terminal de cada agente separado, em janela própria.
+
+## Passo 8 · Roteador por eficiência e custo
+
+- Perfil de modelo no núcleo, editável em `models.json` em Application Support (com padrão embutido e um exemplo em `examples/models.json`). Para cada agente do agents.json, ou variante de modelo, o perfil tem:
+  - nível de capacidade de 1 a 3 por tipo de tarefa (code, refactor, tests, ui, docs, research);
+  - custo relativo por milhão de tokens de entrada e de saída, numa unidade comum (dólar equivalente; para o Kiro, converta os créditos com uma taxa configurável);
+  - velocidade relativa, só para desempate.
+  - Padrões sensatos. Opus e Gemini Pro nível 3. Sonnet nível 3 em code e ui, 2 nos outros. Haiku e Gemini Flash nível 1, e 2 em docs e research. Variantes do Kiro com o nível do modelo que usam.
+- Decisão do executor. Primeiro filtra os candidatos com nível maior ou igual ao exigido pela tarefa (complexidade e tipo). Entre eles, escolhe o de menor custo estimado. No empate, o de melhor histórico, depois o mais rápido. Nunca escolhe um candidato abaixo do nível só para economizar. Mantém as regras atuais de instalado, cota acima de 80%, falhou no último teste e limite por agente.
+- Histórico de resultado. Para cada (agente, tipo, complexidade), guarda aprovações na rodada 1, rodadas usadas e falhas, a partir das orquestras e execuções já registradas. Com pelo menos 3 amostras e menos de 60% de aprovação, o agente passa a contar como um nível abaixo naquele balde. O motivo diz isso.
+- O revisor segue a regra de outra família, também pelo nível exigido e depois pelo custo.
+- Prompt do maestro. Dividir no menor número de tarefas que ainda paraleliza bem. Cada tarefa autocontida, com os arquivos que vai tocar. Complexidade por uma régua escrita no prompt (1 mecânica e localizada, 2 lógica em poucos arquivos, 3 desenho, decisão ou mudança espalhada). Não criar tarefas tão pequenas que o custo fixo de um agente domine.
+- Motivo em texto curto e humano, por exemplo "Sonnet. Dá conta de complexidade 2 e custa 5x menos que Opus." ou "Haiku descartado. Aprovou 2 de 5 em código nível 2."
+- `routing.json` continua valendo como lista de permissão e ordem de preferência. O perfil decide entre os permitidos.
+- Testes cobrindo filtro por nível, escolha por custo, desempate, rebaixamento pelo histórico e o revisor.
+
+## Passo 9 · Custo estimado e real
+
+- Estimativa por tarefa antes de aprovar. Tokens estimados por tipo e complexidade (padrões no núcleo, refinados pela média real do histórico quando houver), vezes o custo do perfil. Total do plano e por agente.
+- Custo real por tarefa. Do evento `result` do stream-json quando o CLI informa (`usage`, `total_cost_usd` no Claude; o que o agy informar). Kiro e Codex sem dado por chamada aparecem como "não medido", sem inventar número.
+- Salvo no registro da orquestra e de cada execução. No fim, um resumo com estimado e real por agente.
+- O histórico do passo 8 passa a usar os tokens reais para melhorar a estimativa.
+- Testes do cálculo e da leitura do `usage`.
+
+## Passo 10 · Tela simples e terminal separado
+
+- Modo aprovação enxuto. No topo, total estimado, número de agentes e tempo estimado. Uma linha por tarefa com LED do agente, título curto, "Kiro · Sonnet", custo estimado e uma seta para detalhes. Os detalhes (critérios, `why` do maestro, motivo do roteador, dependências, troca de agente) ficam recolhidos e abrem na própria linha. Botões Aprovar plano e Editar. Editar abre a edição completa que já existe.
+- Partitura como vista de workflow. Cartões mais limpos, com título, agente e modelo, estado e custo. O resto aparece no hover ou ao abrir o cartão.
+- Palco. Tiles mantêm o log ao vivo, com menos texto no cabeçalho.
+- Terminal separado por agente. Em cada tile do Palco e cada cartão da Partitura, "Abrir terminal" abre uma janela própria com o log ao vivo daquela tarefa (executor e revisor em abas, busca, copiar). Várias janelas podem ficar abertas lado a lado e continuam atualizando. "Abrir no Terminal" abre o Terminal do macOS com `tail -f` do log salvo. Os agentes rodam sem terminal interativo, então a janela é só leitura. Diga isso numa linha discreta e aponte para Pausar e o painel de decisão para intervir.
+- Snapshots da aprovação enxuta, da partitura e de uma janela de terminal separada, claro e escuro.
