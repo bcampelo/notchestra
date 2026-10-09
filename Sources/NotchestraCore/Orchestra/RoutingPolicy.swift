@@ -57,7 +57,7 @@ public struct RoutingPolicy: Codable, Sendable, Equatable {
     }
 
     /// Writers do the work (Kiro, then Gemini). The Claude and Codex entries of the default
-    /// agents.json are read-only (`--allowedTools`, `--sandbox read-only`), so they review.
+    /// agents.json cannot edit files (`--disallowedTools Edit,Write`, `--sandbox read-only`), so they review.
     public static let standard = RoutingPolicy(
         maestro: ["claude-opus", "claude", "kiro-opus", "gemini-pro", "kiro"],
         executors: [

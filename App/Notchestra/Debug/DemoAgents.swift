@@ -16,7 +16,7 @@ enum DemoAgents {
         },
         {
           "id": "claude", "name": "Claude Code", "executable": "claude",
-          "arguments": ["-p", "{prompt}", "--output-format", "json", "--allowedTools", "Read,Grep,Glob,Bash(git diff:*)"],
+          "arguments": ["-p", "{prompt}", "--output-format", "json", "--allowedTools", "Read,Grep,Glob,Bash", "--disallowedTools", "Edit,Write,NotebookEdit"],
           "output": {"format": "json", "textPath": "result", "errorPath": "is_error", "permissionDenialsPath": "permission_denials"},
           "timeoutSeconds": 900
         },
