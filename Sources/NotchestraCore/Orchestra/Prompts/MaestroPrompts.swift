@@ -33,6 +33,7 @@ public enum MaestroPrompts {
             "- kind is one of: code, tests, ui, docs, research, refactor. complexity is 1 (small), 2 (medium) or 3 (hard).",
             "- Prefer few, meaningful tasks (1 to 8). Do not add tasks for reviewing or merging; that is automatic.",
             "- Do not modify any files. Only plan.",
+            "- Write the summary, titles, descriptions and criteria in the language of the request. Keep the block keys and the kind values in English.",
             "End your answer with exactly one block in this format:",
             ScoreParser.openMarker,
             #"{"summary": "...", "tasks": [{"id": "t1", "title": "...", "description": "...", "criteria": ["..."], "dependsOn": [], "kind": "code", "complexity": 2, "files": ["optional/path"], "agent": "optional agent id"}]}"#,
@@ -93,6 +94,7 @@ extension MaestroPrompts {
             VerdictParser.openMarker,
             #"{"approved": true|false, "summary": "...", "issues": [{"severity": "high|medium|low", "description": "...", "file": "optional"}]}"#,
             VerdictParser.closeMarker,
+            ReviewLoopPrompts.verdictLanguage,
         ]
         return lines.joined(separator: "\n")
     }

@@ -19,6 +19,7 @@ public enum ReviewOncePrompts {
             VerdictParser.openMarker,
             #"{"approved": true|false, "summary": "...", "issues": [{"severity": "high|medium|low", "description": "...", "file": "optional"}]}"#,
             VerdictParser.closeMarker,
+            ReviewLoopPrompts.verdictLanguage,
             config.acceptanceCriteria.isEmpty
                 ? "Approve only if the changes do what the task asks and nothing is broken."
                 : "Approve only if every acceptance criterion is met.",

@@ -193,8 +193,11 @@ End your answer with exactly one block in this format:
 <<<NOTCHESTRA_VERDICT
 {"approved": true|false, "summary": "...", "issues": [{"severity": "high|medium|low", "description": "...", "file": "optional"}]}
 NOTCHESTRA_VERDICT>>>
+Write the summary and the issue descriptions in the language the user wrote the task (or the request) in. Keep the block keys and the severity values in English.
 Approve only if every acceptance criterion is met.
 ```
+
+Resumo e issues saem no idioma do pedido (a mesma linha vai no review-once e na revisão final do maestro; o plano do maestro também pede títulos, descrições e critérios no idioma do pedido). As chaves do bloco e os valores de `severity` continuam em inglês, então o `VerdictParser` não muda.
 
 Sem `gitCheckpoints` não existe commit base. A linha do `git diff` vira "Inspect the current state of the files in the working directory and run the checks you need."
 

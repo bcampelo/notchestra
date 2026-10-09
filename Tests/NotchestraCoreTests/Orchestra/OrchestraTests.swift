@@ -505,6 +505,9 @@ extension Array where Element == OrchestraEvent {
         #expect(store.readMaestro(id: "o1", file: "plan-prompt.md")?.contains("Make three files") == true)
         #expect(store.readMaestro(id: "o1", file: "plan-output.txt")?.contains(ScoreParser.openMarker) == true)
         #expect(store.readMaestro(id: "o1", file: "review-0-prompt.md")?.contains("git diff") == true)
+        // Summary and issues in the language of the request; the block keys stay in English.
+        #expect(store.readMaestro(id: "o1", file: "review-0-prompt.md")?.contains(ReviewLoopPrompts.verdictLanguage) == true)
+        #expect(store.readMaestro(id: "o1", file: "plan-prompt.md")?.contains("in the language of the request") == true)
         #expect(store.list().map(\.orchestraId) == ["o1"])
     }
 

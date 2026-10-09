@@ -42,6 +42,7 @@ import Testing
         #expect(prompt.contains("- Has a test"))
         #expect(prompt.contains("Inspect the uncommitted changes"))
         #expect(prompt.contains("Do not modify any files."))
+        #expect(prompt.contains(ReviewLoopPrompts.verdictLanguage))
         #expect(f.store.verdict(runId: runId, round: 1)?.approved == true)
         #expect(try f.store.events(runId: runId).last?.event == .runFinished(.approved))
     }

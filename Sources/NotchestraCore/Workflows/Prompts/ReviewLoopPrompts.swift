@@ -33,6 +33,7 @@ public enum ReviewLoopPrompts {
             VerdictParser.openMarker,
             #"{"approved": true|false, "summary": "...", "issues": [{"severity": "high|medium|low", "description": "...", "file": "optional"}]}"#,
             VerdictParser.closeMarker,
+            verdictLanguage,
             "Approve only if every acceptance criterion is met.",
         ].joined(separator: "\n")
     }
@@ -55,6 +56,11 @@ public enum ReviewLoopPrompts {
             criteria(config.acceptanceCriteria),
         ]
     }
+
+    /// Summary and issues in the user's language; the block keys stay in English for the parser. The
+    /// orchestra wraps the user's text in English scaffolding, so the line points at the user's words.
+    public static let verdictLanguage =
+        "Write the summary and the issue descriptions in the language the user wrote the task (or the request) in. Keep the block keys and the severity values in English."
 
     static func criteria(_ items: [String]) -> String {
         items.isEmpty ? "- (none)" : items.map { "- \($0)" }.joined(separator: "\n")

@@ -55,6 +55,7 @@ import Testing
         <<<NOTCHESTRA_VERDICT
         {"approved": true|false, "summary": "...", "issues": [{"severity": "high|medium|low", "description": "...", "file": "optional"}]}
         NOTCHESTRA_VERDICT>>>
+        Write the summary and the issue descriptions in the language the user wrote the task (or the request) in. Keep the block keys and the severity values in English.
         Approve only if every acceptance criterion is met.
         """)
     }
