@@ -16,10 +16,26 @@ struct RunComposerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                Picker("Modo", selection: $model.mode) {
+                    Text("Execução simples").tag(ComposerModel.Mode.single)
+                    Text("Orquestra").tag(ComposerModel.Mode.orchestra)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 320)
+                .help("Execução simples: um executor e um revisor. Orquestra: o maestro divide o pedido em tarefas para vários agentes.")
                 ComposerProjectSection(model: model)
-                ComposerTaskSection(task: $model.composer.task, characterCount: model.composer.taskCharacterCount)
-                ComposerCriteriaSection(model: model)
-                ComposerAgentsSection(model: model, usage: usage)
+                if model.mode == .orchestra {
+                    ComposerTaskSection(
+                        task: $model.composer.task, characterCount: model.composer.taskCharacterCount, title: "Pedido",
+                        placeholder: "Descreva o que você quer pronto. O maestro divide em tarefas, escolhe os agentes e mostra o plano antes de começar."
+                    )
+                    ComposerOrchestraSection(model: model)
+                } else {
+                    ComposerTaskSection(task: $model.composer.task, characterCount: model.composer.taskCharacterCount)
+                    ComposerCriteriaSection(model: model)
+                    ComposerAgentsSection(model: model, usage: usage)
+                }
             }
             .padding(.horizontal, 32)
             .padding(.top, 28)
@@ -28,7 +44,7 @@ struct RunComposerView: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .navigationTitle("Nova execução")
+        .navigationTitle(model.mode == .orchestra ? "Nova orquestra" : "Nova execução")
         .onAppear { model.prepare(runs: runs) }
         .onChange(of: model.run.state.phase) { _, phase in model.runPhaseChanged(phase) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -51,15 +67,17 @@ struct RunComposerView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Nova execução")
+                Text(model.mode == .orchestra ? "Nova orquestra" : "Nova execução")
                     .font(.largeTitle.weight(.semibold))
-                Text("Um agente executa a tarefa e outro revisa. Se reprovar, o feedback volta para quem executou.")
+                Text(model.mode == .orchestra
+                     ? "O maestro divide o pedido em tarefas, cada uma com um executor e um revisor. Você aprova o plano antes de começar."
+                     : "Um agente executa a tarefa e outro revisa. Se reprovar, o feedback volta para quem executou.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
-            templatesMenu
+            if model.mode == .single { templatesMenu }
         }
     }
 
@@ -120,7 +138,7 @@ struct RunComposerView: View {
                     model.start()
                 } label: {
                     HStack(spacing: 8) {
-                        Text("Iniciar")
+                        Text(model.mode == .orchestra ? "Planejar" : "Iniciar")
                         Text("⌘↩").fontWeight(.regular).opacity(0.8)
                     }
                     .padding(.horizontal, 18)
@@ -128,7 +146,7 @@ struct RunComposerView: View {
                 .buttonStyle(ProminentSidebarButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canStart)
-                .help("Iniciar a execução (⌘↩)")
+                .help(model.mode == .orchestra ? "Pedir o plano ao maestro (⌘↩)" : "Iniciar a execução (⌘↩)")
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
@@ -151,6 +169,8 @@ struct RunComposerView: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.failure)
             }
             .font(.callout)
+        } else if model.mode == .orchestra {
+            orchestraStatus
         } else if let blocker = model.blockers.first(where: { !$0.isEmptyField && $0 != .checkingProject }) {
             Label {
                 Text(blocker.message(agentName: model.run.agentName))
@@ -167,6 +187,41 @@ struct RunComposerView: View {
             Text("Tudo pronto.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var orchestraStatus: some View {
+        if let blocker = model.orchestraBlockers.first(where: { !$0.isEmptyField && $0 != .checkingProject }) {
+            Label {
+                Text(blocker.message).lineLimit(3)
+            } icon: {
+                Image(systemName: "xmark.octagon.fill").foregroundStyle(StatusColor.failure)
+            }
+            .font(.callout)
+        } else if let first = model.orchestraBlockers.first {
+            Text(first.message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        } else {
+            Text("Tudo pronto. O plano aparece para você aprovar antes de qualquer agente mexer no código.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+    }
+}
+
+extension OrchestraDraft.Blocker {
+    var message: String {
+        switch self {
+        case .orchestraInProgress: "Já existe uma orquestra em andamento. Espere terminar ou cancele."
+        case .missingDirectory: "Escolha a pasta do projeto."
+        case .missingRequest: "Descreva o pedido."
+        case .checkingProject: "Verificando a pasta do projeto…"
+        case .project(let state): state.blockingMessage ?? ""
+        case .noMaestro: "Nenhum maestro disponível. Confira maestro no routing.json e os agentes instalados."
+        case .invalidRouting(let reason): "routing.json tem um problema: \(reason)"
         }
     }
 }

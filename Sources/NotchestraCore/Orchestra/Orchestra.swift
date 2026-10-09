@@ -43,9 +43,16 @@ public struct Orchestra: Sendable {
 
     public func run() -> AsyncThrowingStream<OrchestraEvent, Error> {
         AsyncThrowingStream { continuation in
+            let control = control
             let task = Task {
+                let inner = Task { try await execute { continuation.yield($0) } }
+                await control.setCancelHandler { inner.cancel() }
                 do {
-                    try await execute { continuation.yield($0) }
+                    try await withTaskCancellationHandler {
+                        try await inner.value
+                    } onCancel: {
+                        inner.cancel()
+                    }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

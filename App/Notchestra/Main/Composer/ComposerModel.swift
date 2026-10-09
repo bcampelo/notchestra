@@ -7,6 +7,28 @@ import Observation
 @MainActor
 @Observable
 final class ComposerModel {
+    /// "Execução simples" (one review loop) or "Orquestra" (the maestro splits the request).
+    enum Mode: String, CaseIterable, Identifiable {
+        case single, orchestra
+        var id: String { rawValue }
+    }
+
+    var mode: Mode = .single {
+        didSet {
+            guard mode != oldValue else { return }
+            startError = nil
+            defaults?.set(mode.rawValue, forKey: Keys.mode)
+        }
+    }
+
+    /// Fields of the orchestra mode (folder and request come from `composer`).
+    var orchestra = OrchestraDraft() {
+        didSet {
+            defaults?.set(orchestra.maxParallel, forKey: Keys.maxParallel)
+            defaults?.set(orchestra.maxRounds, forKey: Keys.orchestraRounds)
+        }
+    }
+
     var composer = RunComposer() {
         didSet {
             guard composer != oldValue else { return }
@@ -51,6 +73,12 @@ final class ComposerModel {
     @ObservationIgnored var reloadsAgents = true
     /// Remembers folder, agents and rounds between launches. Nil for the demo.
     @ObservationIgnored var defaults: UserDefaults?
+    /// Orchestra context from the window: whether one runs, routing.json and the agent limits.
+    @ObservationIgnored var orchestraInProgress: () -> Bool = { false }
+    @ObservationIgnored var orchestraPolicy: () -> Result<RoutingPolicy, OrchestraModel.PolicyError> = { .success(.standard) }
+    @ObservationIgnored var usageSnapshots: () -> [String: UsageSnapshot] = { [:] }
+    /// Starts the orchestra (the window model goes to its score).
+    @ObservationIgnored var launchOrchestra: ((OrchestraConfig, [String: AgentStatus]) -> Void)?
 
     @ObservationIgnored private var projectCheck: Task<Void, Never>?
 
@@ -64,6 +92,11 @@ final class ComposerModel {
                 reviewer: defaults.string(forKey: Keys.reviewer) ?? "",
                 maxRounds: (defaults.object(forKey: Keys.maxRounds) as? Int) ?? ReviewLoopConfig.defaultMaxRounds
             )
+            mode = defaults.string(forKey: Keys.mode).flatMap(Mode.init(rawValue:)) ?? .single
+            orchestra = OrchestraDraft(
+                maxParallel: (defaults.object(forKey: Keys.maxParallel) as? Int) ?? 3,
+                maxRounds: (defaults.object(forKey: Keys.orchestraRounds) as? Int) ?? OrchestraConfig.defaultMaxRounds
+            )
         }
     }
 
@@ -72,6 +105,9 @@ final class ComposerModel {
         static let executor = "newRun.executor"
         static let reviewer = "newRun.reviewer"
         static let maxRounds = "newRun.maxRounds"
+        static let mode = "newRun.mode"
+        static let maxParallel = "newOrchestra.maxParallel"
+        static let orchestraRounds = "newOrchestra.maxRounds"
     }
 
     // MARK: Derived
@@ -87,7 +123,54 @@ final class ComposerModel {
 
     var warnings: [RunComposer.Warning] { composer.warnings(project: project) }
 
-    var canStart: Bool { blockers.isEmpty && !isStarting }
+    var canStart: Bool {
+        switch mode {
+        case .single: blockers.isEmpty && !isStarting
+        case .orchestra: orchestraBlockers.isEmpty && !isStarting
+        }
+    }
+
+    // MARK: Orchestra
+
+    /// What the router knows of each agent: installed and the latest limits.
+    var agentStatuses: [String: AgentStatus] {
+        let snapshots = usageSnapshots()
+        var statuses: [String: AgentStatus] = [:]
+        for agent in catalog?.agents ?? [] {
+            statuses[agent.id] = AgentStatus(isInstalled: availability[agent.id].map(\.isInstalled), usage: snapshots[agent.id])
+        }
+        return statuses
+    }
+
+    /// The maestro the router picks now, or why there is none.
+    var maestro: String? {
+        guard let catalog, case .success(let policy) = orchestraPolicy() else { return nil }
+        return Router(policy: policy, catalog: catalog, statuses: agentStatuses).maestro()
+    }
+
+    private var routingError: String? {
+        if case .failure(let error) = orchestraPolicy() { return error.description }
+        return nil
+    }
+
+    var orchestraBlockers: [OrchestraDraft.Blocker] {
+        orchestra.blockers(composer: composer, project: project, maestro: maestro, routingError: routingError,
+                           orchestraInProgress: orchestraInProgress())
+    }
+
+    var orchestraWarnings: [OrchestraDraft.Warning] { orchestra.warnings(composer: composer, project: project) }
+
+    func orchestraStarted() {
+        isStarting = false
+        startError = nil
+        loadedTemplate = nil
+        composer.task = ""
+    }
+
+    func orchestraFailed(_ message: String) {
+        isStarting = false
+        startError = message
+    }
 
     // MARK: Loading
 
@@ -171,6 +254,17 @@ final class ComposerModel {
     // MARK: Start
 
     func start() {
+        if mode == .orchestra {
+            guard canStart, let config = orchestra.makeConfig(
+                composer: composer, project: project, maestro: maestro, routingError: routingError,
+                orchestraInProgress: orchestraInProgress()
+            ) else { return }
+            startError = nil
+            isStarting = true
+            recordRecent(config.workingDirectory)
+            launchOrchestra?(config, agentStatuses)
+            return
+        }
         guard canStart,
               let config = composer.makeConfig(catalog: catalog, project: project, availability: availability, runInProgress: run.state.isActive)
         else { return }

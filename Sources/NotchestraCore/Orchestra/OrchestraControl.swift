@@ -7,8 +7,25 @@ public actor OrchestraControl {
     private var resumeWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var editedScore: Score?
     private var onChange: (@Sendable (Bool) -> Void)?
+    public private(set) var isCancelled = false
+    private var cancelHandler: (@Sendable () -> Void)?
 
     public init() {}
+
+    /// Stops the orchestra: kills the agents, removes the worktrees, keeps the branches and still
+    /// ends the event stream with `.finished(.cancelled)` (cancelling the stream's consumer ends
+    /// the stream right away instead). Safe to call more than once or before the run starts.
+    public func cancel() {
+        guard !isCancelled else { return }
+        isCancelled = true
+        if isPaused { resume() }
+        cancelHandler?()
+    }
+
+    func setCancelHandler(_ handler: @escaping @Sendable () -> Void) {
+        cancelHandler = handler
+        if isCancelled { handler() }
+    }
 
     public func pause() {
         guard !isPaused else { return }

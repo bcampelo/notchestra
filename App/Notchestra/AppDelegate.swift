@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let claudeLimits = ClaudeLimitsModel()
     /// Limits of each agent: sidebar, composer and the idle island.
     let usage: UsageModel
+    /// Orchestras: sidebar "Orquestras", the composer and the island.
+    let orchestras: OrchestraModel
     private var notchController: NotchController?
     private let notifier = RunNotifier()
     private let log = Logger(subsystem: "dev.notchestra.Notchestra", category: "app")
@@ -21,7 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel = RunViewModel()
         let usage = UsageModel()
         self.usage = usage
-        mainModel = MainWindowModel(run: viewModel, usage: usage)
+        let orchestras = OrchestraModel()
+        self.orchestras = orchestras
+        mainModel = MainWindowModel(run: viewModel, usage: usage, orchestras: orchestras)
         opener = MainWindowOpener(model: mainModel)
         #if DEBUG
         // The debug check must not change (or fight over) the shortcut saved by the user.

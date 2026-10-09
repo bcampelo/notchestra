@@ -15,6 +15,8 @@ final class MainWindowModel {
         case agents
         case session(UUID)
         case newSession
+        /// Orchestras (Fase 4): the list in the middle column, the score in the detail.
+        case orchestras
 
         /// Items whose middle column is the session list.
         var isSessions: Bool {
@@ -38,6 +40,8 @@ final class MainWindowModel {
     /// Limits of each agent (sidebar "Limites" and the composer warning). Shared with the island.
     /// Inert unless the app passes its own.
     let usage: UsageModel
+    /// Orchestras (sidebar "Orquestras"). Inert unless the app passes its own.
+    let orchestras: OrchestraModel
 
     private(set) var records: [RunRecord] = []
     /// Last write to each run folder, to tell running from interrupted.
@@ -46,9 +50,11 @@ final class MainWindowModel {
 
     var sidebarSelection: SidebarItem? = .all {
         didSet {
-            // Picking "Agentes" or a session leaves the composer; ⌘N opens it again.
-            if sidebarSelection == .agents || sidebarSelection?.isSessions == true, sidebarSelection != oldValue {
+            // Picking "Agentes", a session or "Orquestras" leaves the composer; ⌘N opens it again.
+            if sidebarSelection == .agents || sidebarSelection?.isSessions == true || sidebarSelection == .orchestras,
+               sidebarSelection != oldValue {
                 isComposing = false
+                if sidebarSelection == .orchestras { selectedRunId = nil }
             }
         }
     }
@@ -85,10 +91,14 @@ final class MainWindowModel {
     @ObservationIgnored private var poller: Task<Void, Never>?
 
     /// `defaults` keeps the composer choices between launches; nil for the demo.
-    init(run: RunViewModel, store: RunStore? = nil, defaults: UserDefaults? = .standard, usage: UsageModel? = nil) {
+    init(
+        run: RunViewModel, store: RunStore? = nil, defaults: UserDefaults? = .standard, usage: UsageModel? = nil,
+        orchestras: OrchestraModel? = nil
+    ) {
         self.run = run
         // Without the app's model (snapshots, debug checks) nothing is read: the agents there are fake.
         self.usage = usage ?? UsageModel.inert()
+        self.orchestras = orchestras ?? OrchestraModel.inert()
         self.store = store ?? run.store
         terminal = TerminalController()
         composer = ComposerModel(run: run, defaults: defaults)
@@ -97,6 +107,12 @@ final class MainWindowModel {
         agents.onSaved = { [weak run] _ in run?.reloadAgents() }
         sessions.catalogProvider = { [weak run] in run?.catalog }
         sessions.reloadAgents = { [weak run] in run?.reloadAgents() }
+        let orchestraModel = self.orchestras
+        let usageModel = self.usage
+        composer.orchestraInProgress = { orchestraModel.isRunning }
+        composer.orchestraPolicy = { orchestraModel.policy() }
+        composer.usageSnapshots = { usageModel.board.snapshots }
+        composer.launchOrchestra = { [weak self] config, statuses in self?.startOrchestra(config, statuses: statuses) }
     }
 
     // MARK: Derived
@@ -128,7 +144,7 @@ final class MainWindowModel {
         case .running: runningRuns
         case .all, nil: records
         case .project(let path): records.filter { $0.config.workingDirectory == path }
-        case .agents, .session, .newSession: []
+        case .agents, .session, .newSession, .orchestras: []
         }
     }
 
@@ -139,6 +155,7 @@ final class MainWindowModel {
         case .project(let path): URL(fileURLWithPath: path).lastPathComponent
         case .agents: "Agentes"
         case .session, .newSession: "Sessões"
+        case .orchestras: "Orquestras"
         }
     }
 
@@ -197,7 +214,9 @@ final class MainWindowModel {
         self.records = records
         self.activity = activity
         hasLoaded = true
-        if let selectedRunId, selectedRunId != liveRunId, !records.contains(where: { $0.runId == selectedRunId }) {
+        await orchestras.refresh()
+        if let selectedRunId, selectedRunId != liveRunId, sidebarSelection != .orchestras,
+           !records.contains(where: { $0.runId == selectedRunId }) {
             self.selectedRunId = nil
         }
     }
@@ -220,6 +239,40 @@ final class MainWindowModel {
         case .composer: compose()
         case .current: break
         }
+    }
+
+    // MARK: Orchestras
+
+    /// Shows an orchestra's score.
+    func showOrchestra(_ id: String) {
+        sidebarSelection = .orchestras
+        selectedRunId = nil
+        orchestras.selectedId = id
+        isComposing = false
+    }
+
+    /// Opens the run of a task over the score (the back button returns to it).
+    func openTaskRun(_ runId: String) {
+        selectedRunId = runId
+    }
+
+    /// The run of a task is open over the score.
+    var showsTaskRun: Bool { sidebarSelection == .orchestras && selectedRunId != nil }
+
+    /// Starts an orchestra from the composer and goes to its score.
+    func startOrchestra(_ config: OrchestraConfig, statuses: [String: AgentStatus]) {
+        guard let catalog = run.catalog else { return }
+        let policy: RoutingPolicy
+        switch orchestras.policy() {
+        case .success(let loaded): policy = loaded
+        case .failure(let message):
+            composer.orchestraFailed(message.description)
+            return
+        }
+        orchestras.start(config, catalog: catalog, policy: policy, statuses: statuses)
+        composer.orchestraStarted()
+        sidebarSelection = .orchestras
+        isComposing = false
     }
 
     /// Selected session, when the sidebar points to one.

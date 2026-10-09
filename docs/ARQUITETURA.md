@@ -405,6 +405,13 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 - `OrchestraRecorder` (interno) aplica cada evento num `OrchestraState`, grava no `events.jsonl` e regrava o `orchestra.json` a cada evento que não é de execução. `finishedAt` só aparece no `.finished`, depois da limpeza, então "aberta" quer dizer rodando ou interrompida.
 - As execuções das tarefas são execuções normais do `RunStore` (aparecem no histórico), no branch `notchestra/orq-<id>-<tarefa>`. A ligação fica no `orchestra.json`.
 
+### Tela da partitura (app)
+
+- Núcleo: `ScoreLayout` (colunas por profundidade, linhas na ordem do plano, arestas dependência → dependente; tarefas em ciclo vão para uma coluna extra) e `OrchestraDraft` (lado "Orquestra" do compositor: paralelas 1 a 6, rodadas 1 a 10, aprovar sem perguntar; bloqueios: orquestra em andamento, sem pasta, sem pedido, pasta sem git ou sem commits, sem maestro, routing.json quebrado; pasta suja só avisa, porque os worktrees partem do HEAD). `OrchestraControl.cancel()` cancela e ainda entrega o `.finished(.cancelled)` (cancelar o consumidor do stream fecha o stream antes).
+- App (`App/Notchestra/Main/Orchestra/`): `OrchestraModel` (uma orquestra ao vivo por vez, as outras lidas de `orchestras/` e relidas enquanto abertas; pausar, retomar, cancelar, responder pedidos, aprovar o plano com edição). Sidebar "Orquestras" com o número das que rodam; lista no meio (`OrchestraListView`); detalhe com `OrchestraHeaderView` (pedido, pasta, branch, maestro, estado, progresso 4/7, tempo, quem roda agora com o LED do canal, Pausar/Retomar e Cancelar) e `ScoreGraphView` (cartões por coluna, linhas tracejadas até a dependência ser mesclada, verdes depois). `ScoreCardView`: id, tipo, estado, título, LED e nome do executor com o modelo, revisor, rodada e tentativa, último veredito. Clicar abre a execução da tarefa por cima da partitura (`openTaskRun`, "Voltar para a partitura" ⌘[). Resultado e revisões finais embaixo.
+- Compositor: seletor "Execução simples | Orquestra". No modo orquestra o texto vira "Pedido", critérios e agentes saem, entra o painel "Orquestra" (maestro escolhido pelo roteador, paralelas, rodadas, aprovar sem perguntar) e o botão vira "Planejar". O roteador recebe instalado ou não (`AgentAvailability`) e os limites do `UsageModel`.
+- Snapshots: `scripts/snapshots.sh docs/screens/fase-4 "" fase-4` (`DemoOrchestra`, estados feitos com eventos pelo `OrchestraState` real).
+
 ## Armazenamento das execuções
 
 `~/Library/Application Support/Notchestra/runs/<runId>/`

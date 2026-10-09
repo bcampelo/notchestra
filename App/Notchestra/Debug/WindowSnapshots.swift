@@ -295,6 +295,46 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 4: orchestras (`scripts/snapshots.sh docs/screens/fase-4 "" fase-4`).
+    static var orchestraScreens: [Screen] {
+        let wide = CGSize(width: 1680, height: 1000)
+        return [
+            Screen(name: "01-partitura-rodando", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.runningId)
+            },
+            Screen(name: "02-partitura-concluida", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.finishedId)
+            },
+            Screen(name: "03-partitura-tarefa-falhou", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.failedId)
+            },
+            // Clicking T3: its run opens over the score, with the way back.
+            Screen(name: "04-partitura-execucao-da-tarefa", size: wide, playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.showOrchestra(DemoOrchestra.runningId)
+                model.openTaskRun(DemoOrchestra.taskRunId)
+            },
+            Screen(name: "05-compositor-orquestra", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.orchestras.setDemo(records: [], states: [:], live: nil)
+                model.composer.composer = RunComposer(
+                    directory: "\(DemoFixtures.home)/notchestra-teste",
+                    task: "Adicionar carrinho de compras com cupom de desconto: modelo, API, tela, testes e documentação."
+                )
+                model.composer.mode = .orchestra
+                model.compose()
+            },
+            Screen(name: "06-orquestras-vazia", playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.orchestras.setDemo(records: [], states: [:], live: nil)
+                model.sidebarSelection = .orchestras
+            },
+        ]
+    }
+
     /// A `ClaudeLimitsModel` over a settings.json in the demo folder (the real one is never touched).
     private static func limitsModel(root: URL, name: String, statusLine: String?) -> ClaudeLimitsModel {
         let dir = root.appendingPathComponent("claude-\(name)", isDirectory: true)
@@ -362,6 +402,7 @@ enum WindowSnapshots {
         let list = switch set {
         case "fase-3-2": sessionScreens
         case "fase-3-3": limitsScreens(root: fixture.root)
+        case "fase-4": orchestraScreens
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }

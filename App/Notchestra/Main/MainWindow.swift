@@ -20,6 +20,8 @@ struct MainWindow: View {
                 AgentListView(model: model.agents)
             } else if model.sidebarSelection?.isSessions == true {
                 SessionListView(model: model)
+            } else if model.sidebarSelection == .orchestras {
+                OrchestraListView(model: model)
             } else {
                 RunListView(model: model)
             }
@@ -42,9 +44,54 @@ struct MainWindow: View {
 struct DetailColumn: View {
     @Bindable var model: MainWindowModel
 
+    /// The score of the selected orchestra, or the run of one of its tasks.
+    @ViewBuilder
+    private var orchestraDetail: some View {
+        if model.showsTaskRun {
+            VStack(spacing: 0) {
+                HStack {
+                    Button {
+                        model.selectedRunId = nil
+                    } label: {
+                        Label("Voltar para a partitura", systemImage: "chevron.left")
+                    }
+                    .buttonStyle(.link)
+                    .keyboardShortcut("[", modifiers: .command)
+                    .help("Voltar para a partitura (⌘[)")
+                    Spacer()
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
+                Divider()
+                if let detail = model.selectedDetail {
+                    RunDetailView(model: model, detail: detail)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        } else if let id = model.orchestras.selectedId, let state = model.orchestras.state(of: id) {
+            OrchestraDetailView(model: model, id: id, state: state)
+        } else if model.orchestras.selectedId != nil {
+            ProgressView()
+        } else {
+            ContentUnavailableView {
+                Label("Nenhuma orquestra selecionada", systemImage: "music.quarternote.3")
+            } description: {
+                Text("Escolha uma orquestra na lista ou comece uma nova pelo compositor.")
+            } actions: {
+                Button("Nova orquestra") {
+                    model.composer.mode = .orchestra
+                    model.compose()
+                }
+            }
+        }
+    }
+
     var body: some View {
         if model.isComposing {
             RunComposerView(model: model.composer, runs: model.records, usage: model.usage)
+        } else if model.sidebarSelection == .orchestras {
+            orchestraDetail
         } else if model.sidebarSelection == .newSession {
             NewSessionView(model: model.sessions) { id in model.sidebarSelection = .session(id) }
         } else if let session = model.selectedSession {

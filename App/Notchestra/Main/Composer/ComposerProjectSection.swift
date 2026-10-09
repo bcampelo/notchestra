@@ -20,7 +20,9 @@ struct ComposerProjectSection: View {
             } else {
                 chosenProject
             }
-            Text("Cada rodada vira um commit num branch notchestra/… novo. A pasta precisa estar limpa.")
+            Text(model.mode == .orchestra
+                 ? "As tarefas rodam em worktrees a partir do último commit e são mescladas no branch notchestra/orq-…. A sua pasta e o main não mudam."
+                 : "Cada rodada vira um commit num branch notchestra/… novo. A pasta precisa estar limpa.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -119,7 +121,14 @@ struct ComposerProjectSection: View {
 
             ProjectStatusLine(project: project)
 
-            if let project, let message = project.state.blockingMessage {
+            if let project, case .dirty(let files) = project.state, model.mode == .orchestra {
+                NoticeBox(
+                    systemImage: "exclamationmark.triangle.fill", color: StatusColor.warning,
+                    text: files.count == 1
+                        ? "1 alteração não commitada fica fora da orquestra, que parte do último commit."
+                        : "\(files.count) alterações não commitadas ficam fora da orquestra, que parte do último commit."
+                )
+            } else if let project, let message = project.state.blockingMessage {
                 ProjectBlockedBox(message: message, state: project.state)
             }
             if project?.isNotchestraRepository == true {

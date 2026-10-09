@@ -328,6 +328,26 @@ extension Array where Element == OrchestraEvent {
         })
     }
 
+    @Test func controlCancelStopsTheAgentsAndStillFinishes() async throws {
+        let score = #"{"tasks": [{"id": "t1", "title": "A", "agent": "slow"}, {"id": "t2", "title": "B", "dependsOn": ["t1"]}]}"#
+        let orchestra = f.orchestra(f.catalog(score: score), policy: f.policy(executors: ["slow"]))
+        let control = f.control
+        let pidFile = f.base.scratch.file("slow.pid")
+        let canceller = Task {
+            let pid = try await waitForPid(pidFile, timeout: .seconds(10))
+            await control.cancel()
+            return pid
+        }
+        let events = try await f.run(orchestra)
+        let pid = try await canceller.value
+        #expect(events.last?.finishedOutcome == .cancelled)
+        #expect(events.skeleton.contains("end t1 cancelled"))
+        #expect(!TestSupport.isAlive(pid))
+        #expect(!FileManager.default.fileExists(atPath: f.worktrees.appendingPathComponent("o1").path))
+        #expect(try f.orchestras.record(id: "o1").outcome == .cancelled)
+        #expect(try f.orchestras.state(id: "o1").progress(of: "t1").status == .cancelled)
+    }
+
     @Test func preconditionsAreThrownBeforeStarting() async throws {
         let empty = try TempDir()
         let orchestra = Orchestra(

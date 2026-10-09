@@ -44,7 +44,7 @@ public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// Updates everything that comes from the state.
-    mutating func update(from state: OrchestraState) {
+    public mutating func update(from state: OrchestraState) {
         maestro = state.maestro
         score = state.score
         integrationBranch = state.integrationBranch

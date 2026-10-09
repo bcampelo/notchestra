@@ -26,6 +26,12 @@ struct SidebarView: View {
                 }
             }
 
+            Section {
+                Label("Orquestras", systemImage: "music.quarternote.3")
+                    .badge(model.orchestras.runningCount)
+                    .tag(MainWindowModel.SidebarItem.orchestras)
+            }
+
             Section("Sessões") {
                 ForEach(model.sessions.sessions) { session in
                     Label {

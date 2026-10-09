@@ -4,11 +4,13 @@ import SwiftUI
 struct ComposerTaskSection: View {
     @Binding var task: String
     let characterCount: Int
+    var title = "Tarefa"
+    var placeholder = "Descreva o que o executor deve fazer. Contexto, arquivos envolvidos e o que não mexer ajudam."
 
     @FocusState private var focused: Bool
 
     var body: some View {
-        DetailPanel(title: "Tarefa", systemImage: "text.alignleft") {
+        DetailPanel(title: title, systemImage: "text.alignleft") {
             Text(characterCount == 1 ? "1 caractere" : "\(characterCount.formatted()) caracteres")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -25,7 +27,7 @@ struct ComposerTaskSection: View {
                 .frame(minHeight: 180, idealHeight: 220, maxHeight: 420)
                 .background(alignment: .topLeading) {
                     if task.isEmpty {
-                        Text("Descreva o que o executor deve fazer. Contexto, arquivos envolvidos e o que não mexer ajudam.")
+                        Text(placeholder)
                             .font(.body)
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 13)
