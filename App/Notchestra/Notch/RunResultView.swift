@@ -41,8 +41,8 @@ struct RunResultView: View {
 extension RunState.Tone {
     var color: Color {
         switch self {
-        case .success: .green
-        case .failure: .red
+        case .success: Theme.success
+        case .failure: Theme.danger
         case .neutral: .secondary
         }
     }

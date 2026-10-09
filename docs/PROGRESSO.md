@@ -626,3 +626,36 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Passo 3 do prompt 09 (tokens e componentes, Fase 3.4).
+
+---
+
+## 2026-10-09 · Prompt 09, passo 3: tokens e componentes da Fase 3.4 (Kiro)
+
+**Feito** (`scripts/test.sh` com 545 testes e `scripts/build-app.sh` verdes)
+- Núcleo, com testes: `Design/Motion` (springs `entrada` 0.35·0.80, `resposta` 0.25·1.00, `troca` 0.30·0.90, `cascata` com 30 ms entre itens; com "Reduzir movimento" tudo vira fade de 150 ms e a cascata perde o atraso), `MotionCurve` e `MeterReading` (nível 0…1, segmentos aceso, parcial ou apagado, sobe em 80 ms e desce em 600 ms, parado com "Reduzir movimento").
+- `color` opcional (hex) no agents.json. `AgentChannel.of(agent)` usa a cor quando válida e, senão, o padrão do MASTER por id, executável ou família. Cada canal tem o texto do tema claro (`#5B48D6` etc.); cor própria ganha uma variante escurecida. O editor grava e remove a chave `color`.
+- App, `App/Notchestra/Design/`: `Theme` com todos os tokens do MASTER (superfícies, texto, acento e estados, LED apagado, trilho, canais), claro e escuro, tipografia (título, seção, corpo, rótulo serigrafado, pill, mono), raios e espaçamento. `Theme+Motion` converte as curvas do núcleo em animações (`.theme(_:reduceMotion:)`, `.themeAnimation`, `withThemeAnimation`, `.cascade(index:)`).
+- Componentes: `LED`, `ChannelMeter` (vertical em segmentos 4×12 e horizontal em barra), `LimitBar`, `RoundPips` (14×4) e `RoundTimelinePips` (26×6 por agente), `StatePill`, `SilkLabel` e `themePanel` (brilho interno no escuro, sombra no claro, borda na cor do canal).
+- Página Agentes: campo "Cor" com a paleta do MASTER, seletor livre, hex e "Padrão". Hex inválido aparece como erro do campo.
+- Cores soltas trocadas pelos tokens: o palco usa os componentes novos (`StageStyle` virou só `StageClock`), `StatusColor` aponta para os tokens (rodando e aviso agora em âmbar, não azul), botão principal e seleção de arquivo em âmbar com texto escuro, terminal com as cores do MASTER, ilha, ajustes, partitura e sessões.
+- Snapshots em `docs/screens/fase-3-4/`, claro e escuro: `01-galeria-componentes`, `02-agentes-cor` e `03-agentes-cor-invalida`. Conferidos com o MASTER e as cores de `Janela.dc.html`, `JanelaClaro.dc.html` e `Palco.dc.html`.
+
+**Decisões**
+- Os tokens são `Color` dinâmicos (NSColor com provedor por aparência). Conferi que resolvem pelo `colorScheme` do SwiftUI também no `ImageRenderer` da ilha. Onde o conteúdo força o escuro (logs do palco), há `Theme.terminal(for:)`.
+- O terminal do detalhe fica com o `terminal` do escuro (`#0C0C0E`) nos dois temas por enquanto. Ele mistura AppKit e SwiftUI com o escuro forçado, e o grafite quente do claro entra com o redesenho do passo 4.
+- As animações que já existiam (ilha, resultado) não foram trocadas pelas springs novas. Isso é o passo 7. Os medidores do palco já usam a subida e a queda novas.
+- Telas das fases anteriores não foram regeneradas. As cores mudaram pouco (âmbar no lugar do azul em "rodando", pills de 11 pt).
+
+**Não verificado**
+- Não abri o app de verdade. O seletor de cor do sistema (`ColorPicker`) e a gravação no agents.json só foram vistos em teste e snapshot.
+- O comportamento com "Reduzir movimento" ligado só foi testado no núcleo.
+
+**O que o Breno precisa conferir na tela**
+1. Agentes > Claude Code > Cor: clicar numa bolinha da paleta, escolher outra no seletor, digitar um hex. Salvar, e o LED, o rótulo e o medidor do agente no palco, nos limites da barra lateral e nas abas do terminal mudam para a cor nova. "Padrão" volta para `#E8795A` e tira a chave `color` do agents.json.
+2. Digitar "roxo" no hex: aparece o erro e Salvar fica desligado.
+3. Modo claro e escuro: botão "Nova execução" âmbar com texto escuro, execuções rodando com ícone âmbar (antes azul), arquivo selecionado na lista em âmbar.
+4. Palco rodando: os medidores sobem rápido e caem devagar quando o agente para. Com Ajustes do Sistema > Acessibilidade > Tela > Reduzir movimento, os medidores ficam parados no valor.
+5. Terminal do detalhe: texto em `#C9C9D0`, busca em âmbar.
+
+**Próximo passo**
+- Passo 4 do prompt 09 (janela principal no visual novo).

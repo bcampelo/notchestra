@@ -81,7 +81,7 @@ struct OrchestraStageView: View {
     private func doneStrip(_ layout: StageLayout) -> some View {
         HStack(alignment: .center, spacing: 10) {
             if !layout.done.isEmpty {
-                StageLabel("Concluídas")
+                SilkLabel("Concluídas")
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(layout.done) { chip in
@@ -96,7 +96,7 @@ struct OrchestraStageView: View {
             }
             if !layout.tiles.isEmpty {
                 Text("⌘1–⌘\(min(9, layout.tiles.count)) foca um músico · Enter abre o detalhe")
-                    .font(StageStyle.mono)
+                    .font(Theme.mono)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
                     .fixedSize()
@@ -125,18 +125,18 @@ struct StageChipView: View {
 
     @Environment(\.colorScheme) private var scheme
 
-    private var color: Color { chip.status == .merged ? StageStyle.success : StageStyle.idle }
+    private var color: Color { chip.status == .merged ? Theme.success : Theme.idle }
 
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 8) {
                 Text("\(chip.task.id.uppercased()) · \(chip.task.role ?? chip.task.title)")
                     .font(.system(size: 12))
-                    .foregroundStyle(StageStyle.primary(scheme))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(detail)
                     .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(StageStyle.label(scheme))
+                    .foregroundStyle(Theme.textLabel)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)

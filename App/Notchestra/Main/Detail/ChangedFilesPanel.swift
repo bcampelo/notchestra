@@ -98,7 +98,7 @@ private struct ChangedFileRow: View {
                     .layoutPriority(1)
                 if !folder.isEmpty {
                     Text(folder)
-                        .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(isSelected ? AnyShapeStyle(Theme.onAccent.opacity(0.75)) : AnyShapeStyle(.secondary))
                         .lineLimit(1)
                         .truncationMode(.head)
                 }
@@ -108,17 +108,17 @@ private struct ChangedFileRow: View {
             if file.isBinary {
                 Text("binário")
                     .font(.caption)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Theme.onAccent.opacity(0.75)) : AnyShapeStyle(.secondary))
             } else {
                 LineCounts(additions: file.additions ?? 0, deletions: file.deletions ?? 0, onAccent: isSelected)
             }
         }
-        .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .foregroundStyle(isSelected ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.primary))
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(isHovered ? 0.06 : 0)))
+                .fill(isSelected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.primary.opacity(isHovered ? 0.06 : 0)))
         )
         .contentShape(Rectangle())
     }
@@ -148,8 +148,8 @@ struct LineCounts: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("+\(additions)").foregroundStyle(onAccent ? Color.white : StatusColor.success)
-            Text("−\(deletions)").foregroundStyle(onAccent ? Color.white.opacity(0.8) : StatusColor.failure)
+            Text("+\(additions)").foregroundStyle(onAccent ? Theme.onAccent : StatusColor.success)
+            Text("−\(deletions)").foregroundStyle(onAccent ? Theme.onAccent.opacity(0.75) : StatusColor.failure)
         }
         .font(.system(.caption, design: .monospaced).weight(.medium))
         .fixedSize()

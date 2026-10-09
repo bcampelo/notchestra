@@ -19,6 +19,9 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
     /// Model family (`anthropic`, `google`, `openai`). The orchestra router prefers a reviewer of
     /// another family. Optional; `AgentFamily.of` infers it from the executable when missing.
     public let family: String?
+    /// Channel color as hex (`#8B7CF6`). Optional; `AgentChannel.of` uses the MASTER color of the
+    /// family or executable when missing or invalid.
+    public let color: String?
 
     public init(
         id: String,
@@ -30,7 +33,8 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
         environment: [String: String]? = nil,
         interactiveArguments: [String]? = nil,
         model: String? = nil,
-        family: String? = nil
+        family: String? = nil,
+        color: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -42,6 +46,7 @@ public struct AgentDefinition: Codable, Sendable, Identifiable, Equatable {
         self.interactiveArguments = interactiveArguments
         self.model = model
         self.family = family
+        self.color = color
     }
 
     /// Arguments with every `{prompt}` replaced. Each item stays a separate argv entry, so no shell quoting is involved.

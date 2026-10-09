@@ -193,11 +193,11 @@ struct EditableScoreCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colorScheme == .dark ? Color(white: 0.2) : Color.white)
+                .fill(Theme.panel)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(hasProblems ? StatusColor.failure : (isSelected ? Color.accentColor : Color.primary.opacity(0.1)),
+                .strokeBorder(hasProblems ? StatusColor.failure : (isSelected ? Theme.accent : Theme.hairline),
                               lineWidth: hasProblems || isSelected ? 1.5 : 0.5)
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.3 : 0.06), radius: 3, y: 1)

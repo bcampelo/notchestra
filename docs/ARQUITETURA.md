@@ -39,10 +39,13 @@ struct AgentDefinition: Codable, Sendable, Identifiable {
     let interactiveArguments: [String]?  // sessão interativa (Fase 3.2), ex. ["chat"] no kiro-cli
     let model: String?          // "opus", só para exibir (Fase 4)
     let family: String?         // "anthropic", "google", "openai"; AgentFamily.of deduz se faltar
+    let color: String?          // "#8B7CF6", cor do canal (Fase 3.4); AgentChannel.of usa o padrão do MASTER se faltar
 }
 ```
 
 Variantes de modelo (Fase 4, `docs/decisoes/0007`). Uma entrada por modelo com o mesmo executável e `--model` nos argumentos (`claude-opus`, `kiro-sonnet`, `gemini-flash`). Variantes da mesma CLI dividem a cota: `UsageSources.groups` junta as entradas por fonte e o app lê uma vez por grupo.
+
+Cor do canal (Fase 3.4). `AgentChannel.of(agent)` usa `color` quando é um hex válido e, senão, a cor do MASTER pelo id ou executável (Kiro, Claude, Gemini/agy, Codex) e depois pela família. Cada canal tem a variante de texto para o tema claro; cores próprias ganham uma variante escurecida.
 
 Nenhum agente tem código próprio. Se um fornecedor mudar a CLI, muda só o JSON.
 
@@ -526,3 +529,7 @@ Divisão de responsabilidades. Toda decisão testável fica no núcleo, o app s�
 - `plan-execute-review`. Um agente planeja, outro executa, um terceiro revisa.
 - `dual-review`. Dois revisores precisam aprovar.
 - `parallel-best-of`. Dois executores fazem a mesma tarefa em worktrees separados e o revisor escolhe a melhor.
+
+## Sistema visual (Fase 3.4)
+
+Fonte única é `docs/design/MASTER.md`. No núcleo ficam os números testáveis, sem SwiftUI: `Motion` (springs `entrada`, `resposta`, `troca`, `cascata`, fade de 150 ms com "Reduzir movimento", 30 ms de cascata), `MotionCurve` e `MeterReading` (nível do medidor, segmentos acesos ou parciais, subida em 80 ms e queda em 600 ms). No app, `App/Notchestra/Design/` tem o `Theme` (cores com valor claro e escuro resolvidas pelo color scheme do SwiftUI, tipografia, raios, espaçamento), `Theme+Motion` e os componentes `LED`, `ChannelMeter`, `LimitBar`, `RoundPips`, `RoundTimelinePips`, `StatePill`, `SilkLabel` e `themePanel`.

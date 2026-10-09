@@ -27,7 +27,7 @@ struct TerminalTextView: NSViewRepresentable {
             textView.font = TerminalStyle.font
             textView.textContainerInset = NSSize(width: 14, height: 12)
             textView.isAutomaticLinkDetectionEnabled = false
-            textView.selectedTextAttributes = [.backgroundColor: NSColor(white: 1, alpha: 0.22)]
+            textView.selectedTextAttributes = [.backgroundColor: TerminalStyle.selection]
             textView.layoutManager?.allowsNonContiguousLayout = true
             textView.setAccessibilityLabel("Saída do agente")
             controller.attach(textView)

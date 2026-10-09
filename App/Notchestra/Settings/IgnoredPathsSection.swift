@@ -39,7 +39,7 @@ struct IgnoredPathsSection: View {
                         Text("Sem curingas: \(model.droppedLines.joined(separator: ", ")) não será usado.")
                             .foregroundStyle(.primary)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
                     }
                 }
             }

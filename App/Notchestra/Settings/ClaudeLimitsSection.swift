@@ -29,7 +29,7 @@ struct ClaudeLimitsSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let error = model.error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                 }
                 Text("O Claude só informa os limites para quem assina Pro ou Max, depois da primeira resposta de cada sessão. O Notchestra instala uma status line que guarda esses números.")
                     .foregroundStyle(.secondary)
@@ -95,7 +95,7 @@ struct ClaudeLimitsReview: View {
 
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

@@ -76,8 +76,7 @@ struct TerminalView: View {
         } else {
             var channel: NSColor?
             if case .agent(let agentId, _) = tab {
-                let executable = model.run.catalog?.agents.first { $0.id == agentId }?.executable
-                channel = NSColor(Color(channel: AgentChannel.of(agentId: agentId, executable: executable)))
+                channel = NSColor(hex: AgentChannel.of(agentId: agentId, in: model.run.catalog).hex)
             }
             controller.show(key: input.key, total: input.total, channel: channel) {
                 TerminalContent.lines(of: tab, in: transcript, round: round, from: $0)
@@ -195,7 +194,7 @@ struct TerminalView: View {
             .foregroundStyle(Color.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Capsule().fill(Color(white: 0.26)))
+            .background(Capsule().fill(Color(hex: Theme.Hex.controlDark)))
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
             .contentShape(Capsule())
@@ -226,7 +225,7 @@ struct TerminalView: View {
     }
 }
 
-/// One tab: agent and role, with a dot while it runs (blue) or after it failed (red).
+/// One tab: agent and role, with an amber LED while it runs or a red one after it failed.
 private struct TerminalTabButton: View {
     let info: TerminalTabInfo
     let isSelected: Bool
@@ -239,9 +238,9 @@ private struct TerminalTabButton: View {
                     Image(systemName: "text.quote")
                         .font(.caption)
                 } else if info.isRunning {
-                    Circle().fill(Color.blue).frame(width: 6, height: 6)
+                    LED(color: Theme.accent, size: 6)
                 } else if info.hasFailure {
-                    Circle().fill(Color.red).frame(width: 6, height: 6)
+                    LED(color: Theme.danger, isOn: true, size: 6)
                 }
                 Text(info.tab.title)
                     .font(.callout.weight(isSelected ? .semibold : .regular))

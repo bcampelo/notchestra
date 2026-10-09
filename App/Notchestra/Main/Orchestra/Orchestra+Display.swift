@@ -187,8 +187,8 @@ extension UsageWindow.Span {
 }
 
 extension Color {
+    /// Channel color of an agent of the catalog (its `color` in agents.json or the MASTER default).
     init(agentId: String, catalog: AgentCatalog?) {
-        let executable = catalog?.agents.first { $0.id == agentId }?.executable
-        self.init(channel: AgentChannel.of(agentId: agentId, executable: executable))
+        self = Theme.channel(agentId: agentId, catalog: catalog)
     }
 }

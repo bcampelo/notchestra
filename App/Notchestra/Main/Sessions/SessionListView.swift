@@ -1,12 +1,6 @@
 import NotchestraCore
 import SwiftUI
 
-extension Color {
-    init(channel: AgentChannel) {
-        self.init(.sRGB, red: Double(channel.red) / 255, green: Double(channel.green) / 255, blue: Double(channel.blue) / 255)
-    }
-}
-
 /// Small LED in the agent's channel color while the process is alive; off when it is gone
 /// (docs/design/MASTER.md, "Canais").
 struct SessionLED: View {
@@ -14,17 +8,10 @@ struct SessionLED: View {
     var executable: String?
     var size: CGFloat = 8
 
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var offColor: Color {
-        colorScheme == .dark ? Color(.sRGB, red: 0x3A / 255, green: 0x3A / 255, blue: 0x42 / 255)
-            : Color(.sRGB, red: 0xCF / 255, green: 0xC8 / 255, blue: 0xB9 / 255)
-    }
-
     var body: some View {
-        let color = Color(channel: AgentChannel.of(agentId: session.agentId, executable: executable))
+        let color = Theme.channel(AgentChannel.of(agentId: session.agentId, executable: executable))
         Circle()
-            .fill(session.isAlive ? color : offColor)
+            .fill(session.isAlive ? color : Theme.ledOff)
             .frame(width: size, height: size)
             .shadow(color: session.isRunning ? color.opacity(0.7) : .clear, radius: 3)
             .accessibilityLabel(session.isAlive ? "Ativa" : "Parada")

@@ -1,13 +1,14 @@
 import NotchestraCore
 import SwiftUI
 
-/// Colors only with meaning: green approved, red rejected or failed, orange warning, blue running.
+/// Colors only with meaning, from the MASTER tokens: green approved, red rejected or failed, the
+/// amber accent for what is running or asks for attention. Text variants, darker on the light theme.
 enum StatusColor {
-    static let running = Color.blue
-    static let success = Color.green
-    static let failure = Color.red
-    static let warning = Color.orange
-    static let neutral = Color.secondary
+    static let running = Theme.accentText
+    static let success = Theme.successText
+    static let failure = Theme.dangerText
+    static let warning = Theme.accentText
+    static let neutral = Theme.textTertiary
 }
 
 extension RunHistory.Status {

@@ -41,7 +41,7 @@ struct ComposerTaskSection: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.1), lineWidth: focused ? 2 : 0.5)
+                        .strokeBorder(focused ? Theme.accent.opacity(0.6) : Color.primary.opacity(0.1), lineWidth: focused ? 2 : 0.5)
                 )
                 .accessibilityLabel("Tarefa")
                 .checkAnchor("task")

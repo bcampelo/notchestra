@@ -105,4 +105,36 @@ import Testing
         #expect(!AgentDraft.isValidEnvironmentKey("A-B"))
         #expect(!AgentDraft.isValidEnvironmentKey("Á"))
     }
+
+    @Test func colorIsOptionalAndValidated() {
+        var draft = AgentDraft(claude)
+        #expect(draft.colorText.isEmpty)
+        #expect(draft.color == nil)
+        #expect(draft.channel == .claude)
+
+        draft.colorText = " #12ab9f "
+        #expect(draft.problems.isEmpty)
+        #expect(draft.makeDefinition()?.color == "#12ab9f")
+        #expect(draft.channel.hex == 0x12AB9F)
+        #expect(draft.isModified(from: claude))
+
+        draft.colorText = "laranja"
+        #expect(draft.problems == [.invalidColor])
+        #expect(draft.problems(for: .color) == [.invalidColor])
+        #expect(draft.channel == .claude)
+
+        draft.colorText = ""
+        #expect(draft.makeDefinition() == claude)
+    }
+
+    @Test func savedColorRoundTripsUnchanged() {
+        let colored = AgentDefinition(
+            id: "claude", name: "Claude Code", executable: "claude", arguments: ["-p", "{prompt}"],
+            timeoutSeconds: 60, color: "#e8795a"
+        )
+        let draft = AgentDraft(colored)
+        #expect(draft.colorText == "#e8795a")
+        #expect(!draft.isModified(from: colored))
+        #expect(draft.makeDefinition()?.color == "#e8795a")
+    }
 }

@@ -182,7 +182,7 @@ final class TerminalController {
         }
         if let current = search.currentRange {
             layout.addTemporaryAttributes(
-                [.backgroundColor: TerminalStyle.currentMatch, .foregroundColor: NSColor.black],
+                [.backgroundColor: TerminalStyle.currentMatch, .foregroundColor: TerminalStyle.onMatch],
                 forCharacterRange: current
             )
         }

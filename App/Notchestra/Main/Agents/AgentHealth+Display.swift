@@ -89,6 +89,7 @@ extension AgentDraft.Problem {
         case .duplicatedEnvironmentKey(let key): "\(key) aparece mais de uma vez."
         case .emptyTextPath: "Informe onde está o texto da resposta no JSON (por exemplo result)."
         case .invalidPath: "Use chaves separadas por ponto, sem espaços (por exemplo data.0.text)."
+        case .invalidColor: "Use uma cor em hexadecimal, como #8B7CF6, ou deixe vazio para a cor padrão."
         }
     }
 }

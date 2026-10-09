@@ -71,7 +71,7 @@ struct RunDetailsView: View {
     private func verdictLine(_ last: RunState.RoundVerdict) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: last.verdict.approved ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(last.verdict.approved ? .green : .red)
+                .foregroundStyle(last.verdict.approved ? Theme.success : Theme.danger)
             Text("Rodada \(last.round): \(last.verdict.summary)")
                 .font(.callout)
                 .lineLimit(2)

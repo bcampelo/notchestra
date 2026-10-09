@@ -44,6 +44,24 @@ import Testing
         #expect(try saved.agent(id: "claude").environment == ["A": "1"])
     }
 
+    @Test func savesAndRemovesTheChannelColor() throws {
+        let tmp = try TempDir()
+        let url = try write(original, in: tmp)
+        var draft = AgentDraft(try AgentCatalog.load(from: url).agent(id: "kiro"))
+        draft.colorText = "#12AB9F"
+        try AgentCatalogFile.save(try #require(draft.makeDefinition()), to: url)
+        let kiro = try AgentCatalog.load(from: url).agent(id: "kiro")
+        #expect(kiro.color == "#12AB9F")
+        #expect(AgentChannel.of(kiro).hex == 0x12AB9F)
+
+        draft = AgentDraft(kiro)
+        draft.colorText = ""
+        try AgentCatalogFile.save(try #require(draft.makeDefinition()), to: url)
+        let raw = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect((raw["agents"] as? [[String: Any]])?[0]["color"] == nil)
+        #expect(AgentChannel.of(try AgentCatalog.load(from: url).agent(id: "kiro")) == .kiro)
+    }
+
     @Test func removedOptionalKeysLeaveTheFile() throws {
         let tmp = try TempDir()
         let url = try write(original, in: tmp)

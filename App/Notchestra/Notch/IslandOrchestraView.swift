@@ -30,7 +30,7 @@ struct IslandOrchestraView: View {
             HStack(spacing: 10) {
                 Image(systemName: request?.kind == .planApproval ? "music.quarternote.3" : "exclamationmark.triangle.fill")
                     .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(request?.kind == .planApproval ? Color.accentColor : StatusColor.warning)
+                    .foregroundStyle(request?.kind == .planApproval ? Theme.accent : StatusColor.warning)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.islandApprovalTitle ?? "A orquestra precisa de você")
@@ -104,7 +104,7 @@ struct IslandOrchestraView: View {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.15))
-                    Capsule().fill(Color.accentColor)
+                    Capsule().fill(Theme.accent)
                         .frame(width: proxy.size.width * CGFloat(state.progress.done) / CGFloat(max(state.progress.total, 1)))
                 }
             }

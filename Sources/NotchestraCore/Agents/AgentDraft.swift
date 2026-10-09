@@ -11,7 +11,7 @@ public struct AgentDraft: Sendable, Equatable {
     }
 
     public enum Field: Sendable, Hashable, CaseIterable {
-        case name, executable, arguments, timeout, environment, textPath, errorPath, permissionDenialsPath
+        case name, executable, arguments, timeout, environment, textPath, errorPath, permissionDenialsPath, color
     }
 
     public enum Problem: Sendable, Equatable {
@@ -25,6 +25,8 @@ public struct AgentDraft: Sendable, Equatable {
         case duplicatedEnvironmentKey(String)
         case emptyTextPath
         case invalidPath(Field)
+        /// `color` is not `#RRGGBB`.
+        case invalidColor
 
         public var field: Field {
             switch self {
@@ -35,6 +37,7 @@ public struct AgentDraft: Sendable, Equatable {
             case .invalidEnvironmentLine, .invalidEnvironmentKey, .duplicatedEnvironmentKey: .environment
             case .emptyTextPath: .textPath
             case .invalidPath(let field): field
+            case .invalidColor: .color
             }
         }
     }
@@ -58,6 +61,8 @@ public struct AgentDraft: Sendable, Equatable {
     /// Not edited on the agents page yet; kept as they are in agents.json.
     public let model: String?
     public let family: String?
+    /// Channel color, `#RRGGBB`. Empty means the MASTER default (`AgentChannel.defaultOf`).
+    public var colorText: String
 
     public init(_ agent: AgentDefinition) {
         id = agent.id
@@ -65,6 +70,7 @@ public struct AgentDraft: Sendable, Equatable {
         model = agent.model
         family = agent.family
         name = agent.name
+        colorText = agent.color ?? ""
         executable = agent.executable
         argumentsText = agent.arguments.joined(separator: "\n")
         timeoutText = String(agent.timeoutSeconds)
@@ -118,6 +124,17 @@ public struct AgentDraft: Sendable, Equatable {
         }
     }
 
+    /// The typed color when it is a valid hex (kept as typed, so an untouched agent is not
+    /// modified), or nil for the default (also nil while the text is invalid).
+    public var color: String? {
+        AgentChannel.parseHex(colorText) == nil ? nil : colorText.trimmed
+    }
+
+    /// The color shown for this draft: the typed one, or the default of the agent.
+    public var channel: AgentChannel {
+        color.flatMap(AgentChannel.init(hexString:)) ?? AgentChannel.of(agentId: id, executable: executable, family: family)
+    }
+
     // MARK: Validation
 
     /// Empty when the draft can be saved.
@@ -129,6 +146,7 @@ public struct AgentDraft: Sendable, Equatable {
             problems.append(.missingPromptPlaceholder)
         }
         if timeoutSeconds == nil { problems.append(.invalidTimeout) }
+        if !colorText.trimmed.isEmpty, color == nil { problems.append(.invalidColor) }
 
         var keys = Set<String>()
         for (index, line) in environmentText.components(separatedBy: .newlines).enumerated() where !line.trimmed.isEmpty {
@@ -172,7 +190,7 @@ public struct AgentDraft: Sendable, Equatable {
         return AgentDefinition(
             id: id, name: name.trimmed, executable: executable.trimmed, arguments: arguments,
             output: output, timeoutSeconds: timeoutSeconds, environment: environment,
-            interactiveArguments: interactiveArguments, model: model, family: family
+            interactiveArguments: interactiveArguments, model: model, family: family, color: color
         )
     }
 

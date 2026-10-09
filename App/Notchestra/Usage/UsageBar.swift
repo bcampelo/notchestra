@@ -16,9 +16,10 @@ struct UsageBar: View {
     private var percent: Double { window.currentPercent(now: now) }
     private var isHigh: Bool { percent >= UsageSnapshot.warningPercent }
 
-    /// Explicit sRGB: the system orange and secondary lose their fill in the sidebar's vibrancy.
-    static let high = Color(.sRGB, red: 0.96, green: 0.56, blue: 0.16)
-    static let stale = Color(.sRGB, white: 0.55)
+    /// Theme tokens are explicit sRGB: the system orange and secondary lose their fill in the
+    /// sidebar's vibrancy.
+    static let high = Theme.accent
+    static let stale = Theme.idle
 
     private var fill: Color {
         if isStale { return Self.stale }
@@ -57,13 +58,6 @@ struct UsageBar: View {
     }
 }
 
-extension Color {
-    /// Channel color of an agent (`AgentChannel`).
-    init(agent: AgentDefinition) {
-        self.init(channel: AgentChannel.of(agentId: agent.id, executable: agent.executable))
-    }
-}
-
 /// One agent in the limits lists: name and the most used window, or why there is no data.
 /// `allWindows` lists every window (island); otherwise only the most used one (sidebar).
 struct UsageAgentRow: View {
@@ -77,7 +71,7 @@ struct UsageAgentRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Circle().fill(Color(agent: agent)).frame(width: 7, height: 7)
+                Circle().fill(Theme.channel(of: agent)).frame(width: 7, height: 7)
                     .accessibilityHidden(true)
                 Text(agent.name)
                     .font(.callout.weight(.medium))
@@ -98,7 +92,7 @@ struct UsageAgentRow: View {
             let windows = allWindows ? ordered(snapshot) : [snapshot.mostUsed(now: now)].compactMap { $0 }
             ForEach(windows) { window in
                 UsageBar(
-                    window: window, channel: Color(agent: agent), isStale: snapshot.isStale(now: now),
+                    window: window, channel: Theme.channel(of: agent), isStale: snapshot.isStale(now: now),
                     readAt: snapshot.readAt, now: now,
                     label: allWindows || snapshot.windows.count > 1 ? UsageText.shortName(window) : nil
                 )

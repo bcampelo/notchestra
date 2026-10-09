@@ -29,6 +29,7 @@ public enum AgentCatalogFile {
         for (key, value) in encoded { merged[key] = value }
         // Optional keys removed in the editor.
         if agent.environment == nil { merged.removeValue(forKey: "environment") }
+        if agent.color == nil { merged.removeValue(forKey: "color") }
         agents[index] = merged
         root["agents"] = agents
 

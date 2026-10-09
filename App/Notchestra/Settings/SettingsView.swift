@@ -94,7 +94,7 @@ private struct ShortcutField: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(
-                            model.isRecording ? Color.accentColor : Color(nsColor: .separatorColor),
+                            model.isRecording ? Theme.accent : Color(nsColor: .separatorColor),
                             lineWidth: model.isRecording ? 2 : 1
                         )
                 )
@@ -138,7 +138,7 @@ private struct ShortcutStatus: View {
         Label {
             Text(text).foregroundStyle(.primary)
         } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
         }
     }
 }

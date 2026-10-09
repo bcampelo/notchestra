@@ -31,6 +31,22 @@ struct AgentEditorPanel: View {
         )
     }
 
+    private var color: Binding<Color> {
+        Binding(
+            get: { Theme.channel(model.draft(for: agent).channel) },
+            set: { value in
+                guard let hex = NSColor(value).hexValue else { return }
+                setColor(AgentChannel(hex: hex).hexString)
+            }
+        )
+    }
+
+    private func setColor(_ text: String) {
+        var draft = model.draft(for: agent)
+        draft.colorText = text
+        model.update(draft)
+    }
+
     var body: some View {
         DetailPanel(title: "Configuração", systemImage: "slider.horizontal.3") {
             if model.isModified(agent) {
@@ -43,6 +59,9 @@ struct AgentEditorPanel: View {
                 FieldRow("Nome", problems: draft.problems(for: .name)) {
                     TextField("Nome", text: binding(\.name))
                         .textFieldStyle(.roundedBorder)
+                }
+                FieldRow("Cor", hint: colorHint, problems: draft.problems(for: .color)) {
+                    colorControls
                 }
                 FieldRow("Executável", hint: "Nome no PATH (como claude) ou caminho completo.", problems: draft.problems(for: .executable)) {
                     TextField("Executável", text: binding(\.executable))
@@ -104,6 +123,45 @@ struct AgentEditorPanel: View {
             Divider()
             footer
         }
+    }
+
+    /// The MASTER palette, a free picker, the hex and "Padrão".
+    private var colorControls: some View {
+        HStack(spacing: 10) {
+            ForEach(AgentChannel.defaults, id: \.hex) { channel in
+                let selected = draft.color != nil && draft.channel == channel
+                Button {
+                    setColor(channel.hexString)
+                } label: {
+                    LED(color: Theme.channel(channel), isOn: selected, size: 14)
+                        .overlay(Circle().fill(Theme.channel(channel)).opacity(selected ? 0 : 1))
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(selected ? Theme.textPrimary.opacity(0.6) : .clear, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .help("Usar \(channel.hexString)")
+                .accessibilityLabel("Cor \(channel.hexString)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            ColorPicker("Outra cor", selection: color, supportsOpacity: false)
+                .labelsHidden()
+                .help("Escolher outra cor")
+            TextField(AgentChannel.defaultOf(agent).hexString, text: binding(\.colorText))
+                .textFieldStyle(.roundedBorder)
+                .font(.system(.body, design: .monospaced))
+                .frame(width: 96)
+                .accessibilityLabel("Cor em hexadecimal")
+            Button("Padrão") { setColor("") }
+                .disabled(draft.colorText.isEmpty)
+                .help("Voltar para a cor padrão do agente")
+        }
+    }
+
+    private var colorHint: String {
+        let fallback = AgentChannel.defaultOf(agent).hexString
+        return draft.colorText.isEmpty
+            ? "Cor do canal no LED, no medidor e no rótulo do agente. Usando a padrão, \(fallback)."
+            : "Cor do canal no LED, no medidor e no rótulo do agente. Padrão é \(fallback)."
     }
 
     private var outputHint: String {

@@ -96,11 +96,11 @@ private extension View {
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
+                    .fill(isSelected ? Theme.accent.opacity(0.12) : Color.primary.opacity(0.04))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 0.5)
+                    .strokeBorder(isSelected ? Theme.accent.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 0.5)
             )
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }

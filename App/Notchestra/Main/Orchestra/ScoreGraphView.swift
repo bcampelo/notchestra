@@ -74,7 +74,7 @@ struct ScoreCardView: View {
     private var executor: String? { progress.executor ?? task.executor }
     private var reviewer: String? { progress.reviewer ?? task.reviewer }
     private var isActive: Bool { progress.status == .running || progress.status == .resolvingConflict }
-    private var channel: Color { executor.map { Color(agentId: $0, catalog: catalog) } ?? .accentColor }
+    private var channel: Color { executor.map { Color(agentId: $0, catalog: catalog) } ?? Theme.accent }
 
     var body: some View {
         Button(action: onOpen) {
@@ -112,11 +112,11 @@ struct ScoreCardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(colorScheme == .dark ? Color(white: 0.2) : Color.white)
+                    .fill(Theme.panel)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor : (isActive ? channel.opacity(0.85) : Color.primary.opacity(0.1)),
+                    .strokeBorder(isSelected ? Theme.accent : (isActive ? channel.opacity(0.85) : Theme.hairline),
                                   lineWidth: isSelected || isActive ? 1.5 : 0.5)
             )
             .shadow(color: .black.opacity(colorScheme == .dark ? 0.3 : 0.06), radius: 3, y: 1)
@@ -200,7 +200,7 @@ struct AgentLED: View {
 
     var body: some View {
         Circle()
-            .fill(isLit ? (isOn ? color : color.opacity(0.45)) : (colorScheme == .dark ? Color(white: 0.3) : Color(white: 0.8)))
+            .fill(isLit ? (isOn ? color : color.opacity(0.45)) : Theme.ledOff)
             .frame(width: size, height: size)
             .shadow(color: isOn ? color.opacity(0.75) : .clear, radius: 3)
             .accessibilityHidden(true)

@@ -403,6 +403,30 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 3.4: tokens and components of the MASTER (`scripts/snapshots.sh docs/screens/fase-3-4 "" fase-3-4`).
+    static var designScreens: [Screen] {
+        [
+            Screen(name: "01-galeria-componentes", size: ComponentGallery.size, playsLive: false, content: { _ in
+                AnyView(ComponentGallery().frame(width: ComponentGallery.size.width, height: ComponentGallery.size.height))
+            }) { _ in },
+            // Agents page: the channel color with the MASTER palette, the picker, the hex and Padrão.
+            Screen(name: "02-agentes-cor", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                showAgent("claude", in: model)
+                guard let agent = model.agents.selectedAgent else { return }
+                var draft = model.agents.draft(for: agent)
+                draft.colorText = "#D94FA8"
+                model.agents.update(draft)
+            },
+            Screen(name: "03-agentes-cor-invalida", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                showAgent("kiro", in: model)
+                guard let agent = model.agents.selectedAgent else { return }
+                var draft = model.agents.draft(for: agent)
+                draft.colorText = "roxo"
+                model.agents.update(draft)
+            },
+        ]
+    }
+
     /// A `ClaudeLimitsModel` over a settings.json in the demo folder (the real one is never touched).
     private static func limitsModel(root: URL, name: String, statusLine: String?) -> ClaudeLimitsModel {
         let dir = root.appendingPathComponent("claude-\(name)", isDirectory: true)
@@ -471,6 +495,7 @@ enum WindowSnapshots {
         case "fase-3-2": sessionScreens
         case "fase-3-3": limitsScreens(root: fixture.root)
         case "fase-4": orchestraScreens
+        case "fase-3-4": designScreens
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
