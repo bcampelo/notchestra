@@ -91,6 +91,12 @@ struct AgentEditorPanel: View {
                 }
                 FieldRow("Ambiente", hint: "Opcional. NOME=valor, um por linha.", problems: draft.problems(for: .environment)) {
                     CodeEditor(text: binding(\.environmentText), minHeight: 52, label: "Variáveis de ambiente")
+                    let missing = AgentEnvironmentSuggestion.missing(in: draft.environment)
+                    if !missing.isEmpty {
+                        EnvironmentSuggestionBox(entries: missing) {
+                            model.update(AgentEnvironmentSuggestion.applying(to: model.draft(for: agent)))
+                        }
+                    }
                 }
             }
 
@@ -197,6 +203,35 @@ private struct FieldRow<Control: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
         }
+    }
+}
+
+/// Variables the default agents.json has and this agent does not. "Adicionar" only changes the
+/// draft; the user's agents.json changes when they save.
+private struct EnvironmentSuggestionBox: View {
+    let entries: [AgentEnvironmentSuggestion.Entry]
+    let add: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "lightbulb")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Sugestão: \(entries.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
+                    .font(.system(.callout, design: .monospaced))
+                Text("Evita que testes Python deixem __pycache__/ no projeto. Sem isso, um revisor que roda os testes é reprovado por alterar arquivos e o executor commita os .pyc.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Adicionar", action: add)
+                .help("Adicionar ao ambiente. O agents.json só muda quando você salvar.")
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .accessibilityElement(children: .combine)
     }
 }
 

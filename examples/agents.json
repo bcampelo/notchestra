@@ -18,7 +18,10 @@
       },
       "timeoutSeconds": 1800,
       "family": "kiro",
-      "model": "auto"
+      "model": "auto",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "kiro-opus",
@@ -42,7 +45,10 @@
       },
       "timeoutSeconds": 1800,
       "family": "anthropic",
-      "model": "claude-opus-5"
+      "model": "claude-opus-5",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "kiro-sonnet",
@@ -66,7 +72,10 @@
       },
       "timeoutSeconds": 1800,
       "family": "anthropic",
-      "model": "claude-sonnet-5"
+      "model": "claude-sonnet-5",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "kiro-haiku",
@@ -90,7 +99,10 @@
       },
       "timeoutSeconds": 1800,
       "family": "anthropic",
-      "model": "claude-haiku-4.5"
+      "model": "claude-haiku-4.5",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "claude",
@@ -111,7 +123,10 @@
         "permissionDenialsPath": "permission_denials"
       },
       "timeoutSeconds": 900,
-      "family": "anthropic"
+      "family": "anthropic",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "claude-opus",
@@ -139,7 +154,10 @@
       "interactiveArguments": [
         "--model",
         "opus"
-      ]
+      ],
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "claude-sonnet",
@@ -167,7 +185,10 @@
       "interactiveArguments": [
         "--model",
         "sonnet"
-      ]
+      ],
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "claude-haiku",
@@ -195,7 +216,10 @@
       "interactiveArguments": [
         "--model",
         "haiku"
-      ]
+      ],
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "codex",
@@ -211,7 +235,10 @@
         "format": "text"
       },
       "timeoutSeconds": 900,
-      "family": "openai"
+      "family": "openai",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "gemini",
@@ -230,7 +257,10 @@
         "permissionDenialsPath": "denied_actions"
       },
       "timeoutSeconds": 900,
-      "family": "google"
+      "family": "google",
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "gemini-pro",
@@ -256,7 +286,10 @@
       "interactiveArguments": [
         "--model",
         "gemini-3.1-pro-high"
-      ]
+      ],
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     },
     {
       "id": "gemini-flash",
@@ -282,7 +315,10 @@
       "interactiveArguments": [
         "--model",
         "gemini-3.8-flash-medium"
-      ]
+      ],
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
     }
   ]
 }

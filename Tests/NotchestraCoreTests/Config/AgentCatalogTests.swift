@@ -11,7 +11,15 @@ import Testing
         #expect(claude.output == .json(textPath: "result", errorPath: "is_error", permissionDenialsPath: "permission_denials"))
         #expect(claude.arguments.contains("{prompt}"))
         #expect(try catalog.agent(id: "kiro").output == .text)
-        #expect(try catalog.agent(id: "kiro").environment == nil)
+        #expect(try catalog.agent(id: "kiro").environment == ["PYTHONDONTWRITEBYTECODE": "1"])
+    }
+
+    @Test func everyExampleAgentSkipsPythonBytecode() throws {
+        let catalog = try AgentCatalog.load(from: TestSupport.repoRoot.appendingPathComponent("examples/agents.json"))
+        for agent in catalog.agents {
+            #expect(agent.environment?["PYTHONDONTWRITEBYTECODE"] == "1", "\(agent.id)")
+            #expect(AgentEnvironmentSuggestion.missing(in: agent.environment).isEmpty, "\(agent.id)")
+        }
     }
 
     @Test func exampleHasModelVariants() throws {
