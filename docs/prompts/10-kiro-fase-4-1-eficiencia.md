@@ -23,6 +23,7 @@ Passos 8 a 10 do `scripts/autopilot-noite.sh`, depois dos passos 1 a 7 do prompt
 - Motivo em texto curto e humano, por exemplo "Sonnet. Dá conta de complexidade 2 e custa 5x menos que Opus." ou "Haiku descartado. Aprovou 2 de 5 em código nível 2."
 - `routing.json` continua valendo como lista de permissão e ordem de preferência. O perfil decide entre os permitidos.
 - Testes cobrindo filtro por nível, escolha por custo, desempate, rebaixamento pelo histórico e o revisor.
+- Robustez da revisão. Hoje um revisor que só roda o build pode reescrever um arquivo de lock (como o Package.resolved) e a revisão inteira falha, mesmo aprovada. A lista de caminhos ignorados (`ignoredPaths`) passa a aceitar arquivos, não só pastas, e o padrão inclui `Package.resolved`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` e `Podfile.lock`. Mudança do revisor só em caminho ignorado não reprova a revisão; aparece como aviso. Testes com o fake-reviewer.sh.
 
 ## Passo 9 · Custo estimado e real
 

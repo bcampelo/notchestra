@@ -28,3 +28,6 @@ App/build/
 
 # Configuração local do Kiro CLI
 .kiro/settings/
+
+# Reescrito pelo swift e pelo xcodebuild a cada build. A versão já está fixa (exact) no Package.swift.
+Package.resolved
