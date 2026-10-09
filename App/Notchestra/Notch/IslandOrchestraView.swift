@@ -86,16 +86,19 @@ struct IslandOrchestraView: View {
             HStack(spacing: 8) {
                 Image(systemName: "music.quarternote.3")
                     .foregroundStyle(.secondary)
-                Text(state.islandLine(agentName: name))
+                // One line: "Orquestra 4/7" always shows; the agents are truncated (the rows below
+                // list every running task).
+                headline(state)
                     .font(.headline)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .accessibilityLabel(state.islandLine(agentName: name))
                 Spacer(minLength: 0)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(Formatters.elapsed(state.elapsed(now: context.date)))
                         .font(.callout)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
             }
             GeometryReader { proxy in
@@ -123,6 +126,23 @@ struct IslandOrchestraView: View {
             }
         }
         .opensOrchestraOnClick(viewModel)
+    }
+
+    @ViewBuilder
+    private func headline(_ state: OrchestraState) -> some View {
+        let agents = state.phase == .running ? state.islandAgents(agentName: name) : ""
+        if agents.isEmpty {
+            Text(state.islandLine(agentName: name))
+                .truncationMode(.tail)
+        } else {
+            HStack(spacing: 0) {
+                Text(state.islandHeadline)
+                    .fixedSize()
+                Text(" · \(agents)")
+                    .truncationMode(.tail)
+                    .help(agents)
+            }
+        }
     }
 
     // MARK: Result

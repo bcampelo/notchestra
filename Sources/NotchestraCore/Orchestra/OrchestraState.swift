@@ -291,7 +291,7 @@ public struct OrchestraState: Sendable, Equatable {
 
     // MARK: Island
 
-    /// One line for the island: "Orquestra 4/7 · Kiro T3 · Claude T5" while tasks run, the phase
+    /// One line for the island: "Orquestra 4/7 · Kiro T3 · Claude revisando T5" while tasks run, the phase
     /// otherwise. `agentName` gives display names.
     public func islandLine(agentName: (String) -> String) -> String {
         switch phase {
@@ -300,15 +300,36 @@ public struct OrchestraState: Sendable, Equatable {
         case .reviewing: return "Orquestra \(progress.done)/\(progress.total) · revisão final"
         case .finished: return "Orquestra \(progress.done)/\(progress.total)"
         case .running:
-            var parts = ["Orquestra \(progress.done)/\(progress.total)"]
-            for task in runningTasks {
-                let item = progress(of: task.id)
-                guard let agent = item.activeAgent ?? item.executor else { continue }
-                parts.append("\(agentName(agent)) \(task.id.uppercased())")
-            }
-            if isPaused { parts.append("pausada") }
-            return parts.joined(separator: " · ")
+            let agents = islandAgents(agentName: agentName)
+            return agents.isEmpty ? islandHeadline : "\(islandHeadline) · \(agents)"
         }
+    }
+
+    /// "Orquestra 4/7": the part of `islandLine` that is never truncated while tasks run.
+    public var islandHeadline: String {
+        "Orquestra \(progress.done)/\(progress.total)"
+    }
+
+    /// "Kiro · Opus T3 · Claude · Sonnet revisando T4": who works on each running task, and
+    /// "pausada". The part of `islandLine` that may be truncated.
+    public func islandAgents(agentName: (String) -> String) -> String {
+        var parts = runningTasks.compactMap { workingLabel(for: $0.id, agentName: agentName) }
+        if isPaused { parts.append("pausada") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Who works on the task now: "Kiro · Opus T3" for the executor (or the task's executor
+    /// between agents), "Claude · Sonnet revisando T4" for the reviewer. Nil without an agent.
+    public func workingLabel(for taskId: String, agentName: (String) -> String) -> String? {
+        let item = progress(of: taskId)
+        let id = taskId.uppercased()
+        if let agent = item.activeAgent, item.activeRole == .reviewer {
+            return "\(agentName(agent)) revisando \(id)"
+        }
+        guard let agent = item.activeAgent ?? item.executor ?? score?.tasks.first(where: { $0.id == taskId })?.executor else {
+            return nil
+        }
+        return "\(agentName(agent)) \(id)"
     }
 
     /// Title of the oldest open decision: "Plano pronto · 7 tarefas", "T2 precisa de decisão",

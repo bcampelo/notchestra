@@ -93,7 +93,14 @@ import Testing
             $0.apply(.taskRun(taskId: "t2", event: .agentStarted(agentId: "claude", role: .reviewer)))
         }
         let names = ["kiro": "Kiro", "claude": "Claude", "gemini": "Gemini"]
-        #expect(running.islandLine { names[$0] ?? $0 } == "Orquestra 0/3 · Kiro T1 · Claude T2")
+        #expect(running.islandLine { names[$0] ?? $0 } == "Orquestra 0/3 · Kiro T1 · Claude revisando T2")
+        #expect(running.islandHeadline == "Orquestra 0/3")
+        #expect(running.islandAgents { names[$0] ?? $0 } == "Kiro T1 · Claude revisando T2")
+        #expect(running.workingLabel(for: "t1") { names[$0] ?? $0 } == "Kiro T1")
+        // Back to the executor between agents: the reviewer finished, the next round has not started.
+        var between = running
+        between.apply(.taskRun(taskId: "t2", event: .agentFinished(agentId: "claude", exitCode: 0, duration: .seconds(1))))
+        #expect(between.workingLabel(for: "t2") { names[$0] ?? $0 } == "Gemini T2")
         #expect(IslandMode.resolve(runMode: .expanded, orchestra: running, isHovering: true, orchestraResultDismissed: false) == .expanded)
         #expect(IslandMode.resolve(runMode: .hidden, orchestra: running, isHovering: false, orchestraResultDismissed: false) == .orchestraCompact)
         #expect(IslandMode.resolve(runMode: .limits, orchestra: running, isHovering: true, orchestraResultDismissed: false) == .orchestraExpanded)
