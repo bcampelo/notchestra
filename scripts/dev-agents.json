@@ -4,19 +4,30 @@
       "id": "kiro",
       "name": "Kiro",
       "executable": "kiro-cli",
-      "arguments": ["chat", "--no-interactive", "--trust-all-tools", "{prompt}"],
-      "output": { "format": "text" },
-      "timeoutSeconds": 5400
+      "arguments": [
+        "chat",
+        "--no-interactive",
+        "--trust-all-tools",
+        "{prompt}"
+      ],
+      "output": {
+        "format": "text"
+      },
+      "timeoutSeconds": 7200
     },
     {
       "id": "claude",
       "name": "Claude Code",
       "executable": "claude",
       "arguments": [
-        "-p", "{prompt}",
-        "--output-format", "json",
+        "-p",
+        "{prompt}",
+        "--output-format",
+        "json",
         "--allowedTools",
-        "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(scripts/test.sh:*),Bash(./scripts/test.sh:*),Bash(scripts/build-app.sh:*),Bash(./scripts/build-app.sh:*),Bash(swift build:*),Bash(ls:*)"
+        "Read,Grep,Glob,Bash",
+        "--disallowedTools",
+        "Edit,Write,NotebookEdit"
       ],
       "output": {
         "format": "json",
@@ -24,7 +35,7 @@
         "errorPath": "is_error",
         "permissionDenialsPath": "permission_denials"
       },
-      "timeoutSeconds": 2400
+      "timeoutSeconds": 3600
     }
   ]
 }

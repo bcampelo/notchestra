@@ -544,3 +544,19 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir a lista. Depois, Fase 3.4 (identidade visual).
+
+---
+
+## 2026-10-08 · Plano da madrugada (Claude)
+
+**Achado**
+- O prompt 08 tinha 11 passos. A Fase 4 entregou partitura e aprovação, mas não a saída ao vivo (stream-json, `role` e `why`) nem o Palco. Sem stream-json, o Claude e o agy não mostram nada enquanto trabalham.
+
+**Plano**
+- `docs/prompts/09-kiro-palco-e-fase-3-4.md` com 7 passos. 1 e 2 fecham a Fase 4 (saída ao vivo e Palco). 3 a 7 são a Fase 3.4 (tokens e componentes, janela principal, orquestra, mascote e ilha, movimento).
+- `scripts/autopilot-noite.sh` roda os passos em sequência com o Kiro executando e o Claude revisando, até 3 rodadas, e para no primeiro passo não aprovado. Log em `~/Projetos/autopilot-noite-*.log`.
+- `scripts/dev-agents.json`. Claude revisor com os argumentos do ADR 0008 e 60 min de limite. Kiro com 120 min.
+- `.kiro/settings/` no `.gitignore`.
+
+**Próximo passo**
+- Breno conferir o log e o branch final de manhã. Depois, testes na tela de cada passo aprovado e merge no main.

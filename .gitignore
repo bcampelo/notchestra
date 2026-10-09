@@ -25,3 +25,6 @@ App/build/
 
 # Criado pelo claude-flow quando o Claude Code roda nesta pasta
 .claude-flow/
+
+# Configuração local do Kiro CLI
+.kiro/settings/
