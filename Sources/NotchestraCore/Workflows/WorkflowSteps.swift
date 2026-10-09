@@ -49,7 +49,7 @@ struct WorkflowSteps: Sendable {
             case .changedFiles(let detail): return .failed(detail)
             }
             try store?.write(run.text, runId: runId, round: round, file: "\(prefix)-output.txt")
-            if case .json = reviewer.output, let raw = run.raw {
+            if reviewer.output.isStructured, let raw = run.raw {
                 try store?.write(raw, runId: runId, round: round, file: "\(prefix)-raw-output.txt")
             }
             if let detail = run.failureDetail("Reviewer '\(reviewer.id)'", round: round) {
@@ -108,25 +108,24 @@ struct WorkflowSteps: Sendable {
 
     /// Runs an agent and emits its events. Cancellation propagates; other runner errors become failures.
     ///
-    /// For JSON agents the raw stdout is not useful live (usually one huge line at the end), so their
-    /// stdout lines are held back and the extracted text is emitted, line by line, when the agent finishes.
-    /// stderr is always emitted live.
+    /// What is shown follows `AgentOutputFormatter`: text agents live, JSON agents their extracted text
+    /// when they finish, stream-json agents one display line per event, live. stderr is always live.
     func runAgent(
         _ agent: AgentDefinition, role: AgentRole, round: Int, prompt: String, directory: URL
     ) async throws -> AgentRun {
         try sink.emit(.agentStarted(agentId: agent.id, role: role))
         let sink = sink
-        let isJSON = if case .json = agent.output { true } else { false }
+        let formatter = AgentOutputFormatter(spec: agent.output, workingDirectory: directory)
+        let emit: @Sendable ([AgentDisplayLine]) throws -> Void = { lines in
+            for line in lines {
+                try sink.emit(.agentOutput(agentId: agent.id, line: line.text, stream: line.stream, kind: line.kind))
+            }
+        }
         do {
             let result = try await runner.run(agent, prompt: prompt, workingDirectory: directory) { line in
-                if isJSON && line.stream == .stdout { return }
-                try? sink.emit(.agentOutput(agentId: agent.id, line: line.text, stream: line.stream))
+                try? emit(formatter.live(line))
             }
-            if isJSON {
-                for line in result.text.split(separator: "\n", omittingEmptySubsequences: false) {
-                    try sink.emit(.agentOutput(agentId: agent.id, line: String(line)))
-                }
-            }
+            try emit(formatter.finish(text: result.text))
             if !result.permissionDenials.isEmpty {
                 try sink.emit(.warning(.permissionDenied(
                     agentId: agent.id, role: role, round: round, denials: result.permissionDenials
@@ -139,6 +138,8 @@ struct WorkflowSteps: Sendable {
             }
             return AgentRun(text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage)
         } catch let error as AgentRunnerError {
+            // A stream cut by a timeout can still hold the start of a line.
+            if case .streamJSON = agent.output { try? emit(formatter.finish(text: "")) }
             let partial: String
             let failure: String
             switch error {

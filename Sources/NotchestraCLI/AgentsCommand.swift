@@ -26,6 +26,7 @@ struct AgentsCommand: AsyncParsableCommand {
                 let output: String = switch agent.output {
                 case .text: "text"
                 case .json(let textPath, _, _): "json(\(textPath))"
+                case .streamJSON(let textPath, _, _): "stream-json(\(textPath))"
                 }
                 return [agent.id, agent.name, output, "\(agent.timeoutSeconds) s", status]
             }

@@ -47,25 +47,28 @@ enum DemoOrchestra {
             request: "Adicionar carrinho de compras com cupom de desconto: modelo, API, tela, testes e documentação.",
             summary: "Modelo primeiro; API e tela em paralelo depois dele; cupom e docs sobre a API; testes de ponta a ponta no fim.",
             tasks: [
-                task("t1", "Modelo de dados do carrinho", .code, 2, files: ["src/cart/model.ts"]),
-                task("t2", "Endpoint POST /cart/items", .code, 2, deps: ["t1"], files: ["src/api/cart.ts"]),
-                task("t3", "Tela do carrinho", .ui, 3, deps: ["t1"], files: ["src/pages/cart.tsx"]),
-                task("t4", "Testes do endpoint", .tests, 2, suggested: "gemini-pro", deps: ["t2"], files: ["test/api/cart.test.ts"]),
-                task("t5", "Cupom de desconto", .code, 2, deps: ["t2"], files: ["src/cart/coupon.ts"]),
-                task("t6", "Documentação da API", .docs, 1, deps: ["t2"], files: ["docs/api.md"]),
-                task("t7", "Testes de ponta a ponta", .tests, 3, deps: ["t3", "t4"], files: ["e2e/cart.spec.ts"]),
+                task("t1", "Modelo de dados do carrinho", .code, 2, role: "Modelo", files: ["src/cart/model.ts"]),
+                task("t2", "Endpoint POST /cart/items", .code, 2, role: "API", deps: ["t1"], files: ["src/api/cart.ts"]),
+                task("t3", "Tela do carrinho", .ui, 3, role: "UI", deps: ["t1"], files: ["src/pages/cart.tsx"]),
+                task("t4", "Testes do endpoint", .tests, 2, role: "Testes", suggested: "gemini-pro",
+                     why: "Testes de API repetitivos, e o Gemini · Pro escreve rápido sem gastar a cota do Claude.",
+                     deps: ["t2"], files: ["test/api/cart.test.ts"]),
+                task("t5", "Cupom de desconto", .code, 2, role: "Cupom", deps: ["t2"], files: ["src/cart/coupon.ts"]),
+                task("t6", "Documentação da API", .docs, 1, role: "Docs", deps: ["t2"], files: ["docs/api.md"]),
+                task("t7", "Testes de ponta a ponta", .tests, 3, role: "E2E", deps: ["t3", "t4"], files: ["e2e/cart.spec.ts"]),
             ]
         ))
     }
 
     /// A task as the maestro writes it; `router.route` picks the agents and the reason.
     private static func task(
-        _ id: String, _ title: String, _ kind: TaskKind, _ complexity: Int, suggested: String? = nil,
-        deps: [String] = [], files: [String] = []
+        _ id: String, _ title: String, _ kind: TaskKind, _ complexity: Int, role: String? = nil,
+        suggested: String? = nil, why: String? = nil, deps: [String] = [], files: [String] = []
     ) -> ScoreTask {
         ScoreTask(
             id: id, title: title, description: "", criteria: ["Os testes passam", "Segue o padrão do projeto"],
-            dependsOn: deps, kind: kind, complexity: complexity, files: files, suggestedAgent: suggested
+            dependsOn: deps, kind: kind, complexity: complexity, files: files, suggestedAgent: suggested,
+            role: role, why: why
         )
     }
 
@@ -155,9 +158,9 @@ enum DemoOrchestra {
             request: "Criar calc.py com add e subtract, testes unittest e uma seção Usage no README.",
             summary: "Módulo e docs em paralelo; testes depois do módulo.",
             tasks: [
-                task("t1", "Criar calc.py com add e subtract", .code, 1, files: ["calc.py"]),
-                task("t2", "Testes unittest em test_calc.py", .tests, 1, deps: ["t1"], files: ["test_calc.py"]),
-                task("t3", "Seção Usage no README", .docs, 1, files: ["README.md"]),
+                task("t1", "Criar calc.py com add e subtract", .code, 1, role: "Módulo", files: ["calc.py"]),
+                task("t2", "Testes unittest em test_calc.py", .tests, 1, role: "Testes", deps: ["t1"], files: ["test_calc.py"]),
+                task("t3", "Seção Usage no README", .docs, 1, role: "Docs", files: ["README.md"]),
             ]
         ))
         var b = Builder(start: now.addingTimeInterval(-26 * 3600))
@@ -175,10 +178,10 @@ enum DemoOrchestra {
         let score = router.route(Score(
             request: "Trocar o login por senha por login com link mágico por e-mail.",
             tasks: [
-                task("t1", "Tabela de tokens de login", .code, 2),
-                task("t2", "Envio do e-mail com o link", .code, 3, deps: ["t1"]),
-                task("t3", "Tela \"Confira seu e-mail\"", .ui, 1),
-                task("t4", "Remover o formulário de senha", .refactor, 2, deps: ["t2", "t3"]),
+                task("t1", "Tabela de tokens de login", .code, 2, role: "Banco"),
+                task("t2", "Envio do e-mail com o link", .code, 3, role: "E-mail", deps: ["t1"]),
+                task("t3", "Tela \"Confira seu e-mail\"", .ui, 1, role: "UI"),
+                task("t4", "Remover o formulário de senha", .refactor, 2, role: "Limpeza", deps: ["t2", "t3"]),
             ]
         ))
         var b = Builder(start: now.addingTimeInterval(-2 * 3600))
@@ -205,7 +208,9 @@ enum DemoOrchestra {
         // The maestro suggested agents for two tasks: one the policy accepts, one it does not.
         var plan = cartScore()
         plan.tasks[0].suggestedAgent = "kiro-sonnet"
+        plan.tasks[0].why = "Modelo pequeno num arquivo só; o Kiro · Sonnet segue o padrão do projeto."
         plan.tasks[2].suggestedAgent = "claude-opus"
+        plan.tasks[2].why = "Tela com estado e acessibilidade, pede o modelo mais forte."
         for index in plan.tasks.indices { plan.tasks[index].routing = nil }
         let score = router.route(plan)
         var b = Builder(start: now.addingTimeInterval(-95))

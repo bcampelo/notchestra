@@ -560,3 +560,34 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 **Próximo passo**
 - Breno conferir o log e o branch final de manhã. Depois, testes na tela de cada passo aprovado e merge no main.
+
+---
+
+## 2026-10-09 · Prompt 09, passo 1: saída ao vivo (Kiro)
+
+**Feito** (`scripts/test.sh` com 500 testes e `scripts/build-app.sh` verdes)
+- `OutputSpec.streamJSON` (`"format": "stream-json"`). `StreamJSONParser` transforma cada evento em linha tipada (`AgentDisplayLine`: texto, ferramenta, comando, erro): `✎ Edit caminho`, `• Read caminho`, `$ swift test`, `✗ …` para `tool_result` com `is_error` e `result` com erro. Linha que não é JSON vira texto. Resultado, `is_error` e `permission_denials` saem do último evento `result`; sem `result`, o texto mostrado vira a resposta.
+- `AgentOutputFormatter` usado pelo review-loop, review-once e maestro. `RunEvent.agentOutput` ganhou `kind` (gravado só quando não é texto). O stdout cru continua em `*-raw-output.txt`.
+- Terminal do detalhe: linhas formatadas, símbolo da ferramenta na cor do canal, `$` em cinza, erro em vermelho.
+- `examples/agents.json`: as quatro entradas Claude com `--output-format stream-json --verbose` (argumentos do ADR 0008 mantidos) e as três do agy em `stream-json` (`result.response`, `result.denied_actions`). Formato conferido com `--help` e uma chamada real curta de cada (`docs/decisoes/0009`).
+- `role` e `why` opcionais no `ScoreTask` e no prompt do maestro. `role` nos cartões da partitura ("T4 · TESTES"), `why` no modo aprovação ("Maestro: …") acima do motivo do roteador.
+- Página Agentes: opção "Stream JSON" na saída.
+- `Tests/Fixtures/fake-stream-json.sh` e `Tests/Fixtures/stream-json/*.jsonl` (Claude, Claude com erro, Claude sem `result` e cortado, agy). Testes do parser com evento quebrado, sem `result` e com `is_error`, e do review-loop com o agente falso.
+- Snapshots em `docs/screens/fase-4/` regenerados, mais `17-terminal-stream-json-*` (claro e escuro).
+
+**Decisões**
+- agy também em stream-json: aceita o formato (agy 1.3.2), com eventos `event`/`step_update` em vez de `type`. O parser reconhece os dois pelas chaves, sem código por fornecedor.
+- Edição só para ferramentas de arquivo (`Edit`, `Write`, `write_to_file`…). As outras usam `•`.
+
+**Não verificado**
+- Não abri o app. A saída ao vivo de um Claude ou agy real só foi vista pela CLI (chamadas curtas), não no terminal do app.
+- Codex e Kiro continuam em texto, sem mudança.
+
+**O que o Breno precisa conferir na tela**
+1. Copie as entradas `claude*` e `gemini*` de `examples/agents.json` para o seu agents.json (o seu não foi alterado). Página Agentes > Claude Code mostra a saída "Stream JSON" e o Testar passa.
+2. Rode uma execução com Claude revisando: na aba "claude · revisor", as linhas aparecem enquanto ele trabalha (`$ git diff …` em cinza, `• Read …` com o ponto laranja, falhas em vermelho), nunca JSON cru. O veredito e os avisos de "comandos negados" continuam iguais.
+3. O mesmo com Gemini revisando (agy).
+4. Nova orquestra: os cartões da partitura mostram "T2 · API" quando o maestro escreve `role`, e o modo aprovação mostra "Maestro: …" antes de "Roteador: …".
+
+**Próximo passo**
+- Passo 2 do prompt 09 (Palco).

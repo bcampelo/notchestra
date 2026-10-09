@@ -29,6 +29,8 @@ final class TerminalController {
     @ObservationIgnored private var isRevealing = false
     @ObservationIgnored private var content: (key: String, total: Int, lines: (Int) -> [TerminalLine])?
     @ObservationIgnored private var copyReset: Task<Void, Never>?
+    /// Channel color of the agent of the tab, for the symbol of its tool lines.
+    @ObservationIgnored private var channel: NSColor?
 
     #if DEBUG
     /// Snapshots: start scrolled to the top, as if the user had scrolled up.
@@ -38,8 +40,11 @@ final class TerminalController {
     // MARK: Content
 
     /// New content for the view. `lines(from)` gives the lines from an offset to the end.
-    func show(key: String, total: Int, followsOutput: Bool = true, lines: @escaping (Int) -> [TerminalLine]) {
+    func show(
+        key: String, total: Int, followsOutput: Bool = true, channel: NSColor? = nil, lines: @escaping (Int) -> [TerminalLine]
+    ) {
         if self.followsOutput != followsOutput { self.followsOutput = followsOutput }
+        self.channel = channel
         content = (key, total, lines)
         sync()
     }
@@ -217,7 +222,14 @@ final class TerminalController {
         for line in lines {
             let text = line.text + "\n"
             lineLengths.append((text as NSString).length)
-            result.append(NSAttributedString(string: text, attributes: TerminalStyle.attributes(for: line.kind)))
+            let attributed = NSMutableAttributedString(string: text, attributes: TerminalStyle.attributes(for: line.kind))
+            // "✎ Edit a.swift", "$ swift test": the symbol and its space take the symbol color.
+            if let color = TerminalStyle.symbolColor(for: line.kind, channel: channel),
+               let space = line.text.firstIndex(of: " ") {
+                let length = (String(line.text[..<space]) as NSString).length
+                attributed.addAttribute(.foregroundColor, value: color, range: NSRange(location: 0, length: length))
+            }
+            result.append(attributed)
         }
         return result
     }

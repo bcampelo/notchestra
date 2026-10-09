@@ -7,6 +7,7 @@ import Foundation
 public struct AgentDraft: Sendable, Equatable {
     public enum OutputFormat: String, Sendable, CaseIterable {
         case text, json
+        case streamJSON = "stream-json"
     }
 
     public enum Field: Sendable, Hashable, CaseIterable {
@@ -75,8 +76,8 @@ public struct AgentDraft: Sendable, Equatable {
             textPath = ""
             errorPath = ""
             permissionDenialsPath = ""
-        case .json(let text, let error, let denied):
-            outputFormat = .json
+        case .json(let text, let error, let denied), .streamJSON(let text, let error, let denied):
+            if case .json = agent.output { outputFormat = .json } else { outputFormat = .streamJSON }
             textPath = text
             errorPath = error ?? ""
             permissionDenialsPath = denied ?? ""
@@ -113,6 +114,7 @@ public struct AgentDraft: Sendable, Equatable {
         switch outputFormat {
         case .text: .text
         case .json: .json(textPath: textPath.trimmed, errorPath: errorPath.trimmed.nilIfEmpty, permissionDenialsPath: permissionDenialsPath.trimmed.nilIfEmpty)
+        case .streamJSON: .streamJSON(textPath: textPath.trimmed, errorPath: errorPath.trimmed.nilIfEmpty, permissionDenialsPath: permissionDenialsPath.trimmed.nilIfEmpty)
         }
     }
 
@@ -142,7 +144,7 @@ public struct AgentDraft: Sendable, Equatable {
             }
         }
 
-        if outputFormat == .json {
+        if outputFormat != .text {
             if textPath.trimmed.isEmpty {
                 problems.append(.emptyTextPath)
             } else if !Self.isValidPath(textPath.trimmed) {

@@ -69,13 +69,14 @@ struct AgentEditorPanel: View {
                     Picker("Saída", selection: format) {
                         Text("Texto").tag(AgentDraft.OutputFormat.text)
                         Text("JSON").tag(AgentDraft.OutputFormat.json)
+                        Text("Stream JSON").tag(AgentDraft.OutputFormat.streamJSON)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .fixedSize()
                 }
-                if draft.outputFormat == .json {
-                    FieldRow("Texto em", hint: "Chave com a resposta. Ex.: result.", problems: draft.problems(for: .textPath)) {
+                if draft.outputFormat != .text {
+                    FieldRow("Texto em", hint: draft.outputFormat == .streamJSON ? "Chave com a resposta no evento result. Ex.: result." : "Chave com a resposta. Ex.: result.", problems: draft.problems(for: .textPath)) {
                         pathField(\.textPath, placeholder: "result")
                     }
                     FieldRow("Erro em", hint: "Opcional. Chave que vale true quando a CLI falhou. Ex.: is_error.", problems: draft.problems(for: .errorPath)) {
@@ -106,9 +107,11 @@ struct AgentEditorPanel: View {
     }
 
     private var outputHint: String {
-        draft.outputFormat == .json
-            ? "A CLI imprime JSON e o texto da resposta fica numa chave."
-            : "O texto que a CLI imprime é a resposta."
+        switch draft.outputFormat {
+        case .json: "A CLI imprime JSON e o texto da resposta fica numa chave."
+        case .streamJSON: "A CLI imprime um evento JSON por linha. O terminal mostra o que o agente faz enquanto trabalha, e a resposta sai do último evento result."
+        case .text: "O texto que a CLI imprime é a resposta."
+        }
     }
 
     private func pathField(_ keyPath: WritableKeyPath<AgentDraft, String>, placeholder: String) -> some View {

@@ -133,7 +133,7 @@ private final class Execution: Sendable {
             try store?.write(executorPrompt, runId: runId, round: round, file: "executor-prompt.md")
             let executorRun = try await steps.runAgent(executor, role: .executor, round: round, prompt: executorPrompt, directory: directory)
             try store?.write(executorRun.text, runId: runId, round: round, file: "executor-output.txt")
-            if case .json = executor.output, let raw = executorRun.raw {
+            if executor.output.isStructured, let raw = executorRun.raw {
                 try store?.write(raw, runId: runId, round: round, file: "executor-raw-output.txt")
             }
             if let detail = executorRun.failureDetail("Executor '\(executor.id)'", round: round) {

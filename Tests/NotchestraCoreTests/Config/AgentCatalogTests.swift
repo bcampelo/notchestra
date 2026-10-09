@@ -8,10 +8,31 @@ import Testing
         #expect(catalog.agents.first?.id == "kiro")
         for id in ["claude", "codex", "gemini"] { #expect((try? catalog.agent(id: id)) != nil) }
         let claude = try catalog.agent(id: "claude")
-        #expect(claude.output == .json(textPath: "result", errorPath: "is_error", permissionDenialsPath: "permission_denials"))
+        #expect(claude.output == .streamJSON(textPath: "result", errorPath: "is_error", permissionDenialsPath: "permission_denials"))
         #expect(claude.arguments.contains("{prompt}"))
         #expect(try catalog.agent(id: "kiro").output == .text)
         #expect(try catalog.agent(id: "kiro").environment == ["PYTHONDONTWRITEBYTECODE": "1"])
+    }
+
+    /// Live output (docs/ORQUESTRA.md, "Saída ao vivo"): Claude and agy stream events; the Claude
+    /// entries keep the tool rules of docs/decisoes/0008.
+    @Test func claudeAndAgyExamplesStreamJSON() throws {
+        let catalog = try AgentCatalog.load(from: TestSupport.repoRoot.appendingPathComponent("examples/agents.json"))
+        for agent in catalog.agents where agent.executable == "claude" {
+            let args = agent.arguments
+            let format = try #require(args.firstIndex(of: "--output-format"), "\(agent.id)")
+            #expect(args[format + 1] == "stream-json", "\(agent.id)")
+            #expect(args.contains("--verbose"), "\(agent.id): -p with stream-json needs --verbose")
+            #expect(args.firstIndex(of: "--allowedTools").map { args[$0 + 1] } == "Read,Grep,Glob,Bash", "\(agent.id)")
+            #expect(args.firstIndex(of: "--disallowedTools").map { args[$0 + 1] } == "Edit,Write,NotebookEdit", "\(agent.id)")
+            #expect(agent.output == .streamJSON(textPath: "result", errorPath: "is_error", permissionDenialsPath: "permission_denials"))
+        }
+        for agent in catalog.agents where agent.executable == "agy" {
+            let format = try #require(agent.arguments.firstIndex(of: "--output-format"), "\(agent.id)")
+            #expect(agent.arguments[format + 1] == "stream-json", "\(agent.id)")
+            #expect(agent.arguments.contains("--dangerously-skip-permissions"), "\(agent.id)")
+            #expect(agent.output == .streamJSON(textPath: "result.response", permissionDenialsPath: "result.denied_actions"))
+        }
     }
 
     @Test func everyExampleAgentSkipsPythonBytecode() throws {

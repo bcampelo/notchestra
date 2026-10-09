@@ -94,6 +94,37 @@ import Testing
         }
     }
 
+    @Test func roleAndWhyAreOptionalAndTrimmed() throws {
+        let text = """
+        <<<NOTCHESTRA_SCORE
+        {"tasks": [
+          {"id": "t1", "title": "One", "role": " Testes ", "agent": "claude-sonnet", "why": "  Sonnet escreve\\n testes rápido. "},
+          {"id": "t2", "title": "Two", "role": "  ", "why": ""},
+          {"id": "t3", "title": "Three"}
+        ]}
+        NOTCHESTRA_SCORE>>>
+        """
+        let score = try ScoreParser.parse(text, request: "r")
+        #expect(score.tasks[0].role == "Testes")
+        #expect(score.tasks[0].why == "Sonnet escreve testes rápido.")
+        #expect(score.tasks[0].label == "T1 · TESTES")
+        #expect(score.tasks[1].role == nil, "blank counts as missing")
+        #expect(score.tasks[1].why == nil)
+        #expect(score.tasks[2].label == "T3")
+        // Kept on disk with the rest of the plan; missing ones stay out of the JSON.
+        let data = try JSONEncoder().encode(score)
+        #expect(try JSONDecoder().decode(Score.self, from: data) == score)
+        let json = String(decoding: try JSONEncoder().encode(score.tasks[2]), as: UTF8.self)
+        #expect(!json.contains("role") && !json.contains("why"))
+    }
+
+    @Test func maestroPromptAsksForRoleAndWhy() {
+        let prompt = MaestroPrompts.plan(request: "r", workingDirectory: "/p", context: ProjectContext(files: [], omittedFiles: 0, documents: []), agents: [])
+        #expect(prompt.contains(#""role": "optional short label""#))
+        #expect(prompt.contains(#""why": "optional, one sentence""#))
+        #expect(prompt.contains("role and why in the language of the request"))
+    }
+
     @Test func scoreRoundTripsWithRouterFields() throws {
         var score = Score(request: "r", summary: "s", tasks: [ScoreTask(id: "t1", title: "a", suggestedAgent: "kiro")])
         score.tasks[0].executor = "kiro"

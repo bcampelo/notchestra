@@ -58,7 +58,7 @@ public enum TerminalContent {
                 continue
             }
             var lines = [TerminalLine(.header, header(of: segment))]
-            lines += segment.lines.map { TerminalLine($0.stream == .stderr ? .stderr : .stdout, $0.text) }
+            lines += segment.lines.map { TerminalLine(kind(of: $0), $0.text) }
             if let code = segment.exitCode, code != 0 { lines.append(TerminalLine(.failure, "Saiu com código \(code)")) }
             result += lines.dropFirst(skip)
             skip = 0
@@ -98,6 +98,17 @@ public enum TerminalContent {
     static func segments(of tab: TerminalTab, in transcript: RunTranscript, round: Int?) -> [RunTranscript.Segment] {
         guard case .agent(let agentId, let role) = tab else { return [] }
         return transcript.segments(round: round).filter { $0.agentId == agentId && $0.role == role }
+    }
+
+    /// stderr stays stderr; stdout follows the display kind of the line.
+    static func kind(of line: RunTranscript.Line) -> TerminalLine.Kind {
+        if line.stream == .stderr { return .stderr }
+        switch line.kind {
+        case .text: return .stdout
+        case .tool: return .tool
+        case .command: return .command
+        case .error: return .error
+        }
     }
 
     private static func count(of segment: RunTranscript.Segment) -> Int {

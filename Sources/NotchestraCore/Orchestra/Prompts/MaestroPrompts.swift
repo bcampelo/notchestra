@@ -32,11 +32,12 @@ public enum MaestroPrompts {
             "- Use dependsOn only when a task needs the result of another. Tasks that can run in parallel should not edit the same files.",
             "- kind is one of: code, tests, ui, docs, research, refactor. complexity is 1 (small), 2 (medium) or 3 (hard).",
             "- Prefer few, meaningful tasks (1 to 8). Do not add tasks for reviewing or merging; that is automatic.",
+            "- role is a short label for the task's musician, one or two words (Tests, UI, API, Docs). why is one sentence on why the suggested agent fits the task. Both are optional.",
             "- Do not modify any files. Only plan.",
-            "- Write the summary, titles, descriptions and criteria in the language of the request. Keep the block keys and the kind values in English.",
+            "- Write the summary, titles, descriptions, criteria, role and why in the language of the request. Keep the block keys and the kind values in English.",
             "End your answer with exactly one block in this format:",
             ScoreParser.openMarker,
-            #"{"summary": "...", "tasks": [{"id": "t1", "title": "...", "description": "...", "criteria": ["..."], "dependsOn": [], "kind": "code", "complexity": 2, "files": ["optional/path"], "agent": "optional agent id"}]}"#,
+            #"{"summary": "...", "tasks": [{"id": "t1", "title": "...", "description": "...", "criteria": ["..."], "dependsOn": [], "kind": "code", "complexity": 2, "files": ["optional/path"], "agent": "optional agent id", "role": "optional short label", "why": "optional, one sentence"}]}"#,
             ScoreParser.closeMarker,
         ]
         return lines.joined(separator: "\n")

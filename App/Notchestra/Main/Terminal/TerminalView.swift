@@ -74,7 +74,12 @@ struct TerminalView: View {
             let lines = promptLines
             controller.show(key: input.key, total: input.total, followsOutput: false) { Array(lines.dropFirst($0)) }
         } else {
-            controller.show(key: input.key, total: input.total) {
+            var channel: NSColor?
+            if case .agent(let agentId, _) = tab {
+                let executable = model.run.catalog?.agents.first { $0.id == agentId }?.executable
+                channel = NSColor(Color(channel: AgentChannel.of(agentId: agentId, executable: executable)))
+            }
+            controller.show(key: input.key, total: input.total, channel: channel) {
                 TerminalContent.lines(of: tab, in: transcript, round: round, from: $0)
             }
         }

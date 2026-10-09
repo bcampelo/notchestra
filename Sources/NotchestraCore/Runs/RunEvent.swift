@@ -18,8 +18,9 @@ public enum RunEvent: Sendable, Equatable {
     case runStarted(runId: String, workflow: String)
     case roundStarted(round: Int, maxRounds: Int)
     case agentStarted(agentId: String, role: AgentRole)
-    /// One line printed by the agent. `stream` is stored only for stderr (older logs have no field: stdout).
-    case agentOutput(agentId: String, line: String, stream: AgentOutputLine.Stream = .stdout)
+    /// One line printed by the agent, already formatted for display (`AgentOutputFormatter`). `stream` is
+    /// stored only for stderr and `kind` only when it is not text (older logs have neither: stdout text).
+    case agentOutput(agentId: String, line: String, stream: AgentOutputLine.Stream = .stdout, kind: AgentDisplayLine.Kind = .text)
     case agentFinished(agentId: String, exitCode: Int32, duration: Duration)
     case verdict(round: Int, Verdict)
     /// Not a failure, but worth showing (refused tool calls, a round without changes).
@@ -29,7 +30,7 @@ public enum RunEvent: Sendable, Equatable {
 
 extension RunEvent: Codable {
     private enum CodingKeys: String, CodingKey {
-        case type, runId, workflow, round, maxRounds, agentId, role, line, exitCode, durationSeconds, verdict, outcome, stream, warning
+        case type, runId, workflow, round, maxRounds, agentId, role, line, exitCode, durationSeconds, verdict, outcome, stream, warning, kind
     }
 
     private enum Kind: String, Codable {
@@ -51,11 +52,12 @@ extension RunEvent: Codable {
             try c.encode(Kind.agentStarted, forKey: .type)
             try c.encode(agentId, forKey: .agentId)
             try c.encode(role, forKey: .role)
-        case .agentOutput(let agentId, let line, let stream):
+        case .agentOutput(let agentId, let line, let stream, let kind):
             try c.encode(Kind.agentOutput, forKey: .type)
             try c.encode(agentId, forKey: .agentId)
             try c.encode(line, forKey: .line)
             if stream != .stdout { try c.encode(stream, forKey: .stream) }
+            if kind != .text { try c.encode(kind, forKey: .kind) }
         case .agentFinished(let agentId, let exitCode, let duration):
             try c.encode(Kind.agentFinished, forKey: .type)
             try c.encode(agentId, forKey: .agentId)
@@ -89,7 +91,8 @@ extension RunEvent: Codable {
         case .agentOutput:
             self = .agentOutput(agentId: try c.decode(String.self, forKey: .agentId),
                                 line: try c.decode(String.self, forKey: .line),
-                                stream: try c.decodeIfPresent(AgentOutputLine.Stream.self, forKey: .stream) ?? .stdout)
+                                stream: try c.decodeIfPresent(AgentOutputLine.Stream.self, forKey: .stream) ?? .stdout,
+                                kind: (try? c.decodeIfPresent(AgentDisplayLine.Kind.self, forKey: .kind)) ?? .text)
         case .agentFinished:
             self = .agentFinished(agentId: try c.decode(String.self, forKey: .agentId),
                                   exitCode: try c.decode(Int32.self, forKey: .exitCode),

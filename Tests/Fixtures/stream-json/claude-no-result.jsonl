@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","cwd":"/tmp/project","session_id":"s3","tools":["Bash"]}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Looks good.\n<<<NOTCHESTRA_VERDICT\n{\"approved\": true, \"summary\": \"Fine.\", \"issues\": []}\nNOTCHESTRA_VERDICT>>>"}]},"session_id":"s3"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu","name":"Bash","input":{"command":"git sta

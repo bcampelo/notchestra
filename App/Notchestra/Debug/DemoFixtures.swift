@@ -95,6 +95,96 @@ enum DemoFixtures {
         return run
     }
 
+    // MARK: Stream-json
+
+    /// A run whose reviewer (Claude) printed stream-json: the reviewer tab shows the formatted lines,
+    /// made by the real `StreamJSONParser` from these events. Only in the Fase 4 snapshots.
+    static let streamRunId = "20261008-154500-strm"
+
+    static func writeStreamRun(to store: RunStore, now: Date = Date()) {
+        write(streamRun(now: now), to: store)
+    }
+
+    static func streamRun(now: Date) -> DemoRun {
+        let project = "\(home)/notchestra-teste"
+        let config = config(
+            project: "notchestra-teste",
+            task: "Add input validation to the signup form and show inline errors under each field",
+            criteria: ["Empty e-mail shows an error", "Password needs 8 characters", "Tests cover both cases"],
+            maxRounds: 3
+        )
+        var b = Builder(config: config, runId: streamRunId, start: now.addingTimeInterval(-50 * 60))
+        b.startRound(1)
+        b.startAgent("kiro", .executor, lines: executorLines(files: ["src/signup/validate.ts", "src/signup/Form.tsx"]))
+        b.finishAgent("kiro", exitCode: 0)
+        let rejected = Verdict(approved: false, summary: "An e-mail with only spaces still passes: the trim runs after the check.", issues: [
+            .init(severity: .high, description: "Whitespace-only e-mail passes validation", file: "src/signup/validate.ts"),
+        ])
+        b.startAgent("claude", .reviewer, display: StreamJSONParser.lines(in: reviewerStream(project: project, verdict: rejected), workingDirectory: project))
+        b.finishAgent("claude", exitCode: 0)
+        b.emit(.verdict(round: 1, rejected), after: 0.1)
+        b.setVerdict(rejected)
+        b.startRound(2)
+        b.startAgent("kiro", .executor, lines: executorLines(files: ["src/signup/validate.ts"]))
+        b.finishAgent("kiro", exitCode: 0)
+        let approved = Verdict(approved: true, summary: "Whitespace is trimmed before the check and both cases have tests.", issues: [])
+        b.startAgent("claude", .reviewer, display: StreamJSONParser.lines(in: reviewerStream(project: project, verdict: approved), workingDirectory: project))
+        b.finishAgent("claude", exitCode: 0)
+        b.emit(.verdict(round: 2, approved), after: 0.1)
+        return b.build(finished: .approved, detail: "Approved in round 2: \(approved.summary)")
+    }
+
+    /// Events as `claude -p --output-format stream-json --verbose` prints them (shape checked with a
+    /// real call), for a review that ends with `verdict`.
+    private static func reviewerStream(project: String, verdict: Verdict) -> String {
+        func json(_ object: Any) -> String {
+            String(decoding: (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data(), as: UTF8.self)
+        }
+        func assistant(_ blocks: [[String: Any]]) -> String {
+            json(["type": "assistant", "message": ["role": "assistant", "content": blocks]])
+        }
+        func text(_ text: String) -> String { assistant([["type": "text", "text": text]]) }
+        func tool(_ name: String, _ input: [String: Any]) -> String {
+            assistant([["type": "tool_use", "id": "tu", "name": name, "input": input]])
+        }
+        func result(_ content: String, error: Bool) -> String {
+            json(["type": "user", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "tu", "content": content, "is_error": error]]]])
+        }
+        let verdictJSON = json(["approved": verdict.approved, "summary": verdict.summary, "issues": verdict.issues.map {
+            ["severity": $0.severity.rawValue, "description": $0.description, "file": $0.file ?? ""]
+        }])
+        let answer = (verdict.approved
+            ? "Every acceptance criterion is met."
+            : "The password rule is right, but one criterion is not met yet.")
+            + "\n\n<<<NOTCHESTRA_VERDICT\n\(verdictJSON)\nNOTCHESTRA_VERDICT>>>"
+        var events = [
+            json(["type": "system", "subtype": "init", "cwd": project, "tools": ["Bash", "Read", "Grep", "Glob"]]),
+            text("I'll review the changes since the base commit."),
+            tool("Bash", ["command": "git diff --stat 0230723..HEAD", "description": "Changed files"]),
+            result(" src/signup/validate.ts | 34 +++++++++--\n src/signup/Form.tsx | 21 +++++--", error: false),
+            tool("Read", ["file_path": "\(project)/src/signup/validate.ts"]),
+            tool("Grep", ["pattern": "isValidEmail", "path": project]),
+            tool("Bash", ["command": "npm test -- validate", "description": "Run the tests"]),
+        ]
+        if verdict.approved {
+            events += [
+                result("PASS src/signup/validate.test.ts\nTests: 6 passed", error: false),
+                text("All 6 tests pass, including 7 and 8 character passwords."),
+            ]
+        } else {
+            events += [
+                result("FAIL src/signup/validate.test.ts\n  ● rejects an e-mail with only spaces", error: true),
+                text("The whitespace case fails: `trim()` runs after `isValidEmail`."),
+                tool("Bash", ["command": "git diff 0230723..HEAD -- src/signup/validate.ts", "description": "Look at the check"]),
+            ]
+        }
+        events += [
+            text(answer),
+            json(["type": "result", "subtype": "success", "is_error": false, "result": answer, "permission_denials": []]),
+        ]
+        return events.joined(separator: "\n")
+    }
+
     /// One approved run in each of 8 more projects, plus three task runs of the orchestra on
     /// `loja-online`, which work in worktrees but count in the project.
     static func moreProjectRuns(now: Date) -> [DemoRun] {
@@ -239,6 +329,11 @@ enum DemoFixtures {
                 file("src/signup/validate.ts", .modified, 34, 2),
                 file("public/icons/error.png", .added, nil, nil),
             ]]
+        case streamRunId:
+            byRound = [
+                1: [file("src/signup/Form.tsx", .modified, 21, 6), file("src/signup/validate.ts", .modified, 34, 2)],
+                2: [file("src/signup/validate.ts", .modified, 2, 1), file("src/signup/validate.test.ts", .added, 42, 0)],
+            ]
         case "20261006-150210-8c1e":
             byRound = [1: [file("importer/csv.py", .modified, 48, 31)], 2: [file("importer/csv.py", .modified, 9, 4)], 3: [file("importer/csv.py", .modified, 6, 6)]]
             if round == nil { return .files([file("importer/csv.py", .modified, 57, 35)]) }
@@ -347,6 +442,24 @@ enum DemoFixtures {
             }
             files.append((currentRound, role == .executor ? "executor-output.txt" : "reviewer-output.txt",
                           lines.filter { $0 != "!stderr" }.joined(separator: "\n")))
+        }
+
+        /// An agent whose output went through the stream-json parser: typed lines (tool, command, error).
+        mutating func startAgent(_ id: String, _ role: AgentRole, display: [AgentDisplayLine]) {
+            emit(.agentStarted(agentId: id, role: role), after: 0.2)
+            let prompt = role == .executor
+                ? ReviewLoopPrompts.executor(config: config, round: currentRound, feedback: lastVerdict)
+                : ReviewLoopPrompts.reviewer(config: config, baseCommit: "02307236382b9ecaafb1b4ecc93654ef4c87ef1a")
+            files.append((currentRound, RunStore.promptFile(role: role, attempt: 1), prompt))
+            for line in display {
+                emit(.agentOutput(agentId: id, line: line.text, stream: line.stream, kind: line.kind), after: 1.5)
+            }
+            files.append((currentRound, role == .executor ? "executor-output.txt" : "reviewer-output.txt",
+                          display.filter { $0.kind == .text }.map(\.text).joined(separator: "\n")))
+        }
+
+        mutating func setVerdict(_ verdict: Verdict) {
+            lastVerdict = verdict
         }
 
         mutating func finishAgent(_ id: String, exitCode: Int32) {

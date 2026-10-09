@@ -19,7 +19,7 @@ struct EventPrinter {
         case .agentStarted(let agentId, let role):
             roles[agentId] = role
             write("  \(agentId) (\(role.rawValue)) working…")
-        case .agentOutput(let agentId, let line, let stream):
+        case .agentOutput(let agentId, let line, let stream, _):
             if verbose { write("    \(agentId) \(stream == .stderr ? "!" : "│") \(line)") }
         case .agentFinished(let agentId, let exitCode, let duration):
             let status = exitCode == 0 ? "done" : "exited with code \(exitCode)"

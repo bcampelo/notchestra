@@ -114,7 +114,7 @@ public struct RunState: Sendable, Equatable {
         case .agentStarted(let agentId, let role):
             activeAgent = ActiveAgent(id: agentId, role: role)
             recentOutput = []
-        case .agentOutput(let agentId, let line, _):
+        case .agentOutput(let agentId, let line, _, _):
             guard activeAgent?.id == agentId else { return }
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return }

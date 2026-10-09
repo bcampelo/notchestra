@@ -33,7 +33,7 @@ struct OrchestraPrinter {
             switch runEvent {
             case .roundStarted(let round, let max): write("    \(id) round \(round)/\(max)")
             case .verdict(_, let verdict): write("    \(id) \(verdict.approved ? "✓" : "✗") \(verdict.summary)")
-            case .agentOutput(let agent, let line, let stream):
+            case .agentOutput(let agent, let line, let stream, _):
                 if verbose { write("    \(id) \(agent) \(stream == .stderr ? "!" : "│") \(line)") }
             default: break
             }
@@ -73,8 +73,10 @@ struct OrchestraPrinter {
         let depths = score.depths
         for task in score.tasks {
             let deps = task.dependsOn.isEmpty ? "" : " after \(task.dependsOn.joined(separator: ", "))"
-            Swift.print("  \(task.id) [\(task.kind.rawValue) · \(task.complexity)] \(task.title)\(deps) · column \(depths[task.id] ?? 0)")
+            let role = task.role.map { " (\($0))" } ?? ""
+            Swift.print("  \(task.id)\(role) [\(task.kind.rawValue) · \(task.complexity)] \(task.title)\(deps) · column \(depths[task.id] ?? 0)")
             Swift.print("     \(task.executor ?? "?") → \(task.reviewer ?? "?")" + (task.routing.map { " · \($0)" } ?? ""))
+            if let why = task.why { Swift.print("     maestro: \(why)") }
             for criterion in task.criteria { Swift.print("     - \(criterion)") }
         }
     }

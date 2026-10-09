@@ -168,34 +168,67 @@ public struct AgentRunner: Sendable {
         case .json(let textPath, _, _):
             return JSONTextExtractor.extract(path: textPath, from: clean)
                 ?? clean.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .streamJSON(let textPath, _, _):
+            // Without a result event (killed, or a new format), the text the agent printed along the way.
+            return resultValue(path: textPath, in: clean).flatMap(JSONTextExtractor.string)
+                ?? StreamJSONParser.displayedText(in: clean)
         }
     }
 
-    /// True when the JSON output has `true` at `errorPath`.
+    /// True when the JSON output (the result event, for stream-json) has `true` at `errorPath`.
     static func reportedError(in raw: String, spec: OutputSpec) -> Bool {
-        guard case .json(_, let errorPath?, _) = spec else { return false }
-        return JSONTextExtractor.extract(path: errorPath, from: ANSI.strip(raw)) == "true"
+        switch spec {
+        case .json(_, let errorPath?, _):
+            return JSONTextExtractor.extract(path: errorPath, from: ANSI.strip(raw)) == "true"
+        case .streamJSON(_, let errorPath?, _):
+            return resultValue(path: errorPath, in: ANSI.strip(raw)).flatMap(JSONTextExtractor.string) == "true"
+        default:
+            return false
+        }
     }
 
     /// Tool calls refused by the CLI, when the spec says where to find them.
     static func permissionDenials(in raw: String, spec: OutputSpec) -> [PermissionDenial] {
-        guard case .json(_, _, let path?) = spec else { return [] }
-        return PermissionDenial.extract(path: path, from: raw)
+        switch spec {
+        case .json(_, _, let path?):
+            return PermissionDenial.extract(path: path, from: raw)
+        case .streamJSON(_, _, let path?):
+            return resultValue(path: path, in: ANSI.strip(raw)).map(PermissionDenial.from) ?? []
+        default:
+            return []
+        }
+    }
+
+    /// The value at `path` in the last result event of a stream-json output.
+    private static func resultValue(path: String, in output: String) -> Any? {
+        StreamJSONParser.resultEvent(in: output).flatMap { JSONTextExtractor.value(at: path, in: $0) }
     }
 
     /// Longest reason kept in `failureMessage`.
     static let failureMessageLimit = 300
 
     /// One line explaining a failure. For JSON agents the text at `textPath` (where CLIs like
-    /// `claude` put their error message); otherwise the last stderr line, then the last stdout line.
+    /// `claude` put their error message, the result event for stream-json); otherwise the last stderr
+    /// line, then the last stdout line (for stream-json, the last error or text line it showed).
     static func failureMessage(stdout: String, stderr: String, spec: OutputSpec) -> String? {
         let cleanStdout = ANSI.strip(stdout)
         var candidate: String?
-        if case .json(let textPath, _, _) = spec {
+        switch spec {
+        case .json(let textPath, _, _):
             candidate = JSONTextExtractor.extract(path: textPath, from: cleanStdout)
+        case .streamJSON(let textPath, _, _):
+            candidate = resultValue(path: textPath, in: cleanStdout).flatMap(JSONTextExtractor.string)
+        case .text:
+            break
         }
         if candidate?.isBlank ?? true { candidate = lastLine(of: ANSI.strip(stderr)) }
-        if candidate?.isBlank ?? true { candidate = lastLine(of: cleanStdout) }
+        if candidate?.isBlank ?? true, case .streamJSON = spec {
+            // The last error the stream showed, else its last line of text; never a raw JSON event.
+            let lines = StreamJSONParser.lines(in: cleanStdout)
+            candidate = (lines.last { $0.kind == .error } ?? lines.last { $0.kind == .text && !$0.text.isBlank })?.text
+        } else if candidate?.isBlank ?? true {
+            candidate = lastLine(of: cleanStdout)
+        }
         guard let candidate, !candidate.isBlank else { return nil }
 
         let singleLine = candidate.split(whereSeparator: \.isWhitespace).joined(separator: " ")

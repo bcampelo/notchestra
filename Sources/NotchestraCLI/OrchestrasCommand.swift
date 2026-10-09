@@ -83,7 +83,8 @@ struct OrchestrasCommand: AsyncParsableCommand {
                     let summary = record.tasks[task.id]
                     let progress = state.progress(of: task.id)
                     let deps = task.dependsOn.isEmpty ? "" : " after \(task.dependsOn.joined(separator: ", "))"
-                    print("  \(task.id) \(OrchestrasCommand.symbol(summary?.status)) \(task.title)\(deps)")
+                    let role = task.role.map { " (\($0))" } ?? ""
+                    print("  \(task.id) \(OrchestrasCommand.symbol(summary?.status)) \(task.title)\(role)\(deps)")
                     print("     \(task.executor ?? "?") → \(task.reviewer ?? "?") · \(summary?.status.rawValue ?? "pending")"
                           + (progress.round > 0 ? " · round \(progress.round)/\(progress.maxRounds)" : ""))
                     if let verdict = progress.lastVerdict { print("     \(verdict.approved ? "✓" : "✗") \(verdict.summary)") }

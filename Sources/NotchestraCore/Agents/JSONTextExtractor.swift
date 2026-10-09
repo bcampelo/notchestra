@@ -4,11 +4,14 @@ import Foundation
 enum JSONTextExtractor {
     /// Returns the string at `path`. Non-string values are returned as JSON. Nil when stdout has no matching JSON.
     static func extract(path: String, from output: String) -> String? {
-        if let value = extractValue(path: path, from: output) {
-            if let string = value as? String { return string }
-            if let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) {
-                return String(decoding: data, as: UTF8.self)
-            }
+        extractValue(path: path, from: output).flatMap(string)
+    }
+
+    /// A string as is; other values as compact JSON.
+    static func string(_ value: Any) -> String? {
+        if let string = value as? String { return string }
+        if let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) {
+            return String(decoding: data, as: UTF8.self)
         }
         return nil
     }
@@ -34,7 +37,8 @@ enum JSONTextExtractor {
         return [trimmed] + lines.reversed()
     }
 
-    private static func value(at path: String, in root: Any) -> Any? {
+    /// The value at `path` inside an already parsed JSON value.
+    static func value(at path: String, in root: Any) -> Any? {
         var current: Any = root
         for key in path.split(separator: ".").map(String.init) {
             if let dict = current as? [String: Any], let next = dict[key] {

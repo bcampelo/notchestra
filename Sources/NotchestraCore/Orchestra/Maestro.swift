@@ -162,17 +162,16 @@ public struct Maestro: Sendable {
     private func runOnce(
         _ prompt: String, directory: URL, onOutput: (@Sendable (AgentOutputLine) -> Void)?
     ) async throws -> Run {
-        let isJSON = if case .json = agent.output { true } else { false }
+        // Same lines as a task's agent (`AgentOutputFormatter`); the maestro's events carry only the text.
+        let formatter = AgentOutputFormatter(spec: agent.output, workingDirectory: directory)
+        let show: @Sendable ([AgentDisplayLine]) -> Void = { lines in
+            for line in lines { onOutput?(AgentOutputLine(stream: line.stream, text: line.text)) }
+        }
         do {
             let result = try await runner.run(agent, prompt: prompt, workingDirectory: directory) { line in
-                if isJSON && line.stream == .stdout { return }
-                onOutput?(line)
+                show(formatter.live(line))
             }
-            if isJSON {
-                for line in result.text.split(separator: "\n", omittingEmptySubsequences: false) {
-                    onOutput?(AgentOutputLine(stream: .stdout, text: String(line)))
-                }
-            }
+            show(formatter.finish(text: result.text))
             var failure: String?
             if result.failed {
                 let base = result.exitCode != 0 ? "exited with code \(result.exitCode)" : "reported an error"

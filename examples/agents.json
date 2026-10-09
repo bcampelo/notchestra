@@ -112,14 +112,15 @@
         "-p",
         "{prompt}",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--allowedTools",
         "Read,Grep,Glob,Bash",
         "--disallowedTools",
         "Edit,Write,NotebookEdit"
       ],
       "output": {
-        "format": "json",
+        "format": "stream-json",
         "textPath": "result",
         "errorPath": "is_error",
         "permissionDenialsPath": "permission_denials"
@@ -140,14 +141,15 @@
         "--model",
         "opus",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--allowedTools",
         "Read,Grep,Glob,Bash",
         "--disallowedTools",
         "Edit,Write,NotebookEdit"
       ],
       "output": {
-        "format": "json",
+        "format": "stream-json",
         "textPath": "result",
         "errorPath": "is_error",
         "permissionDenialsPath": "permission_denials"
@@ -173,14 +175,15 @@
         "--model",
         "sonnet",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--allowedTools",
         "Read,Grep,Glob,Bash",
         "--disallowedTools",
         "Edit,Write,NotebookEdit"
       ],
       "output": {
-        "format": "json",
+        "format": "stream-json",
         "textPath": "result",
         "errorPath": "is_error",
         "permissionDenialsPath": "permission_denials"
@@ -206,14 +209,15 @@
         "--model",
         "haiku",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--allowedTools",
         "Read,Grep,Glob,Bash",
         "--disallowedTools",
         "Edit,Write,NotebookEdit"
       ],
       "output": {
-        "format": "json",
+        "format": "stream-json",
         "textPath": "result",
         "errorPath": "is_error",
         "permissionDenialsPath": "permission_denials"
@@ -256,13 +260,13 @@
         "-p",
         "{prompt}",
         "--output-format",
-        "json",
+        "stream-json",
         "--dangerously-skip-permissions"
       ],
       "output": {
-        "format": "json",
-        "textPath": "response",
-        "permissionDenialsPath": "denied_actions"
+        "format": "stream-json",
+        "textPath": "result.response",
+        "permissionDenialsPath": "result.denied_actions"
       },
       "timeoutSeconds": 900,
       "family": "google",
@@ -280,13 +284,13 @@
         "--model",
         "gemini-3.1-pro-high",
         "--output-format",
-        "json",
+        "stream-json",
         "--dangerously-skip-permissions"
       ],
       "output": {
-        "format": "json",
-        "textPath": "response",
-        "permissionDenialsPath": "denied_actions"
+        "format": "stream-json",
+        "textPath": "result.response",
+        "permissionDenialsPath": "result.denied_actions"
       },
       "timeoutSeconds": 900,
       "family": "google",
@@ -309,13 +313,13 @@
         "--model",
         "gemini-3.8-flash-medium",
         "--output-format",
-        "json",
+        "stream-json",
         "--dangerously-skip-permissions"
       ],
       "output": {
-        "format": "json",
-        "textPath": "response",
-        "permissionDenialsPath": "denied_actions"
+        "format": "stream-json",
+        "textPath": "result.response",
+        "permissionDenialsPath": "result.denied_actions"
       },
       "timeoutSeconds": 900,
       "family": "google",

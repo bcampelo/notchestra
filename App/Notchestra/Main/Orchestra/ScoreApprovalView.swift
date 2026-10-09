@@ -2,7 +2,8 @@ import NotchestraCore
 import SwiftUI
 
 /// Approval mode of the score: the routed plan, editable (agents, title, kind, criteria,
-/// dependencies, remove and add), with the router's reason on each card. Rules in `ScoreEditor`.
+/// dependencies, remove and add), with the maestro's `why` and the router's reason on each card.
+/// Rules in `ScoreEditor`.
 struct ScoreApprovalView: View {
     @Bindable var model: MainWindowModel
     let state: OrchestraState
@@ -22,7 +23,7 @@ struct ScoreApprovalView: View {
             )
             if let editor {
                 ScrollView(.horizontal) {
-                    ScoreGraphView(score: editor.score, state: nil, cardHeight: 186) { task in
+                    ScoreGraphView(score: editor.score, state: nil, cardHeight: 214) { task in
                         EditableScoreCard(
                             task: task, catalog: catalog, agentName: model.run.agentName,
                             isSelected: selectedId == task.id, hasProblems: !editor.blockers(for: task.id).isEmpty,
@@ -138,9 +139,10 @@ struct EditableScoreCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(task.id.uppercased())
+                Text(task.label)
                     .font(.caption.monospaced().weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 Menu {
                     ForEach(TaskKind.allCases, id: \.self) { kind in
                         Button(kind.title) { onKind(kind) }
@@ -168,11 +170,20 @@ struct EditableScoreCard: View {
                 .onChange(of: title) { _, value in onTitle(value) }
             agentMenu(title: "Executor", selected: task.executor, action: onExecutor)
             agentMenu(title: "Revisor", selected: task.reviewer, action: onReviewer)
-            if let routing = task.routing {
-                Text(routing.text(agentName: agentName))
+            // Why the maestro suggested the agent, then why the router picked these two.
+            if let why = task.why {
+                Text("\(Text("Maestro:").fontWeight(.semibold)) \(why)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help("Maestro: \(why)")
+            }
+            if let routing = task.routing {
+                Text("\(Text("Roteador:").fontWeight(.semibold)) \(routing.text(agentName: agentName))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(task.why == nil ? 3 : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .help(routing.text(agentName: agentName))
             }
@@ -194,7 +205,7 @@ struct EditableScoreCard: View {
         .onTapGesture(perform: onSelect)
         .onAppear { title = task.title }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(task.id.uppercased()), \(task.title)")
+        .accessibilityLabel("\(task.label), \(task.title)")
     }
 
     private func agentMenu(title: String, selected: String?, action: @escaping (String) -> Void) -> some View {

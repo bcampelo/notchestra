@@ -25,6 +25,16 @@ import Testing
         #expect(event == .agentOutput(agentId: "kiro", line: "[tool] Creating fizzbuzz.py", stream: .stdout))
     }
 
+    @Test func displayKindIsStoredOnlyWhenItIsNotText() throws {
+        let (decoded, json) = try roundTrip(.agentOutput(agentId: "a", line: "$ swift test", kind: .command))
+        #expect(decoded == .agentOutput(agentId: "a", line: "$ swift test", kind: .command))
+        #expect(json.contains(#""kind":"command""#))
+        #expect(!(try roundTrip(.agentOutput(agentId: "a", line: "ok")).1.contains("kind")))
+        // A kind written by a newer version reads as text instead of failing the whole log.
+        let newer = #"{"agentId":"a","at":"2026-10-07T23:00:56Z","kind":"hologram","line":"x","type":"agentOutput"}"#
+        #expect(try RunStore.decoder().decode(StoredEvent.self, from: Data(newer.utf8)).event == .agentOutput(agentId: "a", line: "x"))
+    }
+
     @Test func warningsRoundTrip() throws {
         let denied = RunEvent.warning(.permissionDenied(
             agentId: "claude", role: .reviewer, round: 2,

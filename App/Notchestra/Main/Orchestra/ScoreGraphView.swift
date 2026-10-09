@@ -59,8 +59,8 @@ struct ScoreGraphView<Card: View>: View {
     }
 }
 
-/// One task while the orchestra runs: id and state, title, agent with its LED and model, round and
-/// the last verdict. Clicking opens the run of the task.
+/// One task while the orchestra runs: label (id and the maestro's role) and state, title, agent with
+/// its LED and model, round and the last verdict. Clicking opens the run of the task.
 struct ScoreCardView: View {
     let task: ScoreTask
     let progress: OrchestraState.TaskProgress
@@ -80,12 +80,17 @@ struct ScoreCardView: View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
-                    Text(task.id.uppercased())
+                    // "T3 · TESTES" with the maestro's role; the kind when there is none.
+                    Text(task.label)
                         .font(.caption.monospaced().weight(.semibold))
                         .foregroundStyle(.secondary)
-                    Text(task.kind.title)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .help(task.role == nil ? task.id.uppercased() : "\(task.label) · \(task.kind.title)")
+                    if task.role == nil {
+                        Text(task.kind.title)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
                     Spacer(minLength: 4)
                     Label(progress.status.title, systemImage: progress.status.symbol)
                         .font(.caption.weight(.medium))
@@ -122,7 +127,7 @@ struct ScoreCardView: View {
         .allowsHitTesting(progress.currentRunId != nil)
         .help(progress.currentRunId == nil ? "Ainda não rodou" : "Abrir a execução de \(task.id.uppercased())")
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(task.id.uppercased()), \(task.title), \(progress.status.title)")
+        .accessibilityLabel("\(task.label), \(task.title), \(progress.status.title)")
     }
 
     private var agentLine: some View {

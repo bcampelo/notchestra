@@ -28,9 +28,9 @@ Confirme sempre com `--help` antes de fixar flags no código. Os comandos ficam 
 | Agente | Comando base | Observação |
 |---|---|---|
 | Kiro | `kiro-cli chat --no-interactive --trust-all-tools "{prompt}"` | Executor |
-| Claude Code | `claude -p "{prompt}" --output-format json` | Revisor. `--allowedTools Read,Grep,Glob,Bash` e `--disallowedTools Edit,Write,NotebookEdit`: roda código, não edita (ver decisoes/0008) |
+| Claude Code | `claude -p "{prompt}" --output-format stream-json --verbose` | Revisor. Saída ao vivo, ver decisoes/0009. `--allowedTools Read,Grep,Glob,Bash` e `--disallowedTools Edit,Write,NotebookEdit`: roda código, não edita (ver decisoes/0008) |
 | Codex | `codex exec "{prompt}"` | Revisor. Usar `--sandbox read-only` quando revisar |
-| Gemini (Antigravity CLI) | `agy -p "{prompt}" --output-format json --dangerously-skip-permissions` | Texto em `response`, recusas em `denied_actions`. Sem aprovar as permissões, o modo headless recusa `git diff` e responde vazio. `--mode plan` não impede escrita no headless. `--sandbox` bloqueia a leitura do `~/.gitconfig` e quebra o git. Timeout do headless é ilimitado desde a 1.2 (`--print-timeout` opcional). Cota: `agy -p /usage --output-format json`. A allow list `permissions.allow` do settings.json funciona no headless, mas só global (ver decisoes/0005) |
+| Gemini (Antigravity CLI) | `agy -p "{prompt}" --output-format stream-json --dangerously-skip-permissions` | Texto em `result.response`, recusas em `result.denied_actions` (stream-json, decisoes/0009). Sem aprovar as permissões, o modo headless recusa `git diff` e responde vazio. `--mode plan` não impede escrita no headless. `--sandbox` bloqueia a leitura do `~/.gitconfig` e quebra o git. Timeout do headless é ilimitado desde a 1.2 (`--print-timeout` opcional). Cota: `agy -p /usage --output-format json`. A allow list `permissions.allow` do settings.json funciona no headless, mas só global (ver decisoes/0005) |
 
 ## Comandos úteis
 

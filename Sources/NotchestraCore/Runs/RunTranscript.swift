@@ -9,10 +9,12 @@ public struct RunTranscript: Sendable, Equatable {
     public struct Line: Sendable, Equatable {
         public let stream: AgentOutputLine.Stream
         public let text: String
+        public let kind: AgentDisplayLine.Kind
 
-        public init(stream: AgentOutputLine.Stream, text: String) {
+        public init(stream: AgentOutputLine.Stream, text: String, kind: AgentDisplayLine.Kind = .text) {
             self.stream = stream
             self.text = text
+            self.kind = kind
         }
     }
 
@@ -45,9 +47,9 @@ public struct RunTranscript: Sendable, Equatable {
         case .agentStarted(let agentId, let role):
             let attempt = segments.filter { $0.round == round && $0.role == role }.count + 1
             segments.append(Segment(id: segments.count, round: round, agentId: agentId, role: role, attempt: attempt))
-        case .agentOutput(let agentId, let line, let stream):
+        case .agentOutput(let agentId, let line, let stream, let kind):
             guard let index = segments.lastIndex(where: { $0.agentId == agentId && $0.isRunning }) else { return }
-            segments[index].lines.append(Line(stream: stream, text: line))
+            segments[index].lines.append(Line(stream: stream, text: line, kind: kind))
             lineCount += 1
         case .agentFinished(let agentId, let exitCode, let duration):
             guard let index = segments.lastIndex(where: { $0.agentId == agentId && $0.isRunning }) else { return }

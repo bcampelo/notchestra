@@ -16,7 +16,13 @@ public struct PermissionDenial: Codable, Sendable, Equatable {
     /// Reads the list at `path` from the agent's JSON stdout. Unknown shapes are kept as compact JSON,
     /// so a CLI that changes its format still shows something.
     public static func extract(path: String, from output: String) -> [PermissionDenial] {
-        guard let list = JSONTextExtractor.extractValue(path: path, from: ANSI.strip(output)) as? [Any] else { return [] }
+        guard let list = JSONTextExtractor.extractValue(path: path, from: ANSI.strip(output)) else { return [] }
+        return from(list)
+    }
+
+    /// Items of an already parsed list (the `result` event of a stream-json agent). Not a list: none.
+    static func from(_ value: Any) -> [PermissionDenial] {
+        guard let list = value as? [Any] else { return [] }
         return list.map { item in
             guard let dict = item as? [String: Any] else { return PermissionDenial(tool: "?", detail: compact(item)) }
             // `claude`: tool_name and tool_input. `agy`: display_name ("RunCommand") and action ("command").

@@ -119,13 +119,13 @@ import Testing
         let events = try await f.run(f.config(), catalog)
 
         let lines = events.compactMap { event -> String? in
-            if case .agentOutput("rev", let line, _) = event { line } else { nil }
+            if case .agentOutput("rev", let line, _, _) = event { line } else { nil }
         }
         #expect(lines.first == "Looks good to me.")
         #expect(lines.contains("NOTCHESTRA_VERDICT>>>"))
         #expect(!lines.contains { $0.contains(#""result""#) }, "raw JSON must not reach the event stream")
         // Extracted lines come before the agent finishes.
-        let lastOutput = try #require(events.lastIndex { if case .agentOutput("rev", _, _) = $0 { true } else { false } })
+        let lastOutput = try #require(events.lastIndex { if case .agentOutput("rev", _, _, _) = $0 { true } else { false } })
         let finished = try #require(events.firstIndex { if case .agentFinished("rev", _, _) = $0 { true } else { false } })
         #expect(lastOutput < finished)
     }

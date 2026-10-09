@@ -33,7 +33,7 @@ struct AgentDefinition: Codable, Sendable, Identifiable {
     let name: String            // "Kiro"
     let executable: String      // "kiro-cli"
     let arguments: [String]     // "{prompt}" é substituído pelo prompt
-    let output: OutputSpec      // .text ou .json(textPath:, errorPath:)
+    let output: OutputSpec      // .text, .json(textPath:, errorPath:) ou .streamJSON(...)
     let timeoutSeconds: Int
     let environment: [String: String]?
     let interactiveArguments: [String]?  // sessão interativa (Fase 3.2), ex. ["chat"] no kiro-cli
@@ -49,6 +49,8 @@ Nenhum agente tem código próprio. Se um fornecedor mudar a CLI, muda só o JSO
 `errorPath` é opcional. Quando o valor nesse caminho é `true` (o `is_error` do `claude --output-format json`), a execução conta como falha mesmo com exit 0.
 
 `permissionDenialsPath` também é opcional. Aponta para a lista de chamadas de ferramenta que a CLI recusou (`permission_denials` no Claude). Cada item vira um `PermissionDenial` (ferramenta e o que tentou: comando, arquivo ou o input em JSON). Não é falha, vira aviso (`RunWarning.permissionDenied`).
+
+`streamJSON` (`"format": "stream-json"`, `docs/decisoes/0009`). Um evento JSON por linha do stdout (`claude -p --output-format stream-json --verbose`, `agy -p --output-format stream-json`). `StreamJSONParser` transforma cada evento em `AgentDisplayLine` (`text`, `tool`, `command`, `error`): blocos `text`, `tool_use` como `✎ Edit caminho` (edições), `• Read caminho` (outras ferramentas) e `$ comando` (shell), `tool_result` só quando `is_error`, `result` só quando é erro; no agy, `text_delta` juntado até a quebra de linha, passos `tool` e passo `ERROR`. Caminhos dentro da pasta da execução viram relativos. Linha que não é JSON vira texto. `textPath`, `errorPath` e `permissionDenialsPath` valem para o último evento `result`; sem ele, o texto é o que o stream mostrou como texto.
 
 ### AgentRunner
 
@@ -216,7 +218,7 @@ enum RunEvent: Sendable {
     case runStarted(runId: String, workflow: String)
     case roundStarted(round: Int, maxRounds: Int)
     case agentStarted(agentId: String, role: AgentRole)   // .executor, .reviewer
-    case agentOutput(agentId: String, line: String, stream: AgentOutputLine.Stream = .stdout)
+    case agentOutput(agentId: String, line: String, stream: AgentOutputLine.Stream = .stdout, kind: AgentDisplayLine.Kind = .text)
     case agentFinished(agentId: String, exitCode: Int32, duration: Duration)
     case verdict(round: Int, Verdict)
     case warning(RunWarning)       // .permissionDenied(agentId, role, round, denials), .noChanges(round)
@@ -233,9 +235,9 @@ Tipo puro em `Runs/RunState.swift` que recebe `RunEvent` (`apply(_:at:)`) e calc
 Notas
 - `.reviewerFailed` cobre revisor com exit != 0, timeout ou executável ausente. Sem ele esses casos virariam `.invalidVerdict`, que significa outra coisa (o revisor respondeu, mas fora do formato).
 - O motivo legível do fim (por exemplo "Executor 'kiro' timed out after 1800 s.") fica no campo `detail` do `run.json`. O evento continua só com o enum. Quando o agente falha, o `detail` termina com o `failureMessage` ("Reviewer 'claude' exited with code 1 in round 1: Failed to authenticate...").
-- Para agentes com saída JSON, as linhas de stdout não viram `agentOutput` ao vivo (seria uma linha enorme de JSON cru). Ao terminar, o texto extraído é emitido linha a linha, antes de `agentFinished`. stderr continua ao vivo.
+- `AgentOutputFormatter` (interno, usado pelo review-loop, review-once e maestro) decide o que vira `agentOutput`. Texto: tudo ao vivo. JSON: stdout segurado (seria uma linha enorme de JSON cru) e o texto extraído emitido linha a linha antes de `agentFinished`. stream-json: uma linha formatada por evento, ao vivo, com o `kind` da `AgentDisplayLine`. stderr continua ao vivo. O stdout cru vai para `*-raw-output.txt` nos formatos JSON e stream-json.
 - Erros de pré-condição (config inválida, pasta inexistente, repositório sujo) são lançados pelo stream antes de `runStarted` e não criam pasta de execução.
-- Em `events.jsonl` cada linha tem `at` (ISO 8601), `type` (nome do caso) e os campos do caso. `Duration` vira `durationSeconds`. `stream` só aparece quando é `stderr`; linhas antigas sem o campo são stdout.
+- Em `events.jsonl` cada linha tem `at` (ISO 8601), `type` (nome do caso) e os campos do caso. `Duration` vira `durationSeconds`. `stream` só aparece quando é `stderr` e `kind` só quando não é `text`; linhas antigas sem os campos são stdout e texto.
 - `warning(.noChanges)` sai logo depois do executor quando `git status` está vazio antes do checkpoint (o commit da rodada fica vazio). `warning(.permissionDenied)` sai antes do `agentFinished` do agente que teve chamadas recusadas.
 
 ### Detalhe e histórico (Fase 3)
@@ -250,7 +252,7 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 ### Terminal (Fase 3)
 
 `Terminal/`, sem UI. O app desenha com um `NSTextView` (`App/Notchestra/Main/Terminal/`) e só aplica estas decisões.
-- `TerminalContent`. Abas por agente e papel (`kiro · executor`, `claude · revisor`) na ordem em que rodaram, mais "Prompt". Aba padrão é a do agente rodando agora, ou a última. Cada execução começa com um cabeçalho ("Rodada 2", "Rodada 1 · nova tentativa") e, se falhou, termina com "Saiu com código N". O conteúdo de uma aba de agente só cresce, então `lineCount` e `lines(from:)` permitem anexar só as linhas novas. A aba Prompt lista o prompt exato de cada execução do escopo (`RunStore.prompts(runId:segments:)`).
+- `TerminalContent`. Abas por agente e papel (`kiro · executor`, `claude · revisor`) na ordem em que rodaram, mais "Prompt". Aba padrão é a do agente rodando agora, ou a última. Cada execução começa com um cabeçalho ("Rodada 2", "Rodada 1 · nova tentativa") e, se falhou, termina com "Saiu com código N". Linhas de stream-json viram `TerminalLine` `tool`, `command` e `error`; o app pinta o símbolo da ferramenta na cor do canal, o `$` em cinza e o erro em vermelho. O conteúdo de uma aba de agente só cresce, então `lineCount` e `lines(from:)` permitem anexar só as linhas novas. A aba Prompt lista o prompt exato de cada execução do escopo (`RunStore.prompts(runId:segments:)`).
 - `TerminalFeed`. Decide entre anexar e recomeçar (aba, rodada ou execução nova) e mantém no máximo 5.000 linhas na tela, removendo as mais antigas. "Copiar tudo" copia a aba inteira a partir do transcript.
 - `TerminalFollow`. Rolagem automática: segue o fim enquanto a vista está no fim (tolerância de 24 pt), pausa quando o usuário rola para cima e conta as linhas novas para o botão "Ir para o fim".
 - `TerminalSearch`. Busca do ⌘F no texto da tela, sem diferenciar maiúsculas nem acentos, com resultado atual que sobrevive a anexos e cortes do início.
@@ -349,7 +351,7 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 
 ### Partitura e maestro
 
-- `Score` (pedido, resumo, `tasks`) e `ScoreTask` (`id`, `title`, `description`, `criteria`, `dependsOn`, `kind` em `TaskKind`, `complexity` 1 a 3, `files`, `agent` sugerido pelo maestro, e `executor`, `reviewer` e `reason`, preenchidos pelo roteador). Campos opcionais faltando no JSON do maestro viram listas vazias, `code` e complexidade 2.
+- `Score` (pedido, resumo, `tasks`) e `ScoreTask` (`id`, `title`, `description`, `criteria`, `dependsOn`, `kind` em `TaskKind`, `complexity` 1 a 3, `files`, `agent` sugerido pelo maestro, `role` (rótulo curto do músico, "Testes") e `why` (uma frase sobre a sugestão), opcionais e vazios viram nil, e `executor`, `reviewer` e `reason`, preenchidos pelo roteador). Campos opcionais faltando no JSON do maestro viram listas vazias, `code` e complexidade 2.
 - `Score.problems` (`ScoreProblem`): sem tarefas, id vazio ou repetido, título vazio, complexidade fora de 1...3, dependência inexistente ou de si mesma, ciclo (com o caminho). `depths` dá a coluna de cada tarefa na tela e `topologicalOrder` a ordem de merge (dependências antes, ordem do plano no empate).
 - `ScoreParser`. Último bloco `<<<NOTCHESTRA_SCORE ... NOTCHESTRA_SCORE>>>`, JSON `{"summary", "tasks": [...]}`, e valida. Plano inválido também é erro de formato.
 - `ProjectContext.gather`. `git ls-files` (até 300) e o começo (4.000 caracteres) de README.md e AGENTS.md (CLAUDE.md só sem AGENTS.md).
@@ -414,13 +416,13 @@ Especificação de produto em `docs/ORQUESTRA.md`. Código em `Sources/Notchestr
 ### Tela da partitura (app)
 
 - Núcleo: `ScoreLayout` (colunas por profundidade, linhas na ordem do plano, arestas dependência → dependente; tarefas em ciclo vão para uma coluna extra) e `OrchestraDraft` (lado "Orquestra" do compositor: paralelas 1 a 6, rodadas 1 a 10, aprovar sem perguntar; bloqueios: orquestra em andamento, sem pasta, sem pedido, pasta sem git ou sem commits, sem maestro, routing.json quebrado; pasta suja só avisa, porque os worktrees partem do HEAD). `OrchestraControl.cancel()` cancela e ainda entrega o `.finished(.cancelled)` (cancelar o consumidor do stream fecha o stream antes).
-- App (`App/Notchestra/Main/Orchestra/`): `OrchestraModel` (uma orquestra ao vivo por vez, as outras lidas de `orchestras/` e relidas enquanto abertas; pausar, retomar, cancelar, responder pedidos, aprovar o plano com edição). Sidebar "Orquestras" com o número das que rodam; lista no meio (`OrchestraListView`); detalhe com `OrchestraHeaderView` (pedido, pasta, branch, maestro, estado, progresso 4/7, tempo, quem roda agora com o LED do canal, Pausar/Retomar e Cancelar) e `ScoreGraphView` (cartões por coluna, linhas tracejadas até a dependência ser mesclada, verdes depois). `ScoreCardView`: id, tipo, estado, título, LED e nome do executor com o modelo, revisor, rodada e tentativa, último veredito. Clicar abre a execução da tarefa por cima da partitura (`openTaskRun`, "Voltar para a partitura" ⌘[). Resultado e revisões finais embaixo.
+- App (`App/Notchestra/Main/Orchestra/`): `OrchestraModel` (uma orquestra ao vivo por vez, as outras lidas de `orchestras/` e relidas enquanto abertas; pausar, retomar, cancelar, responder pedidos, aprovar o plano com edição). Sidebar "Orquestras" com o número das que rodam; lista no meio (`OrchestraListView`); detalhe com `OrchestraHeaderView` (pedido, pasta, branch, maestro, estado, progresso 4/7, tempo, quem roda agora com o LED do canal, Pausar/Retomar e Cancelar) e `ScoreGraphView` (cartões por coluna, linhas tracejadas até a dependência ser mesclada, verdes depois). `ScoreCardView`: rótulo (`ScoreTask.label`, "T3 · TESTES", ou só o id e o tipo sem `role`), estado, título, LED e nome do executor com o modelo, revisor, rodada e tentativa, último veredito. Clicar abre a execução da tarefa por cima da partitura (`openTaskRun`, "Voltar para a partitura" ⌘[). Resultado e revisões finais embaixo.
 - Compositor: seletor "Execução simples | Orquestra". No modo orquestra o texto vira "Pedido", critérios e agentes saem, entra o painel "Orquestra" (maestro escolhido pelo roteador, paralelas, rodadas, aprovar sem perguntar) e o botão vira "Planejar". O roteador recebe instalado ou não (`AgentAvailability`) e os limites do `UsageModel`.
 - Snapshots: `scripts/snapshots.sh docs/screens/fase-4 "" fase-4` (`DemoOrchestra`, estados feitos com eventos pelo `OrchestraState` real).
 
 ### Aprovação na tela e na ilha (app)
 
-- Modo aprovação (`ScoreApprovalView`, só na orquestra ao vivo com o pedido do plano aberto). A mesma partitura com cartões editáveis (`EditableScoreCard`: tipo, título, executor e revisor em menus com o modelo, o motivo do roteador em português, remover) e o painel da tarefa selecionada (`TaskInspector`: descrição, critérios um por linha, complexidade, dependências). Tudo passa pelo `ScoreEditor` com o `Router` da orquestra, então tipo e complexidade roteiam de novo. Rodapé com o primeiro bloqueio, Adicionar tarefa, Desfazer edições, Recusar e Aprovar plano (⌘↩). Aprovar com edição manda a partitura por `OrchestraControl.submit` e responde `approve` pelo canal `window`.
+- Modo aprovação (`ScoreApprovalView`, só na orquestra ao vivo com o pedido do plano aberto). A mesma partitura com cartões editáveis (`EditableScoreCard`: rótulo, tipo, título, executor e revisor em menus com o modelo, o `why` do maestro e o motivo do roteador em português, remover) e o painel da tarefa selecionada (`TaskInspector`: descrição, critérios um por linha, complexidade, dependências). Tudo passa pelo `ScoreEditor` com o `Router` da orquestra, então tipo e complexidade roteiam de novo. Rodapé com o primeiro bloqueio, Adicionar tarefa, Desfazer edições, Recusar e Aprovar plano (⌘↩). Aprovar com edição manda a partitura por `OrchestraControl.submit` e responde `approve` pelo canal `window`.
 - Outras decisões (tarefa que falhou, revisão final) aparecem acima da partitura (`OrchestraDecisionsPanel`) com as opções do pedido.
 - Ilha. `IslandMode` ganhou `orchestraApproval`, `orchestraCompact`, `orchestraExpanded` e `orchestraResult`; `IslandMode.resolve(runMode:orchestra:isHovering:orchestraResultDismissed:)` decide: decisão pendente da orquestra sempre aparece; senão a execução simples na tela ganha; senão a orquestra rodando; senão o resultado dela até sumir (5 s, como o da execução). `OrchestraState.islandLine` ("Orquestra 4/7 · Kiro T3 · Claude T5", com o agente ativo de cada tarefa) e `islandApprovalTitle` ("Plano pronto · 7 tarefas", "T2 precisa de decisão"). Na ilha: plano com Ver e Aprovar (canal `island`, plano como está), tarefa que falhou com Ver, Pular e Outro agente, progresso e resultado; clicar abre a janela na orquestra (`MainWindowRoute.orchestra`). Notificação do sistema para pedidos e para o fim.
 

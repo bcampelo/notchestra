@@ -356,6 +356,15 @@ enum WindowSnapshots {
                 model.showsAllProjects = true
                 model.sidebarSelection = .project(DemoOrchestra.directory)
             },
+            // Saída ao vivo: a Claude reviewer on stream-json. The terminal shows the formatted lines
+            // (text, • tool, $ command in grey, ✗ error in red), never the raw JSON.
+            Screen(name: "17-terminal-stream-json", playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.sidebarSelection = .all
+                model.selectedRunId = DemoFixtures.streamRunId
+                model.selectedRound = 1
+                model.terminal.selectedTab = .agent(agentId: "claude", role: .reviewer)
+            },
             Screen(name: "06-orquestras-vazia", playsLive: false) { model in
                 DemoOrchestra.configure(model)
                 model.orchestras.setDemo(records: [], states: [:], live: nil)
@@ -436,6 +445,7 @@ enum WindowSnapshots {
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
         if set == "fase-4" { renderOrchestraIsland(to: directory) }
+        if set == "fase-4" { DemoFixtures.writeStreamRun(to: fixture.store) }
         let screens = list.filter { screen in filter.map { screen.name.contains($0) } ?? true }
         let crowded = screens.contains(where: \.manyProjects) ? DemoFixtures.make(manyProjects: true) : nil
         defer { if let crowded { try? FileManager.default.removeItem(at: crowded.root) } }

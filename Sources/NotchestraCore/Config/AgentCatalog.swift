@@ -59,10 +59,10 @@ public struct AgentCatalog: Codable, Sendable, Equatable {
                 problems.append("\(label): arguments must contain \(AgentDefinition.promptPlaceholder).")
             }
             if agent.timeoutSeconds <= 0 { problems.append("\(label): timeoutSeconds must be greater than zero.") }
-            if case .json(let path, let errorPath, let deniedPath) = agent.output {
-                if path.isEmpty { problems.append("\(label): output.textPath is empty.") }
-                if errorPath?.isEmpty == true { problems.append("\(label): output.errorPath is empty.") }
-                if deniedPath?.isEmpty == true { problems.append("\(label): output.permissionDenialsPath is empty.") }
+            if let paths = agent.output.paths {
+                if paths.text.isEmpty { problems.append("\(label): output.textPath is empty.") }
+                if paths.error?.isEmpty == true { problems.append("\(label): output.errorPath is empty.") }
+                if paths.permissionDenials?.isEmpty == true { problems.append("\(label): output.permissionDenialsPath is empty.") }
             }
         }
         return problems
