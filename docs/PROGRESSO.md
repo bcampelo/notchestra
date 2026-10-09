@@ -418,12 +418,54 @@ A sessão do Kiro encerrou antes de atualizar este arquivo. Resumo a partir do r
 
 ---
 
-## 2026-10-08 · Fase 4, orquestra (Kiro, em andamento)
+## 2026-10-08 · Fase 4, orquestra (Kiro)
 
-**Orquestra real (passo 6)**
-- `notchestra orchestrate --agents examples/agents.json --dir ~/Projetos/notchestra-teste --auto-approve --parallel 2 --max-rounds 2 --task "calc.py com add e subtract, testes unittest em test_calc.py e seção Usage no README. 2 ou 3 tarefas."` (orquestra `20261008-184233-1412`, cerca de 4 min).
-- Maestro `claude-opus` planejou 3 tarefas: t1 calc.py (código, 1), t2 testes (depende de t1) e t3 README (docs, 1). Roteador: t1 e t2 `kiro-haiku → gemini-pro`, t3 `gemini-flash → claude-sonnet`.
-- t1 e t3 rodaram ao mesmo tempo. t1 aprovada e mesclada; t2 começou depois do merge de t1.
-- t3 falhou: o `claude-sonnet` revisor "alterou arquivos" em `.claude-flow/` (hook do claude-flow instalado nesta máquina, que grava estado na pasta onde o claude roda). O `WorkspaceGuard` desfez e a revisão falhou. Com `--auto-approve`, t3 foi refeita com `kiro-haiku → gemini-pro` e aprovada.
-- Resultado `completed`, 3 tarefas mescladas em `notchestra/orq-20261008-184233-1412`. `python3 -m unittest` no branch: 10 testes OK. O checkout do projeto (branch e arquivos não rastreados) ficou igual, worktrees removidos.
-- Achados: (1) o claude-flow faz todo revisor Claude falhar nesta máquina, em qualquer pasta sem `.claude-flow/` no `.gitignore`; sugestão: pôr `.claude-flow/` no gitignore global (`~/.config/git/ignore`), o que eu não fiz por ser config sua. (2) `__pycache__/` entrou nos commits porque o projeto de teste não tem `.gitignore` (o checkpoint do review-loop faz `git add -A`).
+**Feito** (um commit por passo; `scripts/test.sh` com 450 testes e `scripts/build-app.sh` verdes a cada passo; `check-composer`, `check-integrations` e `check-sessions` passam no fim)
+1. Variantes de modelo (5a64683, `docs/decisoes/0007`). `claude`, `kiro-cli chat` e `agy` aceitam `--model` por chamada (conferido com `--help`, `--list-models`, `agy models` e uma chamada real curta de cada). Entradas novas: `claude-opus/sonnet/haiku`, `kiro-opus/sonnet/haiku`, `gemini-pro/flash`. Campos opcionais `model` e `family`. Variantes da mesma CLI dividem a cota (lida uma vez por CLI).
+2. Partitura e maestro (8ce19e8). `Score`, `ScoreTask`, validação (ids, dependências, ciclo), `ScoreParser` com nova tentativa, `Maestro` protegido pelo `WorkspaceGuard`, `fake-planner.sh`.
+3. Roteador (b815ed6). `routing.json` com padrão, regras por tipo e complexidade, revisor de outra família, pula não instalado, teste falho e cota acima de 80%, limite por agente, motivo estruturado.
+4. Aprovação (f0efed0). `ApprovalRequest`/`ApprovalResponse`/`ApprovalCenter` genéricos (primeira resposta vence, quem, canal, quando) e `ScoreEditor`.
+5. Worktrees (2858971). Integração `notchestra/orq-<id>`, tarefas `notchestra/orq-<id>-<tarefa>` (o git não aceita a barra do spec, ver ARQUITETURA), merge `--no-ff`, conflito, worktree de correção, limpeza mantendo branches.
+6. Agendador (59ef4e4). Paralelo com limite global e por agente, merge na ordem, resolver conflito, pausa parcial com decisão (outro agente, pular em cascata, cancelar), pausar/retomar, `OrchestraEvent`, `notchestra orchestrate`. Testes com agentes falsos, inclusive duas tarefas ao mesmo tempo (log de início e fim).
+7. Revisão final e até 2 ondas de correção (164282d).
+8. Persistência e CLI (480924d). `orchestras/<id>/` com `orchestra.json`, `events.jsonl` e `maestro/`; tarefas ligadas aos `runIds` do `RunStore`; `OrchestraState`; `notchestra orchestras list|show`; Ctrl-C espera os agentes pararem.
+9. Tela da partitura (7f4d465). Sidebar "Orquestras", lista, cabeçalho (progresso, quem roda, tempo, Pausar/Retomar, Cancelar), grafo por profundidade com linhas, cartões com LED do canal, modelo, rodada, estado e veredito; clique abre a execução da tarefa com "Voltar para a partitura" (⌘[). Compositor com "Execução simples | Orquestra".
+10. Aprovação na tela e na ilha (e30d8e1). Plano editável com o motivo do roteador, painel de decisões, ilha com "Plano pronto · N tarefas" (Ver e Aprovar), "T2 precisa de decisão", "Orquestra 4/7 · Kiro T3 · Claude T5" e o resultado. Notificações.
+- Snapshots em `docs/screens/fase-4/` (`scripts/snapshots.sh docs/screens/fase-4 "" fase-4`).
+
+**Orquestras reais em ~/Projetos/notchestra-teste**
+- `20261008-184233-1412` (passo 6, sem revisão final): maestro `claude-opus`, 3 tarefas (calc.py, testes, README), t1 e t3 ao mesmo tempo, t2 depois do merge de t1. t3 falhou porque o revisor `claude-sonnet` "alterou" `.claude-flow/`; com `--auto-approve` foi refeita com `kiro-haiku → gemini-pro` e aprovada. `completed`, 10 testes OK no branch, checkout do projeto intacto.
+- `20261008-195359-1f28` (com revisão final): 2 tarefas em paralelo (greet.py com testes e .gitignore). t1 falhou na rodada 2 porque o revisor `gemini-pro` rodou os testes e deixou `__pycache__/`; refeita com `kiro-sonnet` e aprovada. A revisão final do `claude-opus` falhou por `.claude-flow/` no worktree de integração; com `--auto-approve` terminou `notApproved` com o motivo.
+
+**Achados que precisam de você**
+- O plugin `ruflo` (claude-flow) do Claude grava `.claude-flow/` na pasta onde o `claude` roda. Todo revisor ou maestro Claude falha por isso em pastas sem `.claude-flow/` no gitignore. Sugestão: pôr `.claude-flow/` no gitignore global (`~/.config/git/ignore`) ou desativar o plugin no modo `-p`. Não mexi na sua config.
+- Revisores que rodam testes Python criam `__pycache__/`. Sugestão: `PYTHONDONTWRITEBYTECODE=1` no `environment` dos agentes revisores no agents.json, ou `.gitignore` nos projetos. Não mudei o agents.json padrão por isso; vale decidir.
+
+**Decisões**
+- Branch de tarefa com hífen (`orq-<id>-t1`), porque o git não permite `orq-<id>` e `orq-<id>/t1` juntos.
+- Merge assim que a tarefa é aprovada (não no fim), para as dependentes partirem da integração já com ela.
+- Pasta suja não bloqueia a orquestra (worktrees partem do HEAD); o compositor avisa que as mudanças ficam de fora.
+- Edição do plano volta por `OrchestraControl.submit` e não pelo `ApprovalResponse`, para o pedido continuar genérico (Discord aprova sem editar).
+- `autoApprove` também decide falhas: uma nova tentativa com outro agente, depois pula; na revisão final, mantém o resultado.
+- Uma orquestra ao vivo por vez no app; execução simples e orquestra podem rodar juntas. Na ilha, decisão pendente da orquestra sempre aparece; senão a execução simples ganha.
+- O status "falhou no último teste" do roteador ainda não é preenchido pelo app (só instalado e cota).
+
+**Não verificado**
+- Ilha e tela com uma orquestra real no app (só a CLI rodou de verdade; o app foi conferido com snapshots e os checks).
+- Cliques reais no painel do DynamicNotchKit (Aprovar e Ver na ilha), atalho ⌘↩ do Aprovar plano, menus de agente nos cartões.
+- Conflito de merge com agentes reais (só com o agente falso).
+
+**O que o Breno precisa conferir na tela**
+1. Sidebar > Orquestras: a orquestra que a CLI rodou (`20261008-195359-1f28`) aparece com "Sem aprovação final" e 2/2. A partitura mostra os cartões, a revisão final com o motivo e o branch.
+2. Clicar num cartão abre a execução da tarefa (terminal, diff, veredito). "Voltar para a partitura" e ⌘[ voltam.
+3. Nova execução (⌘N) > "Orquestra": o texto vira "Pedido", aparece o painel com o maestro, paralelas, rodadas e "Aprovar o plano sem perguntar". Numa pasta suja, aviso laranja e o botão Planejar continua liberado.
+4. Planeje um pedido pequeno no notchestra-teste sem aprovar automaticamente. Durante o planejamento a tela mostra "Maestro planejando" com as últimas linhas.
+5. Com o plano pronto: a ilha mostra "Plano pronto · N tarefas" com Ver e Aprovar (confira se o primeiro clique funciona com outro app na frente) e chega uma notificação.
+6. Ver abre a janela no modo aprovação. Troque o executor de um cartão, edite um título, mude a complexidade (o roteador escolhe de novo os que você não mexeu), selecione um cartão e edite os critérios, crie uma dependência circular (o Aprovar trava com a mensagem), desfaça, remova e adicione uma tarefa. Aprovar plano (⌘↩).
+7. Rodando: a ilha compacta mostra o agente e "4/7"; com o ponteiro em cima, "Orquestra 4/7 · Kiro T3 · …" e as tarefas. Os LEDs dos cartões acendem na cor do canal de quem trabalha.
+8. Pausar: nada novo começa, as tarefas em andamento terminam. Retomar volta. Cancelar para tudo, sem processos de agente sobrando (`ps`), e os branches ficam (`git branch --list 'notchestra/*'`).
+9. Se uma tarefa falhar: painel "T… falhou e precisa de decisão" na tela e na ilha. Teste "Tentar com outro agente" e "Pular tarefa" (as dependentes viram puladas).
+10. No fim: resultado na ilha por 5 s, notificação, e `git log --graph notchestra/orq-<id>` com um merge por tarefa. Seu checkout e o main não mudaram.
+
+**Próximo passo**
+- Breno conferir a lista acima e decidir os dois achados (claude-flow e `__pycache__`). Depois, revisão da Fase 4 e Fase 3.4 (identidade visual, já com a partitura).
