@@ -62,6 +62,13 @@ Foco do Breno: enxergar tudo o que os agentes fazem e escrever prompts com confo
 - Aprovação enxuta, partitura como workflow e terminal separado por agente
 - Especificação em `docs/prompts/10-kiro-fase-4-1-eficiencia.md`
 
+## Fase 4.2 · Palco de orquestra e pronto para o público
+- Palco desenhado com cada agente como um músico no seu lugar
+- Primeiro uso sem configurar nada (detecta CLIs e monta a configuração)
+- Portão de testes, PR com `gh` e resumo com o ganho
+- DMG, notarização, Homebrew e modo demo para o vídeo
+- Especificação em `docs/prompts/11-kiro-fase-4-2-publico.md`
+
 ## Fase 3.5 · Controle remoto
 Detalhes em `docs/ideias/controle-remoto.md`.
 - `ApprovalCenter` e pontos de decisão no fluxo (limite de rodadas, reprovações seguidas, resultado final)

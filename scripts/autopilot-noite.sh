@@ -3,14 +3,14 @@
 # Para cada passo o Kiro executa e o Claude revisa, até 3 rodadas.
 # Se um passo falhar, guarda o trabalho num commit wip e tenta de novo (até 3 vezes, esperando 15 e 30 min).
 # Se ainda falhar, o script para e não segue para o próximo.
-# Especificação dos passos 1 a 7 em docs/prompts/09-kiro-palco-e-fase-3-4.md e 8 a 11 em docs/prompts/10-kiro-fase-4-1-eficiencia.md.
+# Especificação dos passos 1 a 7 em docs/prompts/09-kiro-palco-e-fase-3-4.md 8 a 11 em docs/prompts/10-kiro-fase-4-1-eficiencia.md e 12 a 15 em docs/prompts/11-kiro-fase-4-2-publico.md.
 #
-# Uso: caffeinate -dims scripts/autopilot-noite.sh [passo_inicial] [passo_final]   (padrão 1 11)
+# Uso: caffeinate -dims scripts/autopilot-noite.sh [passo_inicial] [passo_final]   (padrão 1 15)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 START="${1:-1}"
-END="${2:-11}"
+END="${2:-15}"
 BIN="$HOME/bin/notchestra-stable"
 AGENTS="scripts/dev-agents.json"
 LOG="$HOME/Projetos/autopilot-noite-$(date +%Y%m%d-%H%M).log"
@@ -42,18 +42,25 @@ title_for() {
         9) echo "Custo estimado e real" ;;
         10) echo "Tela simples e terminal separado" ;;
         11) echo "Maestro em conversa e assumir uma tarefa" ;;
+        12) echo "Palco como orquestra" ;;
+        13) echo "Primeiro uso sem configurar nada" ;;
+        14) echo "PR, portão de testes e resumo" ;;
+        15) echo "Distribuição e modo demo" ;;
         *) return 1 ;;
     esac
 }
 
 spec_for() {
-    if [ "$1" -le 7 ]; then echo "docs/prompts/09-kiro-palco-e-fase-3-4.md"; else echo "docs/prompts/10-kiro-fase-4-1-eficiencia.md"; fi
+    if [ "$1" -le 7 ]; then echo "docs/prompts/09-kiro-palco-e-fase-3-4.md"
+    elif [ "$1" -le 11 ]; then echo "docs/prompts/10-kiro-fase-4-1-eficiencia.md"
+    else echo "docs/prompts/11-kiro-fase-4-2-publico.md"; fi
 }
 
 shots_for() {
     case "$1" in
         1|2) echo "docs/screens/fase-4/" ;;
         8|9|10|11) echo "docs/screens/fase-4-1/" ;;
+        12|13|14|15) echo "docs/screens/fase-4-2/" ;;
         *) echo "docs/screens/fase-3-4/" ;;
     esac
 }
