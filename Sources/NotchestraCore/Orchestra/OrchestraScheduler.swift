@@ -45,10 +45,12 @@ struct OrchestraScheduler: Sendable {
         /// Nil when the request was withdrawn (cancelled).
         case decision(taskId: String, optionId: String?)
         case resumed
+        /// From `OrchestraControl`; nil when the wait was cancelled.
+        case command(OrchestraControl.Command?)
     }
 
     enum Phase: Equatable {
-        case pending, running, resolving, deciding, merged, skipped
+        case pending, running, resolving, deciding, takenOver, merged, skipped
     }
 
     struct StuckError: Error, CustomStringConvertible {
@@ -59,18 +61,24 @@ struct OrchestraScheduler: Sendable {
     func run() async throws -> Result {
         let state = State(score: score)
         try await withThrowingTaskGroup(of: Completion.self) { group in
+            listen(state, &group)
             try await startReady(state, &group)
             while !state.cancelled {
-                guard let completion = try await group.next() else {
+                // The command listener never ends on its own: nothing else running and nobody
+                // working by hand means done, or stuck.
+                if state.children == 0, !state.phase.values.contains(.takenOver) {
                     if state.allDone { break }
                     throw StuckError(tasks: state.order.filter { state.phase[$0] == .pending })
                 }
+                guard let completion = try await group.next() else { break }
+                if case .command = completion { state.listening = false } else { state.children -= 1 }
                 if Task.isCancelled {
                     state.cancelled = true
                     break
                 }
                 try await handle(completion, state, &group)
                 if state.cancelled { break }
+                listen(state, &group)
                 try await startReady(state, &group)
                 if state.allDone && state.active.isEmpty { break }
             }
@@ -99,6 +107,15 @@ struct OrchestraScheduler: Sendable {
         var cancelled = false
         var waitingForResume = false
         var announcedPause = false
+        /// Group children other than the command listener (runs, decisions, the resume wait).
+        var children = 0
+        var listening = false
+        /// Session of each running run, to stop one task's agent when it is taken over.
+        var sessions: [String: RunSession] = [:]
+        /// Taken over while running: the run's end turns the task over instead of the usual handling.
+        var takingOver = Set<String>()
+        /// Open decision of each failed task (the `takeOver` option answers it).
+        var decisionRequests: [String: String] = [:]
 
         init(score: Score) {
             tasks = Dictionary(uniqueKeysWithValues: score.tasks.map { ($0.id, $0) })
@@ -126,6 +143,23 @@ struct OrchestraScheduler: Sendable {
         }
     }
 
+    // MARK: Children
+
+    /// Adds a child that counts for "something is still going on".
+    private func add(_ state: State, _ group: inout ThrowingTaskGroup<Completion, Error>,
+                     _ operation: @escaping @Sendable () async -> Completion) {
+        state.children += 1
+        group.addTask(operation: operation)
+    }
+
+    /// Keeps one child waiting for the next `OrchestraControl` command.
+    private func listen(_ state: State, _ group: inout ThrowingTaskGroup<Completion, Error>) {
+        guard !state.listening else { return }
+        state.listening = true
+        let control = control
+        group.addTask { .command(await control.nextCommand()) }
+    }
+
     // MARK: Starting
 
     private func startReady(_ state: State, _ group: inout ThrowingTaskGroup<Completion, Error>) async throws {
@@ -133,7 +167,7 @@ struct OrchestraScheduler: Sendable {
             if !state.waitingForResume {
                 state.waitingForResume = true
                 let control = control
-                group.addTask {
+                add(state, &group) {
                     await control.waitUntilResumed()
                     return .resumed
                 }
@@ -177,20 +211,21 @@ struct OrchestraScheduler: Sendable {
         let runId = RunStore.makeRunId()
         state.runs[taskId, default: []].append(runId)
         emit(.taskStarted(taskId: taskId, runId: runId, executor: executor, reviewer: reviewer, attempt: attempt, purpose: purpose))
-        let scheduler = self
-        group.addTask {
-            await scheduler.runLoop(taskId, purpose: purpose, runId: runId, config: config)
-        }
-    }
-
-    /// One review-loop, its events forwarded as `taskRun`.
-    private func runLoop(_ taskId: String, purpose: TaskRunPurpose, runId: String, config: ReviewLoopConfig) async -> Completion {
         let origin = RunOrigin(orchestraId: orchestraId, taskId: taskId, projectPath: manager.repository.path)
         let context = RunContext(
             runId: runId, agents: catalog, runner: runner, store: store, ignoredPaths: manager.ignoredPaths, origin: origin,
             profiles: router.profiles
         )
         let session = RunSession(workflow: ReviewLoop(config: config), context: context)
+        state.sessions[taskId] = session
+        let scheduler = self
+        add(state, &group) {
+            await scheduler.runLoop(taskId, purpose: purpose, runId: runId, session: session)
+        }
+    }
+
+    /// One review-loop, its events forwarded as `taskRun`.
+    private func runLoop(_ taskId: String, purpose: TaskRunPurpose, runId: String, session: RunSession) async -> Completion {
         let updates = session.start()
         let emit = emit
         let (outcome, detail) = await withTaskCancellationHandler { () async -> (RunOutcome?, String?) in
@@ -229,28 +264,113 @@ struct OrchestraScheduler: Sendable {
             state.waitingForResume = false
 
         case .decision(let taskId, let optionId):
+            state.decisionRequests[taskId] = nil
             try await decide(taskId, optionId: optionId, state)
+
+        case .command(let command):
+            switch command {
+            case .takeOver(let taskId)?: try await takeOver(taskId, state)
+            case .handBack(let taskId, let choice)?: try await handBack(taskId, choice, state, &group)
+            case nil: break
+            }
 
         case .run(let taskId, let purpose, let outcome, let detail):
             state.active[taskId] = nil
+            state.sessions[taskId] = nil
             guard let task = state.tasks[taskId] else { return }
+            if state.takingOver.remove(taskId) != nil {
+                // Stopped for "Assumir": whatever the run ended with, the worktree is the user's now.
+                try await turnOver(task, state)
+                return
+            }
             guard outcome == .approved else {
                 let what = purpose == .work ? "Task \(taskId)" : "Resolving the conflict of \(taskId)"
                 try await fail(task, detail: detail ?? "\(what) ended with \(outcome?.rawValue ?? "an error").", state, &group)
                 return
             }
-            let result = purpose == .work
-                ? try await manager.merge(taskId, title: task.title)
-                : try await manager.mergeResolved(taskId, title: task.title)
-            switch result {
-            case .merged(let commit):
-                try await markMerged(taskId, commit: commit, state)
-            case .nothingToMerge:
-                try await markMerged(taskId, commit: nil, state)
-            case .conflict(let files):
-                emit(.taskConflict(taskId: taskId, files: files))
-                try await resolveConflict(task, files: files, state, &group)
+            try await mergeApproved(task, purpose: purpose, state, &group)
+        }
+    }
+
+    /// Merges an approved task (or its resolved conflict); a conflict starts the resolution.
+    private func mergeApproved(
+        _ task: ScoreTask, purpose: TaskRunPurpose, _ state: State, _ group: inout ThrowingTaskGroup<Completion, Error>
+    ) async throws {
+        let result = purpose == .work
+            ? try await manager.merge(task.id, title: task.title)
+            : try await manager.mergeResolved(task.id, title: task.title)
+        switch result {
+        case .merged(let commit):
+            try await markMerged(task.id, commit: commit, state)
+        case .nothingToMerge:
+            try await markMerged(task.id, commit: nil, state)
+        case .conflict(let files):
+            emit(.taskConflict(taskId: task.id, files: files))
+            try await resolveConflict(task, files: files, state, &group)
+        }
+    }
+
+    // MARK: Taken over
+
+    /// "Assumir": stops the running agent (the run's end turns the task over) or answers the open
+    /// decision with `takeOver`. Anything else (pending, a conflict resolution, done) is ignored.
+    private func takeOver(_ taskId: String, _ state: State) async throws {
+        switch state.phase[taskId] {
+        case .running?:
+            guard let session = state.sessions[taskId], !state.takingOver.contains(taskId) else { return }
+            state.takingOver.insert(taskId)
+            session.cancel()
+        case .deciding?:
+            guard let requestId = state.decisionRequests[taskId] else { return }
+            // The decision child gets the answer and comes back as `.decision(takeOver)`.
+            _ = try? await approvals.respond(
+                to: requestId, option: OrchestraApprovals.TaskOption.takeOver, channel: "window", respondedBy: nil
+            )
+        default:
+            return
+        }
+    }
+
+    /// The task waits for the user's session in its worktree; no agent is busy with it.
+    private func turnOver(_ task: ScoreTask, _ state: State) async throws {
+        guard let directory = await manager.taskDirectory(task.id) else {
+            throw WorktreeManager.WorktreeError.notPrepared
+        }
+        state.phase[task.id] = .takenOver
+        emit(.taskTakenOver(taskId: task.id, agentId: task.executor ?? "", directory: directory.path))
+    }
+
+    /// The session closed: review what is in the worktree, merge it as done, or throw the uncommitted
+    /// part away and give the task back to its executor.
+    private func handBack(
+        _ taskId: String, _ choice: TaskHandBack, _ state: State, _ group: inout ThrowingTaskGroup<Completion, Error>
+    ) async throws {
+        guard state.phase[taskId] == .takenOver, let task = state.tasks[taskId],
+              let executor = task.executor, let reviewer = task.reviewer
+        else { return }
+        emit(.taskHandedBack(taskId: taskId, choice: choice))
+        state.phase[taskId] = .running
+        switch choice {
+        case .done:
+            try await manager.commitWorktree(taskId, message: "notchestra: \(taskId) done by hand")
+            try await mergeApproved(task, purpose: .work, state, &group)
+        case .review, .discard:
+            if choice == .review {
+                try await manager.commitWorktree(taskId, message: "notchestra: \(taskId) worked on by hand")
+            } else {
+                try await manager.discardWorktreeChanges(taskId)
             }
+            guard let directory = await manager.taskDirectory(taskId) else { throw WorktreeManager.WorktreeError.notPrepared }
+            state.active[taskId] = (executor, reviewer)
+            // A review covers the whole task, from where its branch left the integration.
+            let base = choice == .review ? try await manager.taskBase(taskId) : nil
+            let config = ReviewLoopConfig(
+                executor: executor, reviewer: reviewer, maxRounds: maxRounds, workingDirectory: directory.path,
+                task: OrchestraPrompts.task(task, in: state.currentScore), acceptanceCriteria: task.criteria,
+                branch: manager.taskBranch(taskId), reviewFirst: choice == .review, baseCommit: base
+            )
+            launch(taskId, purpose: .work, config: config, executor: executor, reviewer: reviewer,
+                   attempt: state.attempts[taskId] ?? 1, state, &group)
         }
     }
 
@@ -305,9 +425,10 @@ struct OrchestraScheduler: Sendable {
             try await decide(task.id, optionId: option, state)
             return
         }
+        state.decisionRequests[task.id] = request.id
         let approvals = approvals
         let emit = emit
-        group.addTask {
+        add(state, &group) {
             do {
                 let response = try await approvals.ask(request)
                 emit(.approvalResolved(response))
@@ -319,8 +440,10 @@ struct OrchestraScheduler: Sendable {
     }
 
     private func decide(_ taskId: String, optionId: String?, _ state: State) async throws {
-        guard let task = state.tasks[taskId] else { return }
+        guard let task = state.tasks[taskId], state.phase[taskId] == .deciding else { return }
         switch optionId {
+        case OrchestraApprovals.TaskOption.takeOver:
+            try await turnOver(task, state)
         case OrchestraApprovals.TaskOption.retry:
             let decision = router.route(task, busy: state.busy, excluding: state.tried[taskId] ?? [])
             guard let executor = decision.executor, let reviewer = decision.reviewer else {

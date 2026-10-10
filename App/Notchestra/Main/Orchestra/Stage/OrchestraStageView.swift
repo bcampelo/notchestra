@@ -11,6 +11,8 @@ struct OrchestraStageView: View {
     let isLive: Bool
     let onOpenRun: (String) -> Void
     let onRespond: (ApprovalRequest, String) -> Void
+    /// "Assumir" a task (or go to its session once taken over).
+    var onTakeOver: ((String) -> Void)?
 
     @FocusState private var focused: String?
     @State private var width: CGFloat = 900
@@ -58,6 +60,7 @@ struct OrchestraStageView: View {
                         request: isLive ? request(for: tile.id) : nil,
                         isFocused: focused == tile.id,
                         terminal: terminalTarget(tile.id, ran: progress.currentRunId != nil),
+                        onTakeOver: takeOver(tile.id),
                         onOpen: { open(progress.currentRunId) },
                         onRespond: onRespond
                     )
@@ -78,6 +81,13 @@ struct OrchestraStageView: View {
 
     private func open(_ runId: String?) {
         if let runId { onOpenRun(runId) }
+    }
+
+    /// "Assumir" while the live orchestra allows it, "Abrir sessão" once the task is taken over.
+    private func takeOver(_ taskId: String) -> (() -> Void)? {
+        guard isLive, let onTakeOver,
+              state.canTakeOver(taskId) || state.progress(of: taskId).status == .takenOver else { return nil }
+        return { onTakeOver(taskId) }
     }
 
     /// The task's own terminal window, once it has a run.

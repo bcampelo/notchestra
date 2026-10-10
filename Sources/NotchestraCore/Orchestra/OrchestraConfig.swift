@@ -20,11 +20,15 @@ public struct OrchestraConfig: Codable, Sendable, Equatable {
     public var finalReview: Bool
     /// Correction waves after a rejected final review.
     public var maxWaves: Int
+    /// A plan already made and approved in the conversation with the maestro ("Conversar com o
+    /// maestro"). The orchestra skips the planning call, routes it again (agents the user chose stay)
+    /// and records the approval as answered in the window.
+    public var plan: Score?
 
     public init(
         request: String, workingDirectory: String, maxParallel: Int? = nil,
         maxRounds: Int = OrchestraConfig.defaultMaxRounds, autoApprove: Bool = false, maestro: String? = nil,
-        finalReview: Bool = true, maxWaves: Int = OrchestraConfig.defaultMaxWaves
+        finalReview: Bool = true, maxWaves: Int = OrchestraConfig.defaultMaxWaves, plan: Score? = nil
     ) {
         self.request = request
         self.workingDirectory = workingDirectory
@@ -34,6 +38,7 @@ public struct OrchestraConfig: Codable, Sendable, Equatable {
         self.maestro = maestro
         self.finalReview = finalReview
         self.maxWaves = maxWaves
+        self.plan = plan
     }
 
     public var problems: [String] {

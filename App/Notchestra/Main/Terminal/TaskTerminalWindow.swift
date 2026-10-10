@@ -291,3 +291,24 @@ struct OpenTerminalButton: View {
         .accessibilityLabel("Abrir terminal de \(target.taskId.uppercased())")
     }
 }
+
+/// "Assumir" on a tile of the Palco or a card of the Partitura: stops the task's agent and opens a
+/// session of it in the task's worktree.
+struct TakeOverButton: View {
+    let action: () -> Void
+    let taskId: String
+    var color: Color = Theme.textTertiary
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "hand.raised")
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 22, height: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(color)
+        .help("Assumir: parar o agente e trabalhar nesta tarefa num terminal seu, no worktree dela")
+        .accessibilityLabel("Assumir \(taskId.uppercased())")
+    }
+}

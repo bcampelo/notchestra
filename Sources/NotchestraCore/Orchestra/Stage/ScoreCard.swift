@@ -10,6 +10,8 @@ public struct ScoreCard: Sendable, Equatable {
         case reviewing
         /// Failed after the last round; waits for the user.
         case decision
+        /// Someone took it over: an interactive session works in its worktree.
+        case takenOver
         /// Stopped with an error.
         case failed
         case merged
@@ -44,6 +46,7 @@ public struct ScoreCard: Sendable, Equatable {
                 tone = .working
             }
         case .waitingDecision: tone = .decision
+        case .takenOver: tone = .takenOver
         case .merged: tone = .merged
         case .pending: tone = .waiting
         case .skipped: tone = .stopped

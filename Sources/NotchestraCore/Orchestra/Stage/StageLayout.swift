@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the stage (Palco) draws: the tiles in their order (needs a decision, running, reviewing,
-/// waiting on a dependency) and the finished tasks of the "Concluídas" strip. Plan order inside each
+/// What the stage (Palco) draws: the tiles in their order (needs a decision, taken over, running,
+/// reviewing, waiting on a dependency) and the finished tasks of the "Concluídas" strip. Plan order inside each
 /// group.
 public struct StageLayout: Sendable, Equatable {
     /// A merged task stays on the stage with a green outline this long, then becomes a chip.
@@ -20,6 +20,8 @@ public struct StageLayout: Sendable, Equatable {
             switch progress.status {
             case .waitingDecision:
                 status = .decision
+            case .takenOver:
+                status = .takenOver
             case .running, .resolvingConflict:
                 if let outcome = progress.lastOutcome, outcome != .approved {
                     status = .failed

@@ -13,6 +13,8 @@ public enum OrchestraApprovals {
         public static let skip = "skip"
         /// Stop the whole orchestra.
         public static let cancel = "cancel"
+        /// Work on the task by hand in an interactive session ("Assumir", `TaskHandBack` afterwards).
+        public static let takeOver = "takeOver"
     }
 
     public enum FinalOption {
@@ -42,6 +44,7 @@ public enum OrchestraApprovals {
         if canRetry { options.append(.init(id: TaskOption.retry, label: "Try another agent", role: .primary)) }
         options += [
             .init(id: TaskOption.skip, label: "Skip task"),
+            .init(id: TaskOption.takeOver, label: "Take over"),
             .init(id: TaskOption.cancel, label: "Cancel everything", role: .destructive),
         ]
         return ApprovalRequest(

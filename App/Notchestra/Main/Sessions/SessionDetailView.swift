@@ -10,6 +10,8 @@ struct SessionDetailView: View {
 
     var body: some View {
         let sessions = model.sessions
+        let chat = sessions.maestroChats[session.id]
+        let takeOver = sessions.takeOvers[session.id]
         VStack(spacing: 0) {
             SessionHeaderView(
                 session: session,
@@ -19,6 +21,8 @@ struct SessionDetailView: View {
                 onRestart: { sessions.restart(session.id) },
                 onStop: { sessions.stop(session.id) },
                 isReviewOpen: sessions.isReviewPanelOpen(session.id),
+                showsReview: chat == nil && takeOver == nil,
+                badge: chat != nil ? Mascot.name : takeOver.map { "\($0.taskId.uppercased()) assumida" },
                 onReview: { sessions.toggleReview(session.id) }
             )
             Rectangle().fill(Theme.hairline).frame(height: 1)
@@ -36,7 +40,20 @@ struct SessionDetailView: View {
                         }
                     }
                 }
-                if sessions.isReviewPanelOpen(session.id), let review = sessions.reviews[session.id] {
+                if let chat {
+                    Rectangle().fill(Theme.hairline).frame(width: 1)
+                    MaestroChatPanel(
+                        chat: chat, catalog: model.run.catalog, agentName: model.run.agentName,
+                        onOpenOrchestra: { model.showOrchestra($0) }
+                    )
+                } else if let takeOver {
+                    Rectangle().fill(Theme.hairline).frame(width: 1)
+                    TakeOverPanel(
+                        takeOver: takeOver, session: session, catalog: model.run.catalog,
+                        onStop: { sessions.stop(session.id) },
+                        onOpenOrchestra: { model.showOrchestra(takeOver.orchestraId) }
+                    )
+                } else if sessions.isReviewPanelOpen(session.id), let review = sessions.reviews[session.id] {
                     Rectangle().fill(Theme.hairline).frame(width: 1)
                     SessionReviewPanel(
                         review: review, canPaste: session.isRunning,

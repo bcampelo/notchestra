@@ -176,6 +176,19 @@ struct RunComposerView: View {
                     .help("Salvar a tarefa, os critérios, os agentes e as rodadas como modelo")
                 }
             }
+            if isOrchestra {
+                Button {
+                    model.converse()
+                } label: {
+                    Label("Conversar com o maestro", systemImage: "bubble.left.and.text.bubble.right")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                }
+                .buttonStyle(.themeSecondary)
+                .disabled(!model.canConverse)
+                .help("Abrir o maestro num terminal para montar o plano conversando. O pedido pode ficar vazio.")
+            }
         }
     }
 

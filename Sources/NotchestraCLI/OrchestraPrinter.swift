@@ -51,6 +51,10 @@ struct OrchestraPrinter {
             write("  ✗ \(id) failed: \(detail)")
         case .taskSkipped(let id, let dependency):
             write("  \(id) skipped" + (dependency.map { " (depends on \($0))" } ?? ""))
+        case .taskTakenOver(let id, let agent, let directory):
+            write("  \(id) taken over: \(agent) in \(directory)")
+        case .taskHandedBack(let id, let choice):
+            write("  \(id) handed back: \(choice.rawValue)")
         case .finalReviewStarted(let agent, let wave):
             write("\n── Final review" + (wave > 0 ? " after wave \(wave)" : "") + " · \(agent)")
         case .finalVerdict(_, let verdict, let detail):

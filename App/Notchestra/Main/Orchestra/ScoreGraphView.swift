@@ -75,6 +75,8 @@ struct ScoreCardView: View {
     var cost: CostSummary.TaskLine?
     /// The task's own terminal window, once it has run.
     var terminal: TaskTerminalTarget?
+    /// "Assumir" (or going to the session of a task already taken over). Nil when not offered.
+    var onTakeOver: (() -> Void)?
     var isSelected = false
     let onOpen: () -> Void
 
@@ -125,11 +127,16 @@ struct ScoreCardView: View {
         .accessibilityLabel("\(task.label), \(task.title), \(pill(card).text)")
         // Outside the card's button, so its click is its own.
         .overlay(alignment: .bottomTrailing) {
-            if let terminal {
-                OpenTerminalButton(target: terminal)
-                    .padding(.trailing, 7)
-                    .padding(.bottom, 8)
+            HStack(spacing: 0) {
+                if let onTakeOver {
+                    TakeOverButton(action: onTakeOver, taskId: task.id, color: card.tone == .takenOver ? Theme.accentText : Theme.textTertiary)
+                }
+                if let terminal {
+                    OpenTerminalButton(target: terminal)
+                }
             }
+            .padding(.trailing, 7)
+            .padding(.bottom, 8)
         }
     }
 
@@ -138,7 +145,7 @@ struct ScoreCardView: View {
         if isSelected { return Theme.accent }
         switch card.tone {
         case .working, .reviewing: return channel(card.workingAgent).opacity(0.5)
-        case .decision: return Theme.accent.opacity(0.5)
+        case .decision, .takenOver: return Theme.accent.opacity(0.5)
         case .failed: return Theme.danger.opacity(0.55)
         case .merged, .waiting, .stopped: return .clear
         }
@@ -147,7 +154,7 @@ struct ScoreCardView: View {
     private func ring(_ card: ScoreCard) -> Color? {
         switch card.tone {
         case .working, .reviewing: channel(card.workingAgent).opacity(0.07)
-        case .decision: Theme.accent.opacity(0.08)
+        case .decision, .takenOver: Theme.accent.opacity(0.08)
         default: nil
         }
     }
@@ -175,6 +182,7 @@ struct ScoreCardView: View {
         case .working: (progress.status == .resolvingConflict ? "Conflito" : "Executando", Theme.accentText, nil)
         case .reviewing: ("Revisando", channelText(card.reviewer), channel(card.reviewer).opacity(0.12))
         case .decision: ("Decisão", Theme.accentText, Theme.accent.opacity(0.14))
+        case .takenOver: ("Com você", Theme.accentText, Theme.accent.opacity(0.14))
         case .failed: ("Falhou", Theme.dangerText, nil)
         case .merged: ("Mesclada", Theme.successText, nil)
         case .waiting: ("Na fila", Theme.textTertiary, Theme.inset)
@@ -203,8 +211,8 @@ struct ScoreCardView: View {
             costText
                 .font(Theme.mono)
                 .lineLimit(1)
-            // Room for "Abrir terminal", drawn over the card.
-            Color.clear.frame(width: terminal == nil ? 0 : 16, height: 1)
+            // Room for "Assumir" and "Abrir terminal", drawn over the card.
+            Color.clear.frame(width: (terminal == nil ? 0 : 16) + (onTakeOver == nil ? 0 : 22), height: 1)
         }
         .frame(height: 14)
     }

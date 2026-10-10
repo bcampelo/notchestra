@@ -14,6 +14,11 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
     /// Branch for the checkpoints. Nil uses `notchestra/<runId>`. When the repository is already on
     /// this branch (an orchestra task worktree), the loop stays on it instead of creating it.
     public let branch: String?
+    /// Round 1 starts with the reviewer, on what is already in the folder (a task handed back after
+    /// someone took it over). A rejection goes to the executor in round 2, as usual.
+    public let reviewFirst: Bool
+    /// Commit the reviewer diffs against. Nil uses HEAD when the run starts.
+    public let baseCommit: String?
 
     public init(
         executor: String,
@@ -23,7 +28,9 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
         task: String,
         acceptanceCriteria: [String] = [],
         gitCheckpoints: Bool = true,
-        branch: String? = nil
+        branch: String? = nil,
+        reviewFirst: Bool = false,
+        baseCommit: String? = nil
     ) {
         self.executor = executor
         self.reviewer = reviewer
@@ -33,10 +40,28 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
         self.acceptanceCriteria = acceptanceCriteria
         self.gitCheckpoints = gitCheckpoints
         self.branch = branch
+        self.reviewFirst = reviewFirst
+        self.baseCommit = baseCommit
     }
 
     private enum CodingKeys: String, CodingKey {
         case executor, reviewer, maxRounds, workingDirectory, task, acceptanceCriteria, gitCheckpoints, branch
+        case reviewFirst, baseCommit
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(executor, forKey: .executor)
+        try c.encode(reviewer, forKey: .reviewer)
+        try c.encode(maxRounds, forKey: .maxRounds)
+        try c.encode(workingDirectory, forKey: .workingDirectory)
+        try c.encode(task, forKey: .task)
+        try c.encode(acceptanceCriteria, forKey: .acceptanceCriteria)
+        try c.encode(gitCheckpoints, forKey: .gitCheckpoints)
+        try c.encodeIfPresent(branch, forKey: .branch)
+        // Only when set, so run.json of a normal run stays as it was.
+        if reviewFirst { try c.encode(reviewFirst, forKey: .reviewFirst) }
+        try c.encodeIfPresent(baseCommit, forKey: .baseCommit)
     }
 
     public init(from decoder: Decoder) throws {
@@ -49,6 +74,8 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
         acceptanceCriteria = try c.decodeIfPresent([String].self, forKey: .acceptanceCriteria) ?? []
         gitCheckpoints = try c.decodeIfPresent(Bool.self, forKey: .gitCheckpoints) ?? true
         branch = try c.decodeIfPresent(String.self, forKey: .branch)
+        reviewFirst = try c.decodeIfPresent(Bool.self, forKey: .reviewFirst) ?? false
+        baseCommit = try c.decodeIfPresent(String.self, forKey: .baseCommit)
     }
 
     public static func load(from url: URL) throws(ConfigError) -> ReviewLoopConfig {
@@ -74,7 +101,8 @@ public struct ReviewLoopConfig: Codable, Sendable, Equatable {
     func with(workingDirectory: String) -> ReviewLoopConfig {
         ReviewLoopConfig(
             executor: executor, reviewer: reviewer, maxRounds: maxRounds, workingDirectory: workingDirectory,
-            task: task, acceptanceCriteria: acceptanceCriteria, gitCheckpoints: gitCheckpoints, branch: branch
+            task: task, acceptanceCriteria: acceptanceCriteria, gitCheckpoints: gitCheckpoints, branch: branch,
+            reviewFirst: reviewFirst, baseCommit: baseCommit
         )
     }
 }

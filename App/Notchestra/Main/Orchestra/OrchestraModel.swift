@@ -60,6 +60,8 @@ final class OrchestraModel {
     @ObservationIgnored private var readsDisk = true
     /// Called for every event of the live orchestra (island, notifications).
     @ObservationIgnored var onEvent: ((OrchestraEvent, OrchestraState) -> Void)?
+    /// A task of the live orchestra was taken over: open its session (orchestra id, task, agent, worktree).
+    @ObservationIgnored var onTakenOver: ((String, String, String, String) -> Void)?
     /// Reads routing.json (replaced by the demo and the checks).
     @ObservationIgnored var policyLoader: () throws(ConfigError) -> RoutingPolicy = { () throws(ConfigError) in
         try RoutingPolicy.load()
@@ -151,13 +153,21 @@ final class OrchestraModel {
 
     // MARK: Starting
 
+    /// The router an orchestra would use now, with the history of past orchestras (the maestro
+    /// conversation routes its plan with it).
+    func makeRouter(catalog: AgentCatalog, policy: RoutingPolicy, profiles: ModelProfiles, statuses: [String: AgentStatus]) -> Router {
+        let history = readsDisk ? RoutingHistory.load(orchestras: store, runs: runStore) : .empty
+        return Router(policy: policy, catalog: catalog, statuses: statuses, profiles: profiles, history: history)
+    }
+
     /// Starts an orchestra. Precondition errors come back as `lastError` and nothing is listed.
+    /// `orchestraId` is given by the maestro conversation, whose folder already holds the plan.
     func start(
         _ config: OrchestraConfig, catalog: AgentCatalog, policy: RoutingPolicy, profiles: ModelProfiles,
-        statuses: [String: AgentStatus]
+        statuses: [String: AgentStatus], orchestraId: String? = nil
     ) {
         guard !isRunning else { return }
-        let id = RunStore.makeRunId()
+        let id = orchestraId ?? RunStore.makeRunId()
         approvals = ApprovalCenter()
         control = OrchestraControl()
         liveId = id
@@ -201,6 +211,9 @@ final class OrchestraModel {
             Task { await refresh() }
         }
         if case .approvalRequested = event { lastError = nil }
+        if case .taskTakenOver(let taskId, let agent, let directory) = event, let liveId {
+            onTakenOver?(liveId, taskId, agent, directory)
+        }
         onEvent?(event, liveState)
     }
 
@@ -281,6 +294,24 @@ final class OrchestraModel {
         isCancelling = true
         let control = control
         Task { await control.cancel() }
+    }
+
+    /// "Assumir" is offered on the task: the live orchestra lets it be taken over now.
+    func canTakeOver(_ taskId: String, of id: String) -> Bool {
+        isLive(id) && liveState.canTakeOver(taskId)
+    }
+
+    /// "Assumir": the orchestra stops the task's agent and answers with `.taskTakenOver`.
+    func takeOver(_ taskId: String) {
+        guard isRunning else { return }
+        let control = control
+        Task { await control.takeOver(taskId) }
+    }
+
+    /// The session of a taken over task closed with the user's choice.
+    func handBack(_ taskId: String, _ choice: TaskHandBack) {
+        let control = control
+        Task { await control.handBack(taskId, choice) }
     }
 
     /// Answers an open request of the live orchestra.

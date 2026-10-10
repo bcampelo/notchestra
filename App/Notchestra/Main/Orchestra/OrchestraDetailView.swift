@@ -48,7 +48,8 @@ struct OrchestraDetailView: View {
                 state: state, stage: orchestras.stage(of: id), catalog: model.run.catalog, agentName: model.run.agentName,
                 isLive: isLive,
                 onOpenRun: { model.openTaskRun($0) },
-                onRespond: { request, option in orchestras.respond(to: request, option: option, channel: "window") }
+                onRespond: { request, option in orchestras.respond(to: request, option: option, channel: "window") },
+                onTakeOver: { model.takeOver($0, of: id) }
             )
             OrchestraResultPanel(state: state)
             costPanel
@@ -77,7 +78,9 @@ struct OrchestraDetailView: View {
                         task: task, progress: progress, catalog: model.run.catalog,
                         agentName: model.run.agentName, verdicts: stage.log(of: task.id).verdicts,
                         cost: costs.task(task.id),
-                        terminal: progress.currentRunId == nil ? nil : TaskTerminalTarget(orchestraId: id, taskId: task.id)
+                        terminal: progress.currentRunId == nil ? nil : TaskTerminalTarget(orchestraId: id, taskId: task.id),
+                        onTakeOver: isLive && (state.canTakeOver(task.id) || progress.status == .takenOver)
+                            ? { model.takeOver(task.id, of: id) } : nil
                     ) {
                         if let runId = progress.currentRunId { model.openTaskRun(runId) }
                     }

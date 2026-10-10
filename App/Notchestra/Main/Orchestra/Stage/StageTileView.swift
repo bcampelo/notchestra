@@ -14,6 +14,9 @@ struct StageTileView: View {
     let isFocused: Bool
     /// "Abrir terminal": the task's log in its own window, once the task has run.
     var terminal: TaskTerminalTarget?
+    /// "Assumir" (stop the agent and work in its worktree in a session), or "Abrir sessão" once taken
+    /// over. Nil when not offered.
+    var onTakeOver: (() -> Void)?
     let onOpen: () -> Void
     let onRespond: (ApprovalRequest, String) -> Void
 
@@ -79,7 +82,7 @@ struct StageTileView: View {
 
     private var borderColor: Color {
         switch tile.status {
-        case .decision: Theme.accent.opacity(0.5)
+        case .decision, .takenOver: Theme.accent.opacity(0.5)
         case .failed: Theme.danger.opacity(0.55)
         case .merged: Theme.success.opacity(0.6)
         case .running, .resolvingConflict, .reviewing: activeColor.opacity(0.4)
@@ -89,7 +92,7 @@ struct StageTileView: View {
 
     private var ringColor: Color {
         switch tile.status {
-        case .decision: Theme.accent.opacity(0.08)
+        case .decision, .takenOver: Theme.accent.opacity(0.08)
         case .failed: Theme.danger.opacity(0.07)
         case .merged: Theme.success.opacity(0.08)
         default: .clear
@@ -123,6 +126,9 @@ struct StageTileView: View {
                     .lineLimit(1)
                     .fixedSize()
             }
+            if let onTakeOver, tile.status.isActive {
+                TakeOverButton(action: onTakeOver, taskId: task.id)
+            }
             if let terminal {
                 OpenTerminalButton(target: terminal)
             }
@@ -135,6 +141,7 @@ struct StageTileView: View {
         case .resolvingConflict: ("Conflito", Theme.accentText, nil)
         case .reviewing: ("Revisando", reviewerColor, nil)
         case .decision: ("Precisa de você", Theme.accentText, Theme.accent.opacity(0.14))
+        case .takenOver: ("Com você", Theme.accentText, Theme.accent.opacity(0.14))
         case .failed: ("Falhou", Theme.dangerText, nil)
         case .merged: ("Mesclada", Theme.successText, nil)
         case .queued: ("Na fila", Theme.textTertiary, Theme.inset)
@@ -179,6 +186,7 @@ struct StageTileView: View {
     private var content: some View {
         switch tile.status {
         case .decision: decisionBox
+        case .takenOver: takenOverBox
         case .failed: failedBox
         case .queued, .waiting: waitingBox
         case .running, .resolvingConflict, .reviewing, .merged: logBox
@@ -290,6 +298,49 @@ struct StageTileView: View {
                         .buttonStyle(.theme(.secondary, size: .small))
                         .help("Deixar a tarefa (e as que dependem dela) de fora e seguir")
                 }
+                if let onTakeOver {
+                    Button("Assumir", action: onTakeOver)
+                        .buttonStyle(.theme(.secondary, size: .small))
+                        .help("Trabalhar nesta tarefa você mesmo, num terminal no worktree dela")
+                }
+                Button("Ver", action: onOpen)
+                    .buttonStyle(.theme(.secondary, size: .small))
+                    .help("Abrir a execução da tarefa")
+            }
+        }
+    }
+
+    /// Taken over: the agent stopped and the worktree waits for the user's session.
+    private var takenOverBox: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Você assumiu esta tarefa. O agente parou e o worktree está com a sua sessão.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Ao fechar a sessão, escolha: mandar para revisão, marcar como pronta ou descartar.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            HStack(spacing: 6) {
+                Spacer()
+                if let onTakeOver {
+                    Button {
+                        onTakeOver()
+                    } label: {
+                        Label("Abrir sessão", systemImage: "terminal.fill")
+                    }
+                    .buttonStyle(.theme(.primary, size: .small))
+                    .help("Ir para a sessão desta tarefa")
+                }
                 Button("Ver", action: onOpen)
                     .buttonStyle(.theme(.secondary, size: .small))
                     .help("Abrir a execução da tarefa")
@@ -368,7 +419,7 @@ struct StageTileView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if !isWaiting && tile.status != .decision {
+        if !isWaiting && tile.status != .decision && tile.status != .takenOver {
             let rate = log.rate.rate(at: now)
             HStack(spacing: 10) {
                 ChannelMeter(reading: MeterReading(rate: tile.status.isActive ? rate : 0), color: activeColor)

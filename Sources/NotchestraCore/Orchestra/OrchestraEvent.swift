@@ -52,6 +52,11 @@ public enum OrchestraEvent: Sendable, Equatable, Codable {
     case taskFailed(taskId: String, detail: String)
     /// Left out by the user, or because `dependency` was left out.
     case taskSkipped(taskId: String, dependency: String?)
+    /// Someone took the task over ("Assumir"): its agent was stopped and `directory` (the task's
+    /// worktree) waits for an interactive session of `agentId`, the task's executor.
+    case taskTakenOver(taskId: String, agentId: String, directory: String)
+    /// The session of a taken over task closed and the user chose what to do with the worktree.
+    case taskHandedBack(taskId: String, choice: TaskHandBack)
     /// The maestro reviews the whole integration diff. `wave` is 0 after the plan, N after wave N.
     case finalReviewStarted(agentId: String, wave: Int)
     /// Nil when the maestro failed or answered without a valid verdict (`detail` says why).

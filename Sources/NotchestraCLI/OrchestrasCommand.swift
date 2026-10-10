@@ -122,7 +122,7 @@ struct OrchestrasCommand: AsyncParsableCommand {
         case .merged: "✓"
         case .skipped: "–"
         case .waitingDecision, .cancelled: "✗"
-        case .running, .resolvingConflict: "…"
+        case .running, .resolvingConflict, .takenOver: "…"
         case .pending, nil: "·"
         }
     }

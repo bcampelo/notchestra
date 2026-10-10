@@ -136,6 +136,10 @@ final class MainWindowModel {
         composer.orchestraPolicy = { orchestraModel.policy() }
         composer.usageSnapshots = { usageModel.board.snapshots }
         composer.launchOrchestra = { [weak self] config, statuses in self?.startOrchestra(config, statuses: statuses) }
+        composer.launchConversation = { [weak self] config, statuses in self?.startConversation(config, statuses: statuses) }
+        orchestraModel.onTakenOver = { [weak self] orchestraId, taskId, agent, directory in
+            self?.openTakeOver(orchestraId: orchestraId, taskId: taskId, agentId: agent, directory: directory)
+        }
     }
 
     // MARK: Derived
@@ -334,25 +338,119 @@ final class MainWindowModel {
 
     /// Starts an orchestra from the composer and goes to its score.
     func startOrchestra(_ config: OrchestraConfig, statuses: [String: AgentStatus]) {
-        guard let catalog = run.catalog else { return }
-        let policy: RoutingPolicy
-        switch orchestras.policy() {
-        case .success(let loaded): policy = loaded
-        case .failure(let message):
-            composer.orchestraFailed(message.description)
+        if let error = launchOrchestra(config, statuses: statuses) {
+            composer.orchestraFailed(error)
             return
         }
-        let profiles: ModelProfiles
-        switch orchestras.profiles() {
-        case .success(let loaded): profiles = loaded
-        case .failure(let message):
-            composer.orchestraFailed(message.description)
-            return
-        }
-        orchestras.start(config, catalog: catalog, policy: policy, profiles: profiles, statuses: statuses)
         composer.orchestraStarted()
         sidebarSelection = .orchestras
         isComposing = false
+    }
+
+    /// routing.json and models.json, or why they cannot be used.
+    private func orchestraSettings() -> Result<(RoutingPolicy, ModelProfiles), OrchestraModel.PolicyError> {
+        switch (orchestras.policy(), orchestras.profiles()) {
+        case (.success(let policy), .success(let profiles)): .success((policy, profiles))
+        case (.failure(let error), _), (_, .failure(let error)): .failure(error)
+        }
+    }
+
+    /// Starts the orchestra; returns why it could not.
+    private func launchOrchestra(_ config: OrchestraConfig, statuses: [String: AgentStatus], orchestraId: String? = nil) -> String? {
+        guard let catalog = run.catalog else { return "O agents.json não foi lido." }
+        guard !orchestras.isRunning else { return "Já existe uma orquestra em andamento. Espere terminar ou cancele." }
+        switch orchestraSettings() {
+        case .failure(let error): return error.description
+        case .success(let (policy, profiles)):
+            orchestras.start(config, catalog: catalog, policy: policy, profiles: profiles, statuses: statuses, orchestraId: orchestraId)
+            return nil
+        }
+    }
+
+    // MARK: Maestro conversation and taken over tasks
+
+    /// "Conversar com o maestro": opens the maestro in a session in the project, with the plan panel
+    /// next to it. Approving the plan there starts the orchestra.
+    func startConversation(_ config: OrchestraConfig, statuses: [String: AgentStatus]) {
+        guard let catalog = run.catalog, let maestroId = config.maestro,
+              let agent = catalog.agents.first(where: { $0.id == maestroId })
+        else {
+            composer.orchestraFailed("Nenhum maestro disponível.")
+            return
+        }
+        let settings: (RoutingPolicy, ModelProfiles)
+        switch orchestraSettings() {
+        case .failure(let error):
+            composer.orchestraFailed(error.description)
+            return
+        case .success(let loaded): settings = loaded
+        }
+        let conversation = MaestroConversation(orchestraId: RunStore.makeRunId(), config: config, store: orchestras.store)
+        let router = orchestras.makeRouter(catalog: catalog, policy: settings.0, profiles: settings.1, statuses: statuses)
+        let directory = URL(fileURLWithPath: config.workingDirectory)
+        let ignored = AppSettings.load().ignoredPaths
+        Task {
+            let context = (try? await ProjectContext.gather(directory: directory, runner: AgentRunner())) ?? ProjectContext(files: [])
+            let instructions = conversation.instructions(context: context, agents: catalog.agents)
+            do {
+                try conversation.prepare(instructions: instructions)
+            } catch {
+                self.composer.orchestraFailed("Não foi possível criar a pasta do maestro: \(error.localizedDescription)")
+                return
+            }
+            let chat = MaestroChatModel(
+                conversation: conversation, maestroId: maestroId, router: router,
+                guardian: ReadOnlyGuard(directory: directory, ignored: ignored)
+            )
+            chat.onApprove = { [weak self] config in
+                guard let self else { return "A janela foi fechada." }
+                if let error = self.launchOrchestra(config, statuses: statuses, orchestraId: conversation.orchestraId) { return error }
+                self.showOrchestra(conversation.orchestraId)
+                return nil
+            }
+            let id = self.sessions.openMaestro(
+                agent: agent, directory: config.workingDirectory,
+                start: conversation.start(agent: agent, instructions: instructions), chat: chat
+            )
+            self.composer.orchestraStarted()
+            self.isComposing = false
+            self.sidebarSelection = .session(id)
+        }
+    }
+
+    /// The orchestra stopped a task for "Assumir": opens the executor in its worktree, resuming its
+    /// conversation when the CLI can, with the task panel next to it.
+    func openTakeOver(orchestraId: String, taskId: String, agentId: String, directory: String) {
+        guard let state = orchestras.state(of: orchestraId), let task = state.score?.task(id: taskId),
+              let agent = run.catalog?.agents.first(where: { $0.id == agentId })
+        else { return }
+        let progress = state.progress(of: taskId)
+        let output = orchestras.runStore.lastExecutorOutput(runIds: progress.runIds)
+        let start = TakeOverStart.make(
+            agent: agent, task: task, directory: directory, verdict: progress.lastVerdict, executorOutput: output
+        )
+        let takeOver = TakeOverSession(
+            orchestraId: orchestraId, task: task, agentId: agentId, resumes: start.resumes, lastVerdict: progress.lastVerdict
+        )
+        let orchestras = orchestras
+        takeOver.onChoice = { choice in orchestras.handBack(taskId, choice) }
+        let id = sessions.openTakeOver(agent: agent, directory: directory, start: start, takeOver: takeOver)
+        isComposing = false
+        sidebarSelection = .session(id)
+    }
+
+    /// "Assumir" on a tile or a card. A task already taken over goes to its session (or opens it again).
+    func takeOver(_ taskId: String, of orchestraId: String) {
+        if let id = sessions.takeOverSession(orchestraId: orchestraId, taskId: taskId) {
+            sidebarSelection = .session(id)
+            return
+        }
+        if let progress = orchestras.state(of: orchestraId)?.progress(of: taskId), progress.status == .takenOver,
+           let directory = progress.takenOverDirectory, let agent = progress.takenOverAgent {
+            openTakeOver(orchestraId: orchestraId, taskId: taskId, agentId: agent, directory: directory)
+            return
+        }
+        orchestras.takeOver(taskId)
     }
 
     /// Selected session, when the sidebar points to one.

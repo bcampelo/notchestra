@@ -12,6 +12,10 @@ struct SessionHeaderView: View {
     let onStop: () -> Void
     /// The review panel is open: the button shows as pressed.
     var isReviewOpen = false
+    /// Off for the maestro conversation and taken over tasks, whose panel is their own.
+    var showsReview = true
+    /// "MAESTRO" or "T3 ASSUMIDA" next to the name.
+    var badge: String?
     let onReview: () -> Void
 
     private var folder: URL { URL(fileURLWithPath: session.workingDirectory, isDirectory: true) }
@@ -26,6 +30,9 @@ struct SessionHeaderView: View {
                         .tracking(-0.4)
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
+                    if let badge {
+                        StatePill(text: badge, color: Theme.accentText, background: Theme.accent.opacity(0.14), dot: false)
+                    }
                     if let command = session.commandLine {
                         Text(command)
                             .font(.system(size: 12, design: .monospaced))
@@ -87,12 +94,14 @@ struct SessionHeaderView: View {
             .buttonStyle(.themeDanger)
             .disabled(!session.canStop)
             .help("Encerrar o processo do agente")
-            Button(action: onReview) {
-                Label("Mandar para revisão", systemImage: isReviewOpen ? "checkmark.seal.fill" : "checkmark.seal")
+            if showsReview {
+                Button(action: onReview) {
+                    Label("Mandar para revisão", systemImage: isReviewOpen ? "checkmark.seal.fill" : "checkmark.seal")
+                }
+                .buttonStyle(isReviewOpen ? .theme(.primary) : .theme(.secondary))
+                .checkAnchor("review-toggle")
+                .help(isReviewOpen ? "Fechar o painel de revisão" : "Rodar um revisor uma vez sobre as mudanças da pasta")
             }
-            .buttonStyle(isReviewOpen ? .theme(.primary) : .theme(.secondary))
-            .checkAnchor("review-toggle")
-            .help(isReviewOpen ? "Fechar o painel de revisão" : "Rodar um revisor uma vez sobre as mudanças da pasta")
         }
         .controlSize(.regular)
         .fixedSize()

@@ -140,18 +140,26 @@ public struct Orchestra: Sendable {
         directory: URL, maestro: AgentDefinition, router: Router, manager: WorktreeManager,
         recorder: OrchestraRecorder?, prepared: inout Bool, emit: @escaping @Sendable (OrchestraEvent) -> Void
     ) async throws -> (OrchestraOutcome, String?) {
-        // 1. Plan.
+        // 1. Plan (or the plan of the conversation with the maestro).
         emit(.planningStarted(agentId: maestro.id))
-        let context = try await ProjectContext.gather(directory: directory, runner: runner)
-        let planned = try await Maestro(agent: maestro, runner: runner, ignoredPaths: ignoredPaths).plan(
-            request: config.request, directory: directory, context: context, agents: catalog.agents
-        ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
-        recorder?.writeMaestro(planned.attempts, prefix: "plan")
-        emitUsage(of: planned.attempts, maestro: maestro, round: 0, emit: emit)
         let score: Score
-        switch planned.outcome {
-        case .score(let parsed): score = parsed
-        case .failed(let detail), .invalid(let detail): return (.failed, detail)
+        if let preset = config.plan {
+            let problems = preset.problems
+            guard problems.isEmpty else {
+                return (.failed, "The plan of the conversation cannot run: " + problems.map(\.description).joined(separator: " "))
+            }
+            score = preset
+        } else {
+            let context = try await ProjectContext.gather(directory: directory, runner: runner)
+            let planned = try await Maestro(agent: maestro, runner: runner, ignoredPaths: ignoredPaths).plan(
+                request: config.request, directory: directory, context: context, agents: catalog.agents
+            ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
+            recorder?.writeMaestro(planned.attempts, prefix: "plan")
+            emitUsage(of: planned.attempts, maestro: maestro, round: 0, emit: emit)
+            switch planned.outcome {
+            case .score(let parsed): score = parsed
+            case .failed(let detail), .invalid(let detail): return (.failed, detail)
+            }
         }
         let routed = router.route(score)
         emit(.planReady(routed))
@@ -267,7 +275,10 @@ public struct Orchestra: Sendable {
         let request = OrchestraApprovals.plan(orchestraId: orchestraId, score: routed)
         emit(.approvalRequested(request))
         let response: ApprovalResponse
-        if config.autoApprove {
+        if config.plan != nil {
+            // Approved next to the conversation, before the orchestra started.
+            response = ApprovalResponse(requestId: request.id, optionId: OrchestraApprovals.PlanOption.approve, channel: "window")
+        } else if config.autoApprove {
             response = ApprovalResponse(requestId: request.id, optionId: OrchestraApprovals.PlanOption.approve, channel: "auto")
         } else {
             response = try await approvals.ask(request)

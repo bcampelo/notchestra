@@ -19,6 +19,9 @@ public struct OrchestraState: Sendable, Equatable {
         case resolvingConflict
         /// Failed; waits for a decision.
         case waitingDecision
+        /// Someone took it over ("Assumir"): no agent runs, an interactive session works in its
+        /// worktree until it is handed back (`TaskHandBack`).
+        case takenOver
         case merged
         case skipped
         /// The orchestra ended before the task did.
@@ -55,6 +58,9 @@ public struct OrchestraState: Sendable, Equatable {
         public var wave = 0
         /// Agent calls of every run of the task, with what they used.
         public var calls: [AgentCall] = []
+        /// While taken over: the worktree the interactive session works in, and its agent.
+        public var takenOverDirectory: String?
+        public var takenOverAgent: String?
 
         public var currentRunId: String? { runIds.last }
     }
@@ -116,6 +122,24 @@ public struct OrchestraState: Sendable, Equatable {
         orderedTasks.filter {
             let status = progress(of: $0.id).status
             return status == .running || status == .resolvingConflict
+        }
+    }
+
+    /// Tasks someone took over, in plan order.
+    public var takenOverTasks: [ScoreTask] {
+        orderedTasks.filter { progress(of: $0.id).status == .takenOver }
+    }
+
+    /// "Assumir" is offered: the orchestra runs and the task's own work (not a conflict resolution)
+    /// is running with no ending yet, or failed and waits for a decision.
+    public func canTakeOver(_ taskId: String) -> Bool {
+        guard !isFinished, phase != .awaitingApproval, phase != .planning else { return false }
+        let task = progress(of: taskId)
+        guard task.purpose == .work, task.currentRunId != nil else { return false }
+        switch task.status {
+        case .running: return task.lastOutcome == nil
+        case .waitingDecision: return true
+        default: return false
         }
     }
 
@@ -235,6 +259,21 @@ public struct OrchestraState: Sendable, Equatable {
         case .taskSkipped(let id, let dependency):
             tasks[id, default: TaskProgress()].status = .skipped
             tasks[id, default: TaskProgress()].skippedBecause = dependency
+        case .taskTakenOver(let id, let agent, let directory):
+            var task = tasks[id] ?? TaskProgress()
+            task.status = .takenOver
+            task.takenOverDirectory = directory
+            task.takenOverAgent = agent
+            task.activeAgent = nil
+            task.activeRole = nil
+            task.detail = nil
+            tasks[id] = task
+        case .taskHandedBack(let id, _):
+            // Running until the review starts, or the merge (or its conflict) arrives.
+            tasks[id, default: TaskProgress()].status = .running
+            tasks[id, default: TaskProgress()].takenOverDirectory = nil
+            tasks[id, default: TaskProgress()].takenOverAgent = nil
+            tasks[id, default: TaskProgress()].lastOutcome = nil
         case .finalReviewStarted(let agent, let wave):
             maestro = agent
             self.wave = wave
@@ -262,7 +301,8 @@ public struct OrchestraState: Sendable, Equatable {
             finishedAt = date
             isPaused = false
             pendingApprovals = []
-            for (id, task) in tasks where task.status == .running || task.status == .resolvingConflict || task.status == .waitingDecision {
+            for (id, task) in tasks where task.status == .running || task.status == .resolvingConflict
+                || task.status == .waitingDecision || task.status == .takenOver {
                 tasks[id]?.status = .cancelled
                 tasks[id]?.activeAgent = nil
                 tasks[id]?.activeRole = nil

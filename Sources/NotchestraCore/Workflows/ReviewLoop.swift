@@ -83,7 +83,11 @@ private final class Execution: Sendable {
             var baseCommit: String?
             if config.gitCheckpoints {
                 let branch = config.branch ?? "notchestra/\(runId)"
-                baseCommit = try await git.headCommit()
+                if let given = config.baseCommit {
+                    baseCommit = try await git.run(["rev-parse", "--verify", "\(given)^{commit}"])
+                } else {
+                    baseCommit = try await git.headCommit()
+                }
                 let current = try? await git.run(["symbolic-ref", "--quiet", "--short", "HEAD"])
                 if current != branch { try await git.run(["switch", "-c", branch]) }
                 record.branch = branch
@@ -132,21 +136,23 @@ private final class Execution: Sendable {
             try store?.save(record)
             try sink.emit(.roundStarted(round: round, maxRounds: config.maxRounds))
 
-            // Executor
-            let executorPrompt = ReviewLoopPrompts.executor(config: config, round: round, feedback: feedback)
-            try store?.write(executorPrompt, runId: runId, round: round, file: "executor-prompt.md")
-            let executorRun = try await steps.runAgent(executor, role: .executor, round: round, prompt: executorPrompt, directory: directory)
-            try store?.write(executorRun.text, runId: runId, round: round, file: "executor-output.txt")
-            if executor.output.isStructured, let raw = executorRun.raw {
-                try store?.write(raw, runId: runId, round: round, file: "executor-raw-output.txt")
-            }
-            if let detail = executorRun.failureDetail("Executor '\(executor.id)'", round: round) {
-                return Ending(outcome: .executorFailed, detail: detail)
-            }
+            // Executor. A run that starts with the review (a task handed back) skips it in round 1.
+            if !(config.reviewFirst && round == 1) {
+                let executorPrompt = ReviewLoopPrompts.executor(config: config, round: round, feedback: feedback)
+                try store?.write(executorPrompt, runId: runId, round: round, file: "executor-prompt.md")
+                let executorRun = try await steps.runAgent(executor, role: .executor, round: round, prompt: executorPrompt, directory: directory)
+                try store?.write(executorRun.text, runId: runId, round: round, file: "executor-output.txt")
+                if executor.output.isStructured, let raw = executorRun.raw {
+                    try store?.write(raw, runId: runId, round: round, file: "executor-raw-output.txt")
+                }
+                if let detail = executorRun.failureDetail("Executor '\(executor.id)'", round: round) {
+                    return Ending(outcome: .executorFailed, detail: detail)
+                }
 
-            if config.gitCheckpoints {
-                let changed = try await checkpoint(git, round: round)
-                if !changed { try sink.emit(.warning(.noChanges(round: round))) }
+                if config.gitCheckpoints {
+                    let changed = try await checkpoint(git, round: round)
+                    if !changed { try sink.emit(.warning(.noChanges(round: round))) }
+                }
             }
 
             // Reviewer

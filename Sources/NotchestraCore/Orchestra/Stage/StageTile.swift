@@ -5,6 +5,8 @@ public struct StageTile: Sendable, Equatable, Identifiable {
     public enum Status: Sendable, Equatable {
         /// Failed after the last round; waits for the user (Outro agente, Pular, Ver).
         case decision
+        /// Someone took it over ("Assumir"): an interactive session works in its worktree.
+        case takenOver
         /// Stopped with an error and no decision is open (the orchestra ended, or the run threw).
         case failed
         /// The executor works (or the task is between agents).
@@ -24,12 +26,13 @@ public struct StageTile: Sendable, Equatable, Identifiable {
         var order: Int {
             switch self {
             case .decision: 0
-            case .failed: 1
-            case .running, .resolvingConflict: 2
-            case .reviewing: 3
-            case .merged: 4
-            case .queued: 5
-            case .waiting: 6
+            case .takenOver: 1
+            case .failed: 2
+            case .running, .resolvingConflict: 3
+            case .reviewing: 4
+            case .merged: 5
+            case .queued: 6
+            case .waiting: 7
             }
         }
 

@@ -8,6 +8,7 @@ extension OrchestraState.TaskStatus {
         case .running: "Rodando"
         case .resolvingConflict: "Resolvendo conflito"
         case .waitingDecision: "Precisa de decisão"
+        case .takenOver: "Com você"
         case .merged: "Mesclada"
         case .skipped: "Pulada"
         case .cancelled: "Cancelada"
@@ -20,6 +21,7 @@ extension OrchestraState.TaskStatus {
         case .running: "circle.dotted.circle.fill"
         case .resolvingConflict: "arrow.triangle.merge"
         case .waitingDecision: "exclamationmark.circle.fill"
+        case .takenOver: "person.crop.circle.fill"
         case .merged: "checkmark.circle.fill"
         case .skipped: "arrow.uturn.forward.circle"
         case .cancelled: "stop.circle.fill"
@@ -30,7 +32,7 @@ extension OrchestraState.TaskStatus {
         switch self {
         case .pending, .skipped, .cancelled: StatusColor.neutral
         case .running: StatusColor.running
-        case .resolvingConflict, .waitingDecision: StatusColor.warning
+        case .resolvingConflict, .waitingDecision, .takenOver: StatusColor.warning
         case .merged: StatusColor.success
         }
     }

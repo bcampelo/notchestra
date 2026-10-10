@@ -83,6 +83,8 @@ final class ComposerModel {
     @ObservationIgnored var checkLogProvider: @Sendable () -> AgentCheckLog = { AgentCheckLog.load() }
     /// Starts the orchestra (the window model goes to its score).
     @ObservationIgnored var launchOrchestra: ((OrchestraConfig, [String: AgentStatus]) -> Void)?
+    /// "Conversar com o maestro" (the window model opens the maestro's session).
+    @ObservationIgnored var launchConversation: ((OrchestraConfig, [String: AgentStatus]) -> Void)?
 
     @ObservationIgnored private var projectCheck: Task<Void, Never>?
 
@@ -164,6 +166,26 @@ final class ComposerModel {
     var orchestraBlockers: [OrchestraDraft.Blocker] {
         orchestra.blockers(composer: composer, project: project, maestro: maestro, routingError: routingError,
                            orchestraInProgress: orchestraInProgress())
+    }
+
+    /// "Conversar com o maestro": like the orchestra, but the request may be empty.
+    var conversationBlockers: [OrchestraDraft.Blocker] {
+        orchestra.blockers(composer: composer, project: project, maestro: maestro, routingError: routingError,
+                           orchestraInProgress: orchestraInProgress(), conversation: true)
+    }
+
+    var canConverse: Bool { mode == .orchestra && conversationBlockers.isEmpty && !isStarting }
+
+    /// Opens the maestro in a session to build the plan talking.
+    func converse() {
+        guard canConverse, let config = orchestra.makeConfig(
+            composer: composer, project: project, maestro: maestro, routingError: routingError,
+            orchestraInProgress: orchestraInProgress(), conversation: true
+        ) else { return }
+        startError = nil
+        isStarting = true
+        recordRecent(config.workingDirectory)
+        launchConversation?(config, agentStatuses)
     }
 
     var orchestraWarnings: [OrchestraDraft.Warning] { orchestra.warnings(composer: composer, project: project) }

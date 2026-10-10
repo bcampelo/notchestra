@@ -83,7 +83,7 @@ import Testing
         #expect(plan.options.map(\.id) == ["approve", "cancel"])
         #expect(plan.context == ["orchestraId": "o1"])
         let failed = OrchestraApprovals.taskFailed(orchestraId: "o1", task: score.tasks[0], detail: "d", canRetry: false)
-        #expect(failed.options.map(\.id) == ["skip", "cancel"])
+        #expect(failed.options.map(\.id) == ["skip", "takeOver", "cancel"])
         #expect(failed.context["taskId"] == "t1")
         #expect(OrchestraApprovals.finalReview(orchestraId: "o1", summary: "s", canAddWave: true).options.map(\.id) == ["accept", "wave", "cancel"])
     }

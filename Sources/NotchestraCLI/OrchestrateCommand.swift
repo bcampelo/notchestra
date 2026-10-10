@@ -132,14 +132,16 @@ struct OrchestrateCommand: AsyncParsableCommand {
     static func answer(_ approvals: ApprovalCenter) async {
         for await change in await approvals.changes() {
             guard case .requested(let request) = change else { continue }
-            let choices = request.options.enumerated().map { "[\($0.offset + 1)] \($0.element.label)" }.joined(separator: "  ")
+            // Taking a task over needs the app's interactive session.
+            let options = request.options.filter { $0.id != OrchestraApprovals.TaskOption.takeOver }
+            let choices = options.enumerated().map { "[\($0.offset + 1)] \($0.element.label)" }.joined(separator: "  ")
             print("\n? \(request.title)\n  \(request.detail)\n  \(choices)")
             while !Task.isCancelled {
                 Swift.print("> ", terminator: "")
                 fflush(stdout)
                 guard let line = await Task.detached(operation: { readLine() }).value else { return }
-                if let index = Int(line.trimmingCharacters(in: .whitespaces)), request.options.indices.contains(index - 1) {
-                    _ = try? await approvals.respond(to: request.id, option: request.options[index - 1].id, channel: "cli",
+                if let index = Int(line.trimmingCharacters(in: .whitespaces)), options.indices.contains(index - 1) {
+                    _ = try? await approvals.respond(to: request.id, option: options[index - 1].id, channel: "cli",
                                                      respondedBy: NSUserName())
                     break
                 }

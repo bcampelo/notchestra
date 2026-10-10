@@ -9,6 +9,8 @@ enum DemoSessions {
     static let claudeId = UUID(uuidString: "00000000-0000-0000-0000-00000000C1A0")!
     static let kiroId = UUID(uuidString: "00000000-0000-0000-0000-00000000C1A1")!
     static let exitedId = UUID(uuidString: "00000000-0000-0000-0000-00000000C1A2")!
+    static let maestroId = UUID(uuidString: "00000000-0000-0000-0000-00000000C1A3")!
+    static let takeOverId = UUID(uuidString: "00000000-0000-0000-0000-00000000C1A4")!
 
     static let claudeLaunch = SessionLaunch(executable: "/opt/homebrew/bin/claude", arguments: [], environment: [], workingDirectory: "")
     static let kiroLaunch = SessionLaunch(executable: "/Users/breno/.local/bin/kiro-cli", arguments: ["chat"], environment: [], workingDirectory: "")
@@ -113,6 +115,147 @@ enum DemoSessions {
                 .agentFinished(agentId: "kiro", exitCode: 1, duration: .seconds(3)), .runFinished(.reviewerFailed),
             ], at: start)
         }
+    }
+
+    // MARK: Maestro conversation and taken over task (Fase 4.1, step 11)
+
+    static let maestroRequest = "Modo escuro no site, que lembra a escolha"
+
+    /// The plan the demo maestro wrote to score.json.
+    static func maestroPlan() -> Score {
+        Score(request: maestroRequest, summary: "Tokens primeiro; o botão e os testes em cima deles; o README por último.", tasks: [
+            ScoreTask(id: "t1", title: "Tokens de cor claro e escuro", description: "Variáveis CSS para os dois temas.",
+                      criteria: ["As cores vêm de variáveis", "Contraste AA nos dois temas"], kind: .ui, complexity: 2,
+                      files: ["src/styles/tokens.css"], role: "Tema", why: "Mudança de estilo localizada."),
+            ScoreTask(id: "t2", title: "Botão de tema no cabeçalho", description: "Segue o sistema até o usuário escolher.",
+                      criteria: ["Lembra a escolha depois de recarregar", "Sem piscar claro ao abrir"], dependsOn: ["t1"],
+                      kind: .ui, complexity: 3, files: ["src/components/ThemeToggle.astro", "src/scripts/theme.ts"], role: "UI"),
+            ScoreTask(id: "t3", title: "Testes do botão de tema", criteria: ["Cobre sistema, escolha e reload"], dependsOn: ["t2"],
+                      kind: .tests, complexity: 2, files: ["tests/theme.test.ts"], role: "Testes"),
+            ScoreTask(id: "t4", title: "Documentar o tema no README", criteria: ["Explica como trocar e onde mudar as cores"],
+                      dependsOn: ["t1"], kind: .docs, complexity: 1, files: ["README.md"], role: "Docs"),
+        ])
+    }
+
+    /// The maestro's session (Claude · Opus) with its plan panel in `state`.
+    static func showMaestro(_ model: MainWindowModel, _ state: ScoreFileWatcher.State, notice: String? = nil) {
+        DemoOrchestra.configure(model)
+        model.orchestras.setDemo(records: [], states: [:], live: nil, router: DemoOrchestra.router)
+        let home = DemoFixtures.home
+        let support = URL(fileURLWithPath: "/Users/breno/Library/Application Support/Notchestra/orchestras")
+        let conversation = MaestroConversation(
+            orchestraId: "20261010-041500-mae1",
+            config: OrchestraConfig(request: maestroRequest, workingDirectory: "\(home)/site-pessoal", maxParallel: 3, maestro: "claude-opus"),
+            store: OrchestraStore(root: support)
+        )
+        let agent = DemoOrchestra.catalog.agents.first { $0.id == "claude-opus" }!
+        let start = conversation.start(agent: agent, instructions: "You are the maestro of a team of AI coding agents working in: \(home)/site-pessoal")
+        let launch = SessionLaunch(executable: "/opt/homebrew/bin/claude", arguments: ["--model", "opus"] + start.arguments,
+                                   environment: [], workingDirectory: "\(home)/site-pessoal")
+        let sessions = model.sessions
+        var session = TerminalSession(id: maestroId, agentId: agent.id, agentName: agent.name,
+                                      workingDirectory: "\(home)/site-pessoal", at: Date().addingTimeInterval(-412))
+        session.started(launch)
+        sessions.addDemo(session, branch: "main")
+        let chat = MaestroChatModel(conversation: conversation, maestroId: agent.id, router: DemoOrchestra.router, guardian: nil)
+        chat.setDemo(state, notice: notice)
+        sessions.attachDemo(maestroId, chat: chat)
+        sessions.terminals[maestroId]?.feed(maestroScreen(invalid: { if case .invalid = state { true } else { false } }()))
+        model.sidebarSelection = .session(maestroId)
+    }
+
+    /// T5 of the stage orchestra taken over: the executor resumed in its worktree. `exited`: the session
+    /// closed and the panel asks what to do.
+    static func showTakeOver(_ model: MainWindowModel, exited: Bool) {
+        DemoOrchestra.configure(model, variant: .stage(.takenOver))
+        guard let state = model.orchestras.state(of: DemoStage.id), let task = state.score?.task(id: "t5") else { return }
+        let progress = state.progress(of: "t5")
+        let agentId = progress.takenOverAgent ?? task.executor ?? "kiro"
+        let agent = DemoOrchestra.catalog.agents.first { $0.id == agentId }
+        let directory = DemoStage.worktree("t5")
+        // The executor's conversation id, as its stream-json printed it.
+        let start = agent.map {
+            TakeOverStart.make(agent: $0, task: task, directory: directory, verdict: progress.lastVerdict,
+                               executorOutput: #"{"event":"init","conversation_id":"c7e1a9f4"}"#)
+        } ?? .plain
+        let executable = agent.map { "/Users/breno/.local/bin/" + URL(fileURLWithPath: $0.executable).lastPathComponent } ?? "agy"
+        let launch = SessionLaunch(executable: executable, arguments: (agent?.interactiveArguments ?? []) + start.arguments,
+                                   environment: [], workingDirectory: directory)
+        var session = TerminalSession(id: takeOverId, agentId: agentId, agentName: agent?.name ?? agentId,
+                                      workingDirectory: directory, at: Date().addingTimeInterval(-268))
+        session.started(launch)
+        if exited { session.ended(.exited(code: 0), at: Date().addingTimeInterval(-12)) }
+        let sessions = model.sessions
+        sessions.addDemo(session, branch: "notchestra/orq-0412-t5")
+        let takeOver = TakeOverSession(orchestraId: DemoStage.id, task: task, agentId: agentId, resumes: start.resumes,
+                                       lastVerdict: progress.lastVerdict)
+        sessions.attachDemo(takeOverId, takeOver: takeOver)
+        sessions.terminals[takeOverId]?.feed(takeOverScreen(exited: exited))
+        model.sidebarSelection = .session(takeOverId)
+    }
+
+    static func maestroScreen(invalid: Bool) -> String {
+        let dim = "\(esc)[2m", reset = "\(esc)[0m", orange = "\(esc)[38;2;232;121;90m", bold = "\(esc)[1m"
+        var lines = [
+            "\(orange)╭───────────────────────────────────────────────────╮\(reset)",
+            "\(orange)│\(reset) \(orange)✻\(reset) Welcome to \(bold)Claude Code\(reset)!                         \(orange)│\(reset)",
+            "\(orange)│\(reset)   \(dim)cwd: ~/Projetos/site-pessoal\(reset)                    \(orange)│\(reset)",
+            "\(orange)╰───────────────────────────────────────────────────╯\(reset)",
+            "",
+            "\(dim)>\(reset) \(maestroRequest)",
+            "",
+            "\(orange)⏺\(reset) Li o cabeçalho e os estilos. Duas perguntas antes do plano:",
+            "  1. O botão segue o sistema até a pessoa escolher, ou começa claro?",
+            "  2. Quer testes do botão nesta mesma orquestra?",
+            "",
+            "\(dim)>\(reset) Segue o sistema. E sim, com testes. Documenta no README também.",
+            "",
+            "\(orange)⏺\(reset) Plano em 4 tarefas: tokens de cor, botão no cabeçalho, testes e README.",
+            "  O botão depende dos tokens; testes e README rodam em paralelo depois.",
+            "",
+            "\(dim)>\(reset) Pode gravar.",
+            "",
+            "\(orange)⏺\(reset) \(bold)Write\(reset)(~/Library/Application Support/Notchestra/…/maestro/score.json)",
+            "  ⎿  Wrote 38 lines",
+            "",
+        ]
+        if invalid {
+            lines += [
+                "\(orange)⏺\(reset) Plano gravado. Confira ao lado.",
+                "",
+                "\(dim)>\(reset) O Notchestra diz que a t3 depende de t9, que não existe.",
+                "",
+                "\(orange)⏺\(reset) Erro meu, era t2. Corrigindo e gravando de novo…",
+            ]
+        } else {
+            lines += ["\(orange)⏺\(reset) Plano gravado. Confira e aprove ao lado.", ""]
+        }
+        lines += ["\(dim)╭───────────────────────────────────────────────────────────────────╮\(reset)", "\(dim)│\(reset) > "]
+        return lines.joined(separator: "\r\n")
+    }
+
+    static func takeOverScreen(exited: Bool) -> String {
+        let dim = "\(esc)[2m", reset = "\(esc)[0m", purple = "\(esc)[38;2;76;154;255m", bold = "\(esc)[1m", green = "\(esc)[32m"
+        var lines = [
+            "\(purple)\(bold)  ✦  Antigravity CLI\(reset)",
+            "\(dim)  Resumed conversation c7e1a9f4 · /help for commands\(reset)",
+            "",
+            "\(dim)… 3 rounds earlier: migrations/004_users.sql\(reset)",
+            "",
+            "\(purple)>\(reset) A coluna email_verified já existe. Copie os dados antes de recriar, não apague.",
+            "",
+            "Reading \(bold)migrations/003_accounts.sql\(reset)…",
+            "Updated \(bold)migrations/004_users.sql\(reset): copies email_verified into a temp column first.",
+            "\(dim)$ npm run db:migrate -- --dry-run\(reset)",
+            "\(green)✓ 004_users.sql applied (dry run), 1.204 rows kept\(reset)",
+            "",
+        ]
+        if exited {
+            lines += ["\(purple)>\(reset) /quit", "", "\(dim)Bye.\(reset)"]
+        } else {
+            lines += ["\(purple)>\(reset) "]
+        }
+        return lines.joined(separator: "\r\n")
     }
 
     enum ReviewDemo {

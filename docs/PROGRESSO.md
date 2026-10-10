@@ -904,3 +904,35 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 11 do prompt 10 (maestro em conversa e assumir uma tarefa).
+
+---
+
+## 2026-10-10 · Prompt 10, passo 11: maestro em conversa e assumir uma tarefa (Kiro)
+
+**Feito** (`scripts/test.sh` com 709 testes em 111 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`MaestroConversationTests`, `ScoreFileWatcherTests`, `ReadOnlyGuardTests`, `AgentConversationTests`, `TakeOverStartTests`, `TakenOverStateTests`, `ReviewFirstTests`, `TakeOverTests`): `MaestroConversation`, `MaestroPrompts.conversation`, `AgentConversation`, `InteractiveStart`, `ScoreFileWatcher`, `ReadOnlyGuard`, `OrchestraConfig.plan`; no agendador o estado `takenOver`, `OrchestraControl.takeOver`/`handBack` e as três saídas (`TaskHandBack`), com `ReviewLoopConfig.reviewFirst` e `baseCommit`.
+- App: "Conversar com o maestro" no compositor, sessão do maestro com o painel "Plano do maestro" (aguardando, plano inválido, aprovação enxuta, aviso do guard), "Assumir" (mão) nos tiles do Palco e cartões da Partitura, sessão da tarefa assumida com o painel das três saídas. A opção "Assumir" também aparece no painel de decisão de uma tarefa que falhou.
+- Snapshots `11` a `16` em `docs/screens/fase-4-1/`, claro e escuro, conferidos com o `Palco.dc.html` (modo aprovação, tiles) e o MASTER. `08` e `09` gerados de novo (agora com o botão Assumir).
+
+**Decisões** (`docs/decisoes/0012`)
+- Claude: instruções por `--append-system-prompt`, pasta do maestro por `--add-dir`. Kiro, agy e Codex: instruções como primeira mensagem (argumento). Outros: digitada no terminal.
+- Continuar a conversa: Claude `--resume <session_id>`, agy `--conversation <id>` (id lido do stream-json do executor), Kiro `--resume` (mais recente da pasta). Codex abre sessão nova.
+- Aprovar o plano encerra a sessão do maestro e começa a orquestra com o mesmo id. O guard desfaz mudanças no projeto a cada plano gravado, ao fechar a sessão e ao aprovar (não continuamente).
+- Descartar mudanças volta o worktree ao último checkpoint e devolve a tarefa ao executor. A CLI esconde a opção "Assumir".
+
+**Não verificado**
+- Não abri o app de verdade nem conversei com um maestro real: a escrita do score.json pelo Claude (permissão de Write fora do projeto com `--add-dir`), a primeira mensagem longa no Kiro e no agy e o `--resume`/`--conversation` numa tarefa real só foram vistos no `--help`, no código e nos testes com agentes falsos.
+
+**O que o Breno precisa conferir na tela**
+1. Nova execução > Orquestra: o botão "Conversar com o maestro" embaixo de "Planejar orquestra", ativo mesmo com o pedido vazio.
+2. Clicar: abre uma sessão do maestro (selo MAESTRO) na pasta do projeto e, à direita, "Plano do maestro · Conversando".
+3. Conversar e pedir o plano: o maestro grava o score.json (o Claude pode pedir permissão de Write; aprove) e o painel mostra custo, agentes, tempo e uma linha por tarefa. Trocar o agente numa linha muda o custo.
+4. Pedir um plano errado (dependência inexistente): o painel mostra "Plano inválido" com o motivo; ao gravar de novo, volta a aprovação.
+5. Pedir ao maestro para editar um arquivo do projeto: depois do próximo plano gravado aparece o aviso vermelho e o arquivo volta como estava.
+6. "Aprovar plano" (⌘↩): a sessão do maestro encerra e a orquestra abre direto rodando, sem pedir aprovação de novo.
+7. Palco ou Partitura com tarefa rodando: ícone de mão ao lado do terminal. Clicar: o agente para, abre uma sessão do executor no worktree da tarefa (continuando a conversa no Claude, Kiro e agy) com o painel da tarefa à direita; o tile vira "Com você".
+8. Sair do agente (ou "Encerrar e decidir"): aparecem Mandar para revisão, Marcar como pronta e Descartar mudanças (pede confirmação). Conferir que cada uma segue a orquestra: revisão começa pelo revisor; pronta mescla; descartar roda o executor de novo.
+9. Tarefa que falhou: "Assumir" no tile de decisão e no painel de decisões faz o mesmo.
+
+**Próximo passo**
+- Prompt 11 (Fase 4.2), quando o Breno pedir.

@@ -110,6 +110,8 @@ extension OrchestraEvent {
         case .taskConflict(let id, let files): "conflict \(id) \(files.joined(separator: ","))"
         case .taskFailed(let id, _): "failed \(id)"
         case .taskSkipped(let id, let dep): "skipped \(id)\(dep.map { " (\($0))" } ?? "")"
+        case .taskTakenOver(let id, let agent, _): "taken \(id) \(agent)"
+        case .taskHandedBack(let id, let choice): "back \(id) \(choice.rawValue)"
         case .finalReviewStarted(_, let wave): "review \(wave)"
         case .finalVerdict(let wave, let verdict, _): "verdict \(wave) \(verdict.map { $0.approved ? "approved" : "rejected" } ?? "none")"
         case .waveStarted(let wave, let tasks): "wave \(wave) \(tasks.map(\.id).joined(separator: ","))"
@@ -232,7 +234,7 @@ extension Array where Element == OrchestraEvent {
             case .planApproval: return "approve"
             case .taskFailed:
                 #expect(request.context["taskId"] == "t1")
-                #expect(request.options.map(\.id) == ["retry", "skip", "cancel"])
+                #expect(request.options.map(\.id) == ["retry", "skip", "takeOver", "cancel"])
                 // Answer only after the independent task merged: it did not wait for the decision.
                 _ = await events.waitFor { $0 == .taskMerged(taskId: "t2", commit: nil) || $0.skeleton == "merged t2" }
                 return "retry"

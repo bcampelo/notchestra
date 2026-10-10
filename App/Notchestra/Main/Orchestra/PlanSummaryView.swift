@@ -15,6 +15,8 @@ struct PlanSummaryView: View {
     @Binding var expanded: Set<String>
     let onExecutor: (String, String) -> Void
     let onReviewer: (String, String) -> Void
+    /// The quiet note at the right of the totals; off in the narrow panel next to the maestro.
+    var showsNote = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -55,11 +57,13 @@ struct PlanSummaryView: View {
             divider
             stat("Tempo estimado", overview.duration.text, note: "até \(maxParallel) em paralelo")
             Spacer(minLength: 12)
-            Text("Confira antes de qualquer agente mexer no código.")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textTertiary)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 220, alignment: .trailing)
+            if showsNote {
+                Text("Confira antes de qualquer agente mexer no código.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textTertiary)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 220, alignment: .trailing)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)

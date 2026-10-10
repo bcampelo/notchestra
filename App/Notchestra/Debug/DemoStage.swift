@@ -20,6 +20,13 @@ enum DemoStage {
         case done
         /// The maestro is still planning: no task on the stage yet.
         case planning
+        /// Like `decision`, but T5 was taken over ("Assumir"): its agent stopped and the user works in it.
+        case takenOver
+    }
+
+    /// Worktree of a task of the demo orchestra.
+    static func worktree(_ taskId: String) -> String {
+        "/Users/breno/Library/Application Support/Notchestra/worktrees/\(id)/\(taskId)"
     }
 
     static func score() -> Score {
@@ -285,7 +292,7 @@ enum DemoStage {
             b.play("t3", startedAgo: 390, round: 2, reviewing: true, rate: 3)
             b.play("t4", startedAgo: 107, rate: 6)
             b.play("t5", startedAgo: 300, rate: 9)
-        case .decision:
+        case .decision, .takenOver:
             b.play("t2", startedAgo: 192, rate: 11)
             b.play("t3", startedAgo: 390, round: 2, reviewing: true, rate: 3)
             b.play("t4", startedAgo: 107, rate: 6)
@@ -300,7 +307,13 @@ enum DemoStage {
             let detail = "Not approved after 3 rounds. Last summary: \(summary)"
             b.add(.taskFinished(taskId: "t5", runId: DemoOrchestra.taskRunId, outcome: .maxRoundsReached, detail: detail), ago: 30)
             b.add(.taskFailed(taskId: "t5", detail: detail), ago: 30)
-            b.add(.approvalRequested(OrchestraApprovals.taskFailed(orchestraId: id, task: t5, detail: detail, canRetry: true)), ago: 30)
+            let request = OrchestraApprovals.taskFailed(orchestraId: id, task: t5, detail: detail, canRetry: true)
+            b.add(.approvalRequested(request), ago: 30)
+            if moment == .takenOver {
+                b.add(.approvalResolved(ApprovalResponse(requestId: request.id, optionId: OrchestraApprovals.TaskOption.takeOver,
+                                                         channel: "window")), ago: 25)
+                b.add(.taskTakenOver(taskId: "t5", agentId: t5.executor!, directory: worktree("t5")), ago: 25)
+            }
         case .done:
             b.merge("t2", at: now.addingTimeInterval(-6 * 60))
             b.merge("t4", at: now.addingTimeInterval(-5 * 60))

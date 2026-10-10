@@ -1,8 +1,17 @@
 import Foundation
 
 /// What a UI can do to a running orchestra besides answering approvals: pause (no new tasks start;
-/// running ones go on), resume, and hand over the edited plan before approving it.
+/// running ones go on), resume, hand over the edited plan before approving it, and take a task over
+/// ("Assumir") and hand it back.
 public actor OrchestraControl {
+    /// A request about one task, read by the scheduler.
+    enum Command: Sendable, Equatable {
+        case takeOver(taskId: String)
+        case handBack(taskId: String, TaskHandBack)
+    }
+
+    private var commands: [Command] = []
+    private var commandWaiter: (id: UUID, continuation: CheckedContinuation<Command?, Never>)?
     public private(set) var isPaused = false
     private var resumeWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var editedScore: Score?
@@ -71,6 +80,56 @@ public actor OrchestraControl {
     func takeEditedScore() -> Score? {
         defer { editedScore = nil }
         return editedScore
+    }
+
+    // MARK: Taking a task over
+
+    /// "Assumir": stops the task's agent (or takes the decision it waits for) and keeps its worktree
+    /// for an interactive session. The orchestra answers with `.taskTakenOver`. Ignored when the task
+    /// cannot be taken over now (not running nor waiting for a decision, or a conflict resolution).
+    public func takeOver(_ taskId: String) {
+        push(.takeOver(taskId: taskId))
+    }
+
+    /// The session of a taken over task closed: what to do with its worktree. Answered with
+    /// `.taskHandedBack`. Ignored when the task is not taken over.
+    public func handBack(_ taskId: String, _ choice: TaskHandBack) {
+        push(.handBack(taskId: taskId, choice))
+    }
+
+    private func push(_ command: Command) {
+        if let waiter = commandWaiter {
+            commandWaiter = nil
+            waiter.continuation.resume(returning: command)
+        } else {
+            commands.append(command)
+        }
+    }
+
+    /// The oldest command not read yet, waiting for one if there is none. Nil when the task is cancelled.
+    func nextCommand() async -> Command? {
+        if !commands.isEmpty { return commands.removeFirst() }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Command?, Never>) in
+                if Task.isCancelled {
+                    continuation.resume(returning: nil)
+                } else if !commands.isEmpty {
+                    continuation.resume(returning: commands.removeFirst())
+                } else {
+                    commandWaiter?.continuation.resume(returning: nil)
+                    commandWaiter = (id, continuation)
+                }
+            }
+        } onCancel: {
+            Task { await self.releaseCommandWaiter(id) }
+        }
+    }
+
+    private func releaseCommandWaiter(_ id: UUID) {
+        guard let waiter = commandWaiter, waiter.id == id else { return }
+        commandWaiter = nil
+        waiter.continuation.resume(returning: nil)
     }
 
     func setOnChange(_ handler: (@Sendable (Bool) -> Void)?) {

@@ -136,6 +136,18 @@ public struct RunStore: Sendable {
         try? String(contentsOf: roundDirectory(for: runId, round: round).appendingPathComponent(file), encoding: .utf8)
     }
 
+    /// The raw output of the executor's latest call among `runIds` (newest run and round first), for
+    /// the conversation id a taken over task resumes. Only structured agents save one.
+    public func lastExecutorOutput(runIds: [String]) -> String? {
+        for runId in runIds.reversed() {
+            let rounds = (try? record(runId: runId))?.rounds ?? 0
+            for round in stride(from: rounds, through: 1, by: -1) {
+                if let raw = read(runId: runId, round: round, file: "executor-raw-output.txt"), !raw.isEmpty { return raw }
+            }
+        }
+        return nil
+    }
+
     /// Name of the prompt file of one agent execution, as written by `ReviewLoop`.
     public static func promptFile(role: AgentRole, attempt: Int) -> String {
         switch role {

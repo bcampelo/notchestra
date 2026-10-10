@@ -29,13 +29,33 @@ public enum ScoreParser {
     /// Parses and validates. `request` is the user's request, kept in the score.
     public static func parse(_ text: String, request: String) throws(ParseError) -> Score {
         guard let json = lastBlock(in: text) else { throw .noBlock }
+        return try decode(json, request: request)
+    }
+
+    /// A score file written by the maestro in a conversation: the bare JSON, a ```json fence around it,
+    /// or the same block as the headless answer. An empty `request` takes the plan's summary.
+    public static func parseFile(_ text: String, request: String) throws(ParseError) -> Score {
+        if let json = lastBlock(in: text) { return try decode(json, request: request) }
+        var json = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if json.hasPrefix("```") {
+            json = json.split(separator: "\n", omittingEmptySubsequences: false).dropFirst()
+                .joined(separator: "\n")
+            if json.hasSuffix("```") { json = String(json.dropLast(3)) }
+            json = json.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard json.hasPrefix("{") else { throw .noBlock }
+        return try decode(json, request: request)
+    }
+
+    private static func decode(_ json: String, request: String) throws(ParseError) -> Score {
         let body: Body
         do {
             body = try JSONDecoder().decode(Body.self, from: Data(json.utf8))
         } catch {
             throw .invalidJSON(describe(error))
         }
-        let score = Score(request: request, summary: body.summary ?? "", tasks: body.tasks)
+        let summary = body.summary ?? ""
+        let score = Score(request: request.isEmpty ? summary : request, summary: summary, tasks: body.tasks)
         let problems = score.problems
         guard problems.isEmpty else { throw .invalidScore(problems) }
         return score

@@ -146,6 +146,46 @@ public actor WorktreeManager {
         }
     }
 
+    // MARK: Taken over
+
+    /// The task's worktree, while it exists.
+    public func taskDirectory(_ taskId: String) -> URL? {
+        worktrees[taskId]
+    }
+
+    /// Where the task branch left the integration branch: what a review of the whole task diffs against.
+    public func taskBase(_ taskId: String) async throws -> String {
+        try await serialized {
+            try await git.run(["merge-base", integrationBranch, taskBranch(taskId)])
+        }
+    }
+
+    /// Commits whatever is in the task's worktree (someone worked there by hand), without the tool
+    /// folders. Returns false when there was nothing to commit.
+    @discardableResult
+    public func commitWorktree(_ taskId: String, message: String) async throws -> Bool {
+        try await serialized {
+            guard let directory = worktrees[taskId] else { throw WorktreeError.notPrepared }
+            let work = Git(runner: git.runner, directory: directory)
+            guard try await !work.dirtyFiles(ignoring: ignoredPaths).isEmpty else { return false }
+            try await work.addAll(ignoring: ignoredPaths)
+            try await work.run(identity(work) + ["commit", "--no-verify", "-q", "-m", message])
+            return true
+        }
+    }
+
+    /// Throws away what is not committed in the task's worktree (back to its last commit). Tool
+    /// folders are left alone.
+    public func discardWorktreeChanges(_ taskId: String) async throws {
+        try await serialized {
+            guard let directory = worktrees[taskId] else { throw WorktreeError.notPrepared }
+            let work = Git(runner: git.runner, directory: directory)
+            try await work.run(["reset", "--hard", "-q", "HEAD"])
+            let keep = ignoredPaths.folders.flatMap { ["-e", $0] }
+            try await work.run(["clean", "-fdq"] + keep)
+        }
+    }
+
     /// Merges the resolved conflict branch (see `createConflictWorktree`).
     public func mergeResolved(_ taskId: String, title: String) async throws -> MergeResult {
         try await merge(branch: fixBranch(taskId), message: "notchestra: merge \(taskId) · \(title) (conflict resolved)")

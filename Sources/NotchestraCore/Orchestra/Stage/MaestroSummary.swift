@@ -39,7 +39,7 @@ public struct MaestroSummary: Sendable, Equatable {
         pips = state.orderedTasks.map { task in
             switch state.progress(of: task.id).status {
             case .merged, .skipped: .done
-            case .running, .resolvingConflict: .active
+            case .running, .resolvingConflict, .takenOver: .active
             case .waitingDecision: .decision
             case .cancelled: .waiting
             case .pending: task.dependsOn.allSatisfy { state.progress(of: $0).status.isDone } ? .queued : .waiting
@@ -85,6 +85,10 @@ public struct MaestroSummary: Sendable, Equatable {
         }
         let playing = state.runningTasks.map { $0.id.uppercased() }
         if !playing.isEmpty { parts.append("\(Self.list(playing)) tocando.") }
+        let taken = state.takenOverTasks.map { $0.id.uppercased() }
+        if !taken.isEmpty {
+            parts.append(taken.count == 1 ? "\(taken[0]) está com você." : "\(Self.list(taken)) estão com você.")
+        }
         let stopped = tasks.filter { state.progress(of: $0.id).status == .waitingDecision }.map { $0.id.uppercased() }
         if !stopped.isEmpty {
             parts.append(stopped.count == 1 ? "\(stopped[0]) parou e espera você." : "\(Self.list(stopped)) pararam e esperam você.")

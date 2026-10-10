@@ -29,6 +29,12 @@ final class SessionsModel {
     private(set) var reviews: [UUID: SessionReviewModel] = [:]
     /// Lets the demo and the debug check replace the review providers.
     @ObservationIgnored var configureReview: ((SessionReviewModel) -> Void)?
+    /// "Conversar com o maestro": the plan panel of each maestro session.
+    private(set) var maestroChats: [UUID: MaestroChatModel] = [:]
+    /// "Assumir": the task panel of each taken over session.
+    private(set) var takeOvers: [UUID: TakeOverSession] = [:]
+    /// Extra arguments and the typed first message of a session (kept for Reiniciar).
+    @ObservationIgnored private var starts: [UUID: InteractiveStart] = [:]
 
     @ObservationIgnored private(set) var terminals: [UUID: SessionTerminal] = [:]
     /// Sessions waiting for the old process to end before starting again.
@@ -142,6 +148,45 @@ final class SessionsModel {
         return session.id
     }
 
+    /// Opens a session of `agent` in `directory` with extra arguments or a first message. Returns its id.
+    @discardableResult
+    func open(agent: AgentDefinition, directory: String, start: InteractiveStart) -> UUID {
+        let session = TerminalSession(agentId: agent.id, agentName: agent.name, workingDirectory: directory)
+        list.add(session)
+        starts[session.id] = start
+        launch(session.id)
+        refreshBranch(session.id)
+        return session.id
+    }
+
+    /// "Conversar com o maestro": the maestro's session with its plan panel.
+    @discardableResult
+    func openMaestro(agent: AgentDefinition, directory: String, start: InteractiveStart, chat: MaestroChatModel) -> UUID {
+        let id = open(agent: agent, directory: directory, start: start)
+        maestroChats[id] = chat
+        chat.stopSession = { [weak self] in self?.stop(id) }
+        chat.begin()
+        return id
+    }
+
+    /// "Assumir": a session in the task's worktree with the task panel.
+    @discardableResult
+    func openTakeOver(agent: AgentDefinition, directory: String, start: InteractiveStart, takeOver: TakeOverSession) -> UUID {
+        let id = open(agent: agent, directory: directory, start: start)
+        takeOvers[id] = takeOver
+        return id
+    }
+
+    /// The session of a taken over task, if it is still in the sidebar.
+    func takeOverSession(orchestraId: String, taskId: String) -> UUID? {
+        takeOvers.first { $0.value.orchestraId == orchestraId && $0.value.taskId == taskId && $0.value.choice == nil }?.key
+    }
+
+    /// The maestro conversation that became this orchestra.
+    func maestroSession(orchestraId: String) -> UUID? {
+        maestroChats.first { $0.value.conversation.orchestraId == orchestraId }?.key
+    }
+
     // MARK: Lifecycle
 
     func restart(_ id: UUID) {
@@ -215,6 +260,10 @@ final class SessionsModel {
         reviews[id]?.close()
         reviews[id] = nil
         reviewPanels.remove(id)
+        maestroChats[id]?.close()
+        maestroChats[id] = nil
+        takeOvers[id] = nil
+        starts[id] = nil
         return list.remove(id)
     }
 
@@ -247,19 +296,31 @@ final class SessionsModel {
             return
         }
         let searchPath = searchPathProvider
+        let start = starts[id] ?? .plain
         Task {
             let path = await searchPath()
             guard self.list[id]?.status == .starting else { return }
             do throws(SessionLaunch.Problem) {
-                let launch = try SessionLaunch.make(agent: agent, directory: session.workingDirectory, searchPath: path)
+                let launch = try SessionLaunch.make(agent: agent, directory: session.workingDirectory, searchPath: path, start: start)
                 if terminal.start(launch) {
                     self.list.update(id) { $0.started(launch) }
+                    if start.typedMessage != nil { self.typeFirstMessage(start, into: id) }
                 } else {
                     self.list.update(id) { $0.failedToStart("Não foi possível criar o pseudo-terminal.") }
                 }
             } catch {
                 self.list.update(id) { $0.failedToStart(Self.message(for: error)) }
             }
+        }
+    }
+
+    /// CLIs without a first message argument get it typed once their screen is up.
+    private func typeFirstMessage(_ start: InteractiveStart, into id: UUID) {
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard self.list[id]?.isRunning == true, let terminal = self.terminals[id],
+                  let payload = start.typedPayload(bracketedPaste: terminal.acceptsBracketedPaste) else { return }
+            terminal.send(payload)
         }
     }
 
@@ -273,6 +334,7 @@ final class SessionsModel {
 
     private func ended(_ id: UUID, _ exit: SessionExit) {
         list.update(id) { $0.ended(exit) }
+        maestroChats[id]?.sessionEnded()
         if pendingRestarts.remove(id) != nil {
             list.update(id) { $0.restart() }
             launch(id)
@@ -302,6 +364,12 @@ final class SessionsModel {
 
     func updateDemo(_ id: UUID, _ change: (inout TerminalSession) -> Void) {
         list.update(id, change)
+    }
+
+    /// Demo: the plan panel or the task panel of a demo session.
+    func attachDemo(_ id: UUID, chat: MaestroChatModel? = nil, takeOver: TakeOverSession? = nil) {
+        maestroChats[id] = chat
+        takeOvers[id] = takeOver
     }
     #endif
 }

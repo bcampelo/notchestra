@@ -36,13 +36,14 @@ public struct OrchestraDraft: Sendable, Equatable {
     }
 
     /// Empty when the orchestra can start. `maestro` is the agent the router picks (nil: none).
+    /// `conversation`: "Conversar com o maestro", where the request may be empty (it is made talking).
     public func blockers(
         composer: RunComposer, project: ProjectReadiness?, maestro: String?, routingError: String?,
-        orchestraInProgress: Bool
+        orchestraInProgress: Bool, conversation: Bool = false
     ) -> [Blocker] {
         var blockers: [Blocker] = orchestraInProgress ? [.orchestraInProgress] : []
         if composer.directory.trimmingCharacters(in: .whitespaces).isEmpty { blockers.append(.missingDirectory) }
-        if composer.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { blockers.append(.missingRequest) }
+        if !conversation, composer.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { blockers.append(.missingRequest) }
         if !composer.directory.isEmpty {
             if let project = composer.readiness(project) {
                 switch project.state {
@@ -71,10 +72,10 @@ public struct OrchestraDraft: Sendable, Equatable {
 
     public func makeConfig(
         composer: RunComposer, project: ProjectReadiness?, maestro: String?, routingError: String?,
-        orchestraInProgress: Bool
+        orchestraInProgress: Bool, conversation: Bool = false
     ) -> OrchestraConfig? {
         guard blockers(composer: composer, project: project, maestro: maestro, routingError: routingError,
-                       orchestraInProgress: orchestraInProgress).isEmpty
+                       orchestraInProgress: orchestraInProgress, conversation: conversation).isEmpty
         else { return nil }
         return OrchestraConfig(
             request: composer.task.trimmingCharacters(in: .whitespacesAndNewlines),

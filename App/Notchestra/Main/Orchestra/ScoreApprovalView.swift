@@ -508,6 +508,7 @@ struct OrchestraDecisionsPanel: View {
         switch option {
         case OrchestraApprovals.TaskOption.retry: "Tentar com outro agente"
         case OrchestraApprovals.TaskOption.skip: "Pular tarefa"
+        case OrchestraApprovals.TaskOption.takeOver: "Assumir"
         case OrchestraApprovals.FinalOption.accept: "Manter o resultado"
         case OrchestraApprovals.FinalOption.anotherWave: "Mais uma onda"
         default: "Cancelar tudo"

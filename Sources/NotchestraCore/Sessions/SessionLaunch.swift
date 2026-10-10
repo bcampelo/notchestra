@@ -20,9 +20,16 @@ public struct SessionLaunch: Sendable, Equatable {
         self.workingDirectory = workingDirectory
     }
 
-    /// What the terminal shows as the command: executable name and arguments.
+    /// What the terminal shows as the command: executable name and arguments. Long arguments (a
+    /// system prompt, a first message) are cut to their first words, on one line.
     public var commandLine: String {
-        ([URL(fileURLWithPath: executable).lastPathComponent] + arguments).joined(separator: " ")
+        ([URL(fileURLWithPath: executable).lastPathComponent] + arguments.map(Self.short)).joined(separator: " ")
+    }
+
+    static func short(_ argument: String) -> String {
+        let line = argument.split(whereSeparator: \.isNewline).first.map(String.init) ?? argument
+        guard line.count > 40 || line.count < argument.count else { return argument }
+        return "\"" + line.prefix(36).trimmingCharacters(in: .whitespaces) + "…\""
     }
 
     public enum Problem: Error, Sendable, Equatable {
@@ -36,10 +43,12 @@ public struct SessionLaunch: Sendable, Equatable {
 
     /// Resolves the executable in `searchPath` (use `LoginShell.shared.path()` in the app) and builds
     /// the environment from `baseEnvironment` (the app's), with the agent's `environment` on top.
+    /// `start` adds arguments after `interactiveArguments` (system prompt, resume, first message).
     public static func make(
         agent: AgentDefinition,
         directory: String,
         searchPath: String,
+        start: InteractiveStart = .plain,
         baseEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) throws(Problem) -> SessionLaunch {
         let folder = NotchestraPaths.resolve(directory.trimmingCharacters(in: .whitespaces))
@@ -62,7 +71,7 @@ public struct SessionLaunch: Sendable, Equatable {
 
         return SessionLaunch(
             executable: executable.path,
-            arguments: agent.interactiveArguments ?? [],
+            arguments: (agent.interactiveArguments ?? []) + start.arguments,
             environment: env.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" },
             workingDirectory: folder.path
         )

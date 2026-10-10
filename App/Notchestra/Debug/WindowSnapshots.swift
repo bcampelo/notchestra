@@ -607,6 +607,38 @@ enum WindowSnapshots {
             }) { model in
                 DemoOrchestra.configure(model, variant: .stage(.reviewing))
             },
+            // Step 11: talking to the maestro in a terminal, the plan it wrote next to it, ready to approve.
+            Screen(name: "11-maestro-conversa-plano", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoSessions.showMaestro(model, .ready(DemoSessions.maestroPlan()))
+            },
+            // Step 11: the file the maestro wrote is not a plan that can run; it writes it again.
+            Screen(name: "12-maestro-conversa-plano-invalido", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoSessions.showMaestro(
+                    model, .invalid("Score is not valid: Task t3 depends on t9, which does not exist."),
+                    notice: "O maestro mexeu no projeto (src/styles/tokens.css) e as mudanças foram desfeitas. Ele só pode ler."
+                )
+            },
+            // Step 11: "Conversar com o maestro" in the composer, next to "Planejar orquestra".
+            Screen(name: "13-compositor-conversar", size: CGSize(width: 1280, height: 1240), playsLive: false) { model in
+                DemoOrchestra.configure(model)
+                model.orchestras.setDemo(records: [], states: [:], live: nil)
+                model.composer.composer = RunComposer(directory: "\(DemoFixtures.home)/site-pessoal", task: DemoSessions.maestroRequest)
+                model.composer.mode = .orchestra
+                model.compose()
+            },
+            // Step 11: T5 taken over on the stage ("Com você") and "Assumir" on the tiles that play.
+            Screen(name: "14-palco-tarefa-assumida", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.takenOver))
+                model.showOrchestra(DemoStage.id)
+            },
+            // Step 11: the taken over task's session: the executor resumed in the worktree, the task on the side.
+            Screen(name: "15-tarefa-assumida-sessao", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoSessions.showTakeOver(model, exited: false)
+            },
+            // Step 11: the session closed: Mandar para revisão, Marcar como pronta or Descartar mudanças.
+            Screen(name: "16-tarefa-assumida-decidir", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoSessions.showTakeOver(model, exited: true)
+            },
         ]
     }
 
