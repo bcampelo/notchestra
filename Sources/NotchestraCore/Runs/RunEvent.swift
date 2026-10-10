@@ -22,6 +22,9 @@ public enum RunEvent: Sendable, Equatable {
     /// stored only for stderr and `kind` only when it is not text (older logs have neither: stdout text).
     case agentOutput(agentId: String, line: String, stream: AgentOutputLine.Stream = .stdout, kind: AgentDisplayLine.Kind = .text)
     case agentFinished(agentId: String, exitCode: Int32, duration: Duration)
+    /// What one agent call used (tokens and dollars, or nothing when the CLI reports nothing).
+    /// Sent right before the `agentFinished` of that call; also for a call cut by a timeout.
+    case agentUsage(AgentCall)
     case verdict(round: Int, Verdict)
     /// Not a failure, but worth showing (refused tool calls, a round without changes).
     case warning(RunWarning)
@@ -30,11 +33,11 @@ public enum RunEvent: Sendable, Equatable {
 
 extension RunEvent: Codable {
     private enum CodingKeys: String, CodingKey {
-        case type, runId, workflow, round, maxRounds, agentId, role, line, exitCode, durationSeconds, verdict, outcome, stream, warning, kind
+        case type, runId, workflow, round, maxRounds, agentId, role, line, exitCode, durationSeconds, verdict, outcome, stream, warning, kind, call
     }
 
     private enum Kind: String, Codable {
-        case runStarted, roundStarted, agentStarted, agentOutput, agentFinished, verdict, warning, runFinished
+        case runStarted, roundStarted, agentStarted, agentOutput, agentFinished, agentUsage, verdict, warning, runFinished
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -63,6 +66,9 @@ extension RunEvent: Codable {
             try c.encode(agentId, forKey: .agentId)
             try c.encode(exitCode, forKey: .exitCode)
             try c.encode(duration.seconds, forKey: .durationSeconds)
+        case .agentUsage(let call):
+            try c.encode(Kind.agentUsage, forKey: .type)
+            try c.encode(call, forKey: .call)
         case .verdict(let round, let verdict):
             try c.encode(Kind.verdict, forKey: .type)
             try c.encode(round, forKey: .round)
@@ -97,6 +103,8 @@ extension RunEvent: Codable {
             self = .agentFinished(agentId: try c.decode(String.self, forKey: .agentId),
                                   exitCode: try c.decode(Int32.self, forKey: .exitCode),
                                   duration: .milliseconds(Int64((try c.decode(Double.self, forKey: .durationSeconds) * 1000).rounded())))
+        case .agentUsage:
+            self = .agentUsage(try c.decode(AgentCall.self, forKey: .call))
         case .verdict:
             self = .verdict(round: try c.decode(Int.self, forKey: .round),
                             try c.decode(Verdict.self, forKey: .verdict))

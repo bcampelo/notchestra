@@ -19,6 +19,8 @@ public struct RunContext: Sendable {
     public let origin: RunOrigin?
     /// Repeats an agent call that hit a service error of its CLI (`TransientAgentError`).
     public let transientRetry: TransientRetry
+    /// Prices tokens that a CLI reports without dollars (agy), from `models.json`.
+    public let profiles: ModelProfiles
 
     public init(
         runId: String = RunStore.makeRunId(),
@@ -27,8 +29,10 @@ public struct RunContext: Sendable {
         store: RunStore? = RunStore(),
         ignoredPaths: IgnoredPaths = .standard,
         origin: RunOrigin? = nil,
-        transientRetry: TransientRetry = .standard
+        transientRetry: TransientRetry = .standard,
+        profiles: ModelProfiles = .standard
     ) {
+        self.profiles = profiles
         self.origin = origin
         self.transientRetry = transientRetry
         self.runId = runId

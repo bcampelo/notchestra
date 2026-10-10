@@ -10,6 +10,8 @@ public struct RunDetail: Sendable, Equatable {
     public private(set) var transcript = RunTranscript()
     public private(set) var rounds: [RoundProgress] = []
     public private(set) var warnings: [RunWarning] = []
+    /// Every agent call with what it used, in order (`RunEvent.agentUsage`).
+    public private(set) var calls: [AgentCall] = []
 
     public init(record: RunRecord? = nil, outputLimit: Int = 5) {
         self.record = record
@@ -59,10 +61,15 @@ public struct RunDetail: Sendable, Equatable {
                     break
                 }
             }
+        case .agentUsage(let call):
+            calls.append(call)
         case .runStarted, .agentOutput:
             break
         }
     }
+
+    /// Tokens and dollars of the run so far.
+    public var usage: CallTotals { CallTotals(calls) }
 
     /// The workflow threw (precondition or infrastructure error).
     public mutating func fail(_ message: String, at date: Date = Date()) {

@@ -97,7 +97,7 @@ extension OrchestraEvent {
         switch self {
         case .started: "started"
         case .planningStarted(let id): "planning \(id)"
-        case .maestroOutput, .taskRun: nil
+        case .maestroOutput, .maestroUsage, .taskRun: nil
         case .planReady(let score): "plan \(score.tasks.map(\.id).joined(separator: ","))"
         case .approvalRequested(let r): "ask \(r.kind.rawValue)"
         case .approvalResolved(let r): "answer \(r.optionId)"

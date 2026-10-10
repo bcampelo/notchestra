@@ -68,7 +68,7 @@ public struct ReviewOnce: Workflow {
         let sink = EventSink(runId: runId, store: store, continuation: continuation)
         let steps = WorkflowSteps(
             runId: runId, runner: context.runner, store: store, sink: sink,
-            ignoredPaths: context.ignoredPaths, transientRetry: context.transientRetry
+            ignoredPaths: context.ignoredPaths, transientRetry: context.transientRetry, profiles: context.profiles
         )
         try sink.emit(.runStarted(runId: runId, workflow: Self.name))
         try sink.emit(.roundStarted(round: 1, maxRounds: 1))
@@ -95,11 +95,13 @@ public struct ReviewOnce: Workflow {
         } catch {
             record.finishedAt = Date()
             record.detail = String(describing: error)
+            record.calls = sink.calls
             try? save(record, store)
             throw error
         }
         record.finishedAt = Date()
         record.outcome = outcome
+        record.calls = sink.calls
         try save(record, store)
         try sink.emit(.runFinished(outcome))
     }

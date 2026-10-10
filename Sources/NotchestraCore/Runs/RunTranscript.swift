@@ -73,7 +73,7 @@ public struct RunTranscript: Sendable, Equatable {
         case .runFinished:
             // Timeouts and cancellation end the agent without `agentFinished`.
             for index in segments.indices where segments[index].isRunning { segments[index].isRunning = false }
-        case .runStarted, .verdict, .warning:
+        case .runStarted, .verdict, .warning, .agentUsage:
             break
         }
     }

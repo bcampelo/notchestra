@@ -128,7 +128,7 @@ public struct OrchestraStage: Sendable, Equatable {
                 lineCount += 1
                 log.output(AgentDisplayLine(kind, line, stream: stream), agent: agent, at: date)
             case .verdict(let round, let verdict): log.verdict(round: round, approved: verdict.approved)
-            case .runStarted, .roundStarted, .warning: return
+            case .runStarted, .roundStarted, .warning, .agentUsage: return
             }
             tasks[id] = log
         case .taskFinished(let id, _, _, _):

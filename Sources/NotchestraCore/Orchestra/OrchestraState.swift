@@ -53,6 +53,8 @@ public struct OrchestraState: Sendable, Equatable {
         public var skippedBecause: String?
         /// 0 for the plan, N for correction wave N.
         public var wave = 0
+        /// Agent calls of every run of the task, with what they used.
+        public var calls: [AgentCall] = []
 
         public var currentRunId: String? { runIds.last }
     }
@@ -80,6 +82,8 @@ public struct OrchestraState: Sendable, Equatable {
     public private(set) var detail: String?
     /// Last non-empty lines from the maestro (planning or review).
     public private(set) var maestroLines: [String] = []
+    /// Calls of the maestro with what they used.
+    public private(set) var maestroCalls: [AgentCall] = []
 
     public static let maestroLineLimit = 5
 
@@ -123,6 +127,11 @@ public struct OrchestraState: Sendable, Equatable {
         if case .finished(let outcome) = phase { outcome } else { nil }
     }
 
+    /// Estimated and real cost so far, per agent and per task.
+    public var costSummary: CostSummary {
+        CostSummary.make(score: score, taskCalls: tasks.mapValues(\.calls), maestroCalls: maestroCalls)
+    }
+
     /// The plan request waiting for an answer, if any.
     public var pendingPlanApproval: ApprovalRequest? {
         pendingApprovals.first { $0.kind == .planApproval }
@@ -152,6 +161,8 @@ public struct OrchestraState: Sendable, Equatable {
             guard !trimmed.isEmpty else { return }
             maestroLines.append(trimmed)
             if maestroLines.count > Self.maestroLineLimit { maestroLines.removeFirst(maestroLines.count - Self.maestroLineLimit) }
+        case .maestroUsage(let call):
+            maestroCalls.append(call)
         case .planReady(let plan):
             score = plan
             for task in plan.tasks where tasks[task.id] == nil {
@@ -277,6 +288,8 @@ public struct OrchestraState: Sendable, Equatable {
             task.lastOutcome = outcome
             task.activeAgent = nil
             task.activeRole = nil
+        case .agentUsage(let call):
+            task.calls.append(call)
         case .runStarted, .agentOutput, .warning:
             return
         }

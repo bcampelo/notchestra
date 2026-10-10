@@ -8,6 +8,8 @@ public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
         public var runIds: [String]
         public var commit: String?
         public var detail: String?
+        /// Agent calls of every run of the task, with what they used.
+        public var calls: [AgentCall]?
     }
 
     public var id: String { orchestraId }
@@ -25,6 +27,10 @@ public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
     public var baseCommit: String?
     public var approvals: [ApprovalResponse]
     public var waves: Int
+    /// Calls of the maestro (planning and final reviews), with what they used.
+    public var maestroCalls: [AgentCall]?
+    /// Estimated and real cost per agent and per task, brought up to date with every saved event.
+    public var costs: CostSummary?
 
     public init(orchestraId: String, config: OrchestraConfig, startedAt: Date) {
         self.orchestraId = orchestraId
@@ -55,8 +61,10 @@ public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
         detail = state.detail
         finishedAt = state.finishedAt
         tasks = state.tasks.mapValues {
-            TaskSummary(status: $0.status, runIds: $0.runIds, commit: $0.commit, detail: $0.detail)
+            TaskSummary(status: $0.status, runIds: $0.runIds, commit: $0.commit, detail: $0.detail, calls: $0.calls)
         }
+        maestroCalls = state.maestroCalls
+        costs = state.costSummary
     }
 }
 

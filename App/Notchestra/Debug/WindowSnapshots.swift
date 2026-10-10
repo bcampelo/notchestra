@@ -554,6 +554,17 @@ enum WindowSnapshots {
                 model.orchestras.initialPlanSelection = "t1"
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
+            // Step 9: the estimated cost of the plan, per task on the cards and per agent on top.
+            Screen(name: "04-plano-custo-estimado", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanSelection = "t3"
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            // Step 9: at the end, estimated and real per agent (Kiro not measured).
+            Screen(name: "05-resultado-custo-real", size: CGSize(width: 1680, height: 1300), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .running)
+                model.showOrchestra(DemoOrchestra.finishedId)
+            },
             // Avisos: the executor ran again after "dispatch failure"; Package.resolved was put back.
             Screen(name: "03-execucao-erro-passageiro-e-lock", size: CGSize(width: 1280, height: 900), playsLive: false) { model in
                 model.sidebarSelection = .all

@@ -75,7 +75,9 @@ public struct RoutingReason: Codable, Sendable, Equatable {
         /// Profile label of the executor ("Sonnet") and its level after the history.
         public var label: String
         public var level: Int
-        /// Dollars per million tokens of a typical task.
+        /// Estimated dollars of the task with this executor (`CostEstimator`). Plans routed
+        /// before the estimate existed hold the price per million tokens of a typical mix; only
+        /// the ratio to `runnerUpCost` is shown.
         public var unitCost: Double
         /// The next capable candidate, the one the executor won against.
         public var runnerUp: String?

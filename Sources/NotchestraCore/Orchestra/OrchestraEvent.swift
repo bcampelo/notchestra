@@ -30,6 +30,8 @@ public enum OrchestraEvent: Sendable, Equatable, Codable {
     case started(orchestraId: String, request: String, directory: String)
     case planningStarted(agentId: String)
     case maestroOutput(line: String, stream: AgentOutputLine.Stream)
+    /// What one call of the maestro used (planning or final review).
+    case maestroUsage(AgentCall)
     /// The maestro's plan, already routed.
     case planReady(Score)
     case approvalRequested(ApprovalRequest)

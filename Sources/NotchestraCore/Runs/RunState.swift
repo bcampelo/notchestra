@@ -124,7 +124,7 @@ public struct RunState: Sendable, Equatable {
             if activeAgent?.id == agentId { activeAgent = nil }
         case .verdict(let round, let verdict):
             lastVerdict = RoundVerdict(round: round, verdict: verdict)
-        case .warning:
+        case .warning, .agentUsage:
             break
         case .runFinished(let outcome):
             phase = .finished(outcome)

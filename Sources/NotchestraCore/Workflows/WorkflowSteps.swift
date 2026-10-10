@@ -9,6 +9,8 @@ struct WorkflowSteps: Sendable {
     let sink: EventSink
     var ignoredPaths: IgnoredPaths = .standard
     var transientRetry: TransientRetry = .standard
+    /// Prices the tokens of agents whose CLI reports tokens but no dollars (`AgentCall.measured`).
+    var profiles: ModelProfiles = .standard
 
     struct AgentRun {
         let text: String
@@ -151,6 +153,7 @@ struct WorkflowSteps: Sendable {
                 try? emit(formatter.live(line))
             }
             try emit(formatter.finish(text: result.text))
+            try sink.emit(.agentUsage(.measured(agent: agent, role: role, round: round, usage: result.usage, profiles: profiles)))
             if !result.permissionDenials.isEmpty {
                 try sink.emit(.warning(.permissionDenied(
                     agentId: agent.id, role: role, round: round, denials: result.permissionDenials
@@ -174,6 +177,9 @@ struct WorkflowSteps: Sendable {
             case .timedOut(_, let seconds, let output):
                 partial = AgentRunner.extractText(from: output, spec: agent.output)
                 failure = "timed out after \(seconds) s"
+                // The agent worked until it was killed; a cut stream rarely has its usage.
+                let usage = TokenUsage.parse(output: output, spec: agent.output)
+                try sink.emit(.agentUsage(.measured(agent: agent, role: role, round: round, usage: usage, profiles: profiles)))
             case .executableNotFound(let name):
                 partial = ""
                 failure = "could not start: '\(name)' not found in PATH"
@@ -192,6 +198,7 @@ final class EventSink: @unchecked Sendable {
     private let runId: String
     private let store: RunStore?
     private let continuation: AsyncThrowingStream<RunEvent, Error>.Continuation
+    private var recordedCalls: [AgentCall] = []
 
     init(runId: String, store: RunStore?, continuation: AsyncThrowingStream<RunEvent, Error>.Continuation) {
         self.runId = runId
@@ -202,7 +209,13 @@ final class EventSink: @unchecked Sendable {
     func emit(_ event: RunEvent) throws {
         try lock.withLock {
             try store?.append(event, runId: runId)
+            if case .agentUsage(let call) = event { recordedCalls.append(call) }
             continuation.yield(event)
         }
+    }
+
+    /// The agent calls emitted so far, for `run.json`.
+    var calls: [AgentCall] {
+        lock.withLock { recordedCalls }
     }
 }

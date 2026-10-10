@@ -24,6 +24,8 @@ struct EventPrinter {
         case .agentFinished(let agentId, let exitCode, let duration):
             let status = exitCode == 0 ? "done" : "exited with code \(exitCode)"
             write("  \(agentId) \(status) in \(Self.format(duration))")
+        case .agentUsage(let call):
+            write("  \(call.agentId) used \(CostFormat.call(call))")
         case .verdict(_, let verdict):
             write(verdict.approved ? "  ✓ Approved: \(verdict.summary)" : "  ✗ Rejected: \(verdict.summary)")
             for issue in verdict.issues {

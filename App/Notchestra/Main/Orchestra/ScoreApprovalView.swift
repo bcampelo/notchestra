@@ -22,6 +22,7 @@ struct ScoreApprovalView: View {
                 text: "Confira o plano antes de qualquer agente mexer no código. Troque agentes, edite, remova ou adicione tarefas e aprove."
             )
             if let editor {
+                PlanCostStrip(score: editor.score, catalog: catalog, agentName: model.run.agentName)
                 ScrollView(.horizontal) {
                     ScoreGraphView(score: editor.score, state: nil, cardHeight: 214) { task in
                         EditableScoreCard(
@@ -194,6 +195,17 @@ struct EditableScoreCard: View {
                 reason("Roteador", routing.text(agentName: agentName), lines: task.why == nil ? 3 : 2)
             }
             Spacer(minLength: 0)
+            if let estimate = task.estimate {
+                HStack(spacing: 8) {
+                    SilkLabel("Custo")
+                    Text(CostFormat.estimate(estimate.costUSD, .portuguese))
+                        .font(Theme.mono)
+                        .foregroundStyle(Theme.textSecondary)
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                .help("Custo estimado da tarefa (executor e revisor). O detalhe fica no painel da tarefa.")
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -292,6 +304,21 @@ struct TaskInspector: View {
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
+                    }
+                }
+                if let estimate = task.estimate {
+                    GridRow {
+                        fieldLabel("Custo")
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(estimate.parts, id: \.role) { part in
+                                (Text(agentName(part.agentId)).foregroundStyle(Theme.textPrimary)
+                                    + Text(part.role == .executor ? " faz: " : " revisa: ").foregroundStyle(Theme.textTertiary)
+                                    + Text(part.text).foregroundStyle(Theme.textSecondary))
+                                    .font(.system(size: 12))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .textSelection(.enabled)
                     }
                 }
                 GridRow {

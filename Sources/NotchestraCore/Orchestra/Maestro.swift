@@ -20,6 +20,10 @@ public struct Maestro: Sendable {
         public let prompt: String
         public let text: String
         public let raw: String?
+        /// Tokens and cost the CLI reported (nil when it reports nothing).
+        public var usage: TokenUsage? = nil
+        /// The agent ran (false when it could not start, so the call cost nothing).
+        public var launched = true
     }
 
     public enum Outcome: Sendable, Equatable {
@@ -115,7 +119,7 @@ public struct Maestro: Sendable {
         var lastError: E?
         for attempt in 1...2 {
             let run = try await guardedRun(current, directory: directory, onOutput: onOutput)
-            attempts.append(Attempt(prompt: current, text: run.text, raw: run.raw))
+            attempts.append(Attempt(prompt: current, text: run.text, raw: run.raw, usage: run.usage, launched: run.launched))
             if let failure = run.failure {
                 return (.failed("\(label) \(failure)"), attempts)
             }
@@ -137,6 +141,8 @@ public struct Maestro: Sendable {
         let raw: String?
         let failure: String?
         let reason: String?
+        var usage: TokenUsage? = nil
+        var launched = true
     }
 
     private func guardedRun(
@@ -156,7 +162,7 @@ public struct Maestro: Sendable {
         if report.isClean { return run }
         let paths = report.changes.map { "\($0.path) (\($0.kind.rawValue))" }
         let what = paths.isEmpty ? "moved HEAD or changed the index" : "changed files: " + paths.joined(separator: ", ")
-        return Run(text: run.text, raw: run.raw, failure: "\(what). Its changes were undone.", reason: nil)
+        return Run(text: run.text, raw: run.raw, failure: "\(what). Its changes were undone.", reason: nil, usage: run.usage)
     }
 
     private func runOnce(
@@ -177,15 +183,20 @@ public struct Maestro: Sendable {
                 let base = result.exitCode != 0 ? "exited with code \(result.exitCode)" : "reported an error"
                 failure = base + (result.failureMessage.map { ": \($0)" } ?? ".")
             }
-            return Run(text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage)
+            return Run(text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage, usage: result.usage)
         } catch let error as AgentRunnerError {
             let failure: String
+            var usage: TokenUsage?
+            var launched = false
             switch error {
-            case .timedOut(_, let seconds, _): failure = "timed out after \(seconds) s."
+            case .timedOut(_, let seconds, let output):
+                failure = "timed out after \(seconds) s."
+                usage = TokenUsage.parse(output: output, spec: agent.output)
+                launched = true
             case .executableNotFound(let name): failure = "could not start: '\(name)' not found in PATH."
             case .launchFailed(_, let reason): failure = "could not start: \(reason)."
             }
-            return Run(text: "", raw: nil, failure: failure, reason: nil)
+            return Run(text: "", raw: nil, failure: failure, reason: nil, usage: usage, launched: launched)
         }
     }
 }

@@ -176,7 +176,10 @@ final class RunViewModel {
         begin()
         let session = RunSession(
             workflow: ReviewLoop(config: config),
-            context: RunContext(agents: catalog, store: store, ignoredPaths: AppSettings.load().ignoredPaths)
+            context: RunContext(
+                agents: catalog, store: store, ignoredPaths: AppSettings.load().ignoredPaths,
+                profiles: (try? ModelProfiles.load()) ?? .standard
+            )
         )
         self.session = session
         onCancel = { session.cancel() }

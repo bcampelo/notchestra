@@ -33,6 +33,14 @@ struct OrchestraDetailView: View {
         .navigationTitle("Orquestra")
     }
 
+    /// Estimated and real per agent, once the orchestra ended with a plan.
+    @ViewBuilder
+    private var costPanel: some View {
+        if state.isFinished, hasPlan {
+            OrchestraCostPanel(summary: state.costSummary, maestro: state.maestro, catalog: model.run.catalog, agentName: model.run.agentName)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         if hasPlan, mode == .stage {
@@ -43,6 +51,7 @@ struct OrchestraDetailView: View {
                 onRespond: { request, option in orchestras.respond(to: request, option: option, channel: "window") }
             )
             OrchestraResultPanel(state: state)
+            costPanel
         } else if isLive, let request = state.pendingPlanApproval {
             ScoreApprovalView(model: model, state: state, request: request)
         } else if let score = state.score, !score.tasks.isEmpty {
@@ -74,6 +83,7 @@ struct OrchestraDetailView: View {
             }
             .scrollIndicators(.automatic)
             OrchestraResultPanel(state: state)
+            costPanel
         } else if state.phase == .planning || state.phase == .idle {
             DetailPanel(title: "\(Mascot.name) planejando", tint: Theme.accent) {
                 HStack(spacing: 12) {
@@ -91,6 +101,7 @@ struct OrchestraDetailView: View {
             }
         } else {
             OrchestraResultPanel(state: state)
+            costPanel
         }
     }
 }

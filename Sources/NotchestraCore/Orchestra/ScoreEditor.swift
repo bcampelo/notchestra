@@ -184,6 +184,13 @@ public struct ScoreEditor: Sendable, Equatable {
         guard let index = score.tasks.firstIndex(where: { $0.id == taskId }) else { return }
         change(&score.tasks[index])
         if shouldReroute { reroute() }
+        refreshEstimates()
+    }
+
+    /// The estimate follows the agents, kind and complexity of each task.
+    private mutating func refreshEstimates() {
+        guard let router else { return }
+        score = router.estimator.estimated(score)
     }
 
     private mutating func reroute() {
@@ -202,6 +209,7 @@ public struct ScoreEditor: Sendable, Equatable {
                 refreshFamily(score.tasks[index].id)
             }
         }
+        refreshEstimates()
     }
 
     private mutating func refreshFamily(_ taskId: String) {

@@ -846,3 +846,33 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 9 do prompt 10 (custo estimado e real).
+
+---
+
+## 2026-10-10 · Prompt 10, passo 9: custo estimado e real (Kiro)
+
+**Feito** (`scripts/test.sh` com 650 testes em 99 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`TokenUsageTests`, `CostEstimatorTests`, `CostFormatTests`): `TokenUsage` lê `usage` e `total_cost_usd` do evento `result` (Claude) e `result.usage` (agy); Kiro e Codex ficam "não medido". Cada chamada vira `AgentCall` (evento `agentUsage`, `calls` em `run.json` e `review.json`), com o preço da CLI ou os tokens vezes o perfil.
+- Estimativa por tarefa (`TokenEstimate`, `CostEstimator`, `ScoreTask.estimate`): tokens por papel, tipo e complexidade, trocados pela média real do histórico (`RoutingHistory.tokens`) quando há, vezes o perfil. O roteador agora compara esse custo estimado, e o editor do plano refaz a estimativa a cada mudança.
+- `CostSummary`: estimado e real por agente e por tarefa, com o maestro (`maestroUsage`). Salvo em `orchestra.json` (`costs`, `maestroCalls`, `tasks.*.calls`).
+- CLI: custo no plano, no fim do `orchestrate`, em `orchestras show` e em `runs show`.
+- App: faixa "Custo estimado" no modo aprovação, "CUSTO ≈" em cada cartão, custo de executor e revisor no inspetor, e o painel "Custo · estimado e real" no fim da orquestra.
+- Snapshots `04-plano-custo-estimado` e `05-resultado-custo-real` em `docs/screens/fase-4-1/`, claro e escuro, conferidos com o modo aprovação e a faixa "Cota nesta orquestra" do `Palco.dc.html` e o MASTER. `01` e `02` foram gerados de novo (agora com a faixa de custo).
+
+**Decisões** (`docs/decisoes/0011`)
+- Cache lido conta 10% da entrada. Estimativa e histórico usam entrada efetiva.
+- Com a estimativa, refatoração difícil foi de Kiro · Opus para Gemini · Pro (os dois nível 3, entrada do Gemini mais barata).
+- Tarefa que troca de agente depois de falhar mantém a estimativa do plano aprovado.
+
+**Não verificado**
+- Não rodei uma orquestra real. O formato do `usage` foi conferido com uma chamada curta de `claude -p` e `agy -p`; os tokens padrão por tarefa são chutes até o histórico existir.
+
+**O que o Breno precisa conferir na tela**
+1. Nova orquestra, modo aprovação: acima da partitura, "CUSTO ESTIMADO ≈ US$ …" com o número de tarefas e agentes e um valor por agente na cor do canal.
+2. Cada cartão termina com "CUSTO ≈ US$ …". Trocar o executor ou a complexidade muda o valor do cartão e o total na hora.
+3. Clicar num cartão: o inspetor mostra "Custo" com tokens, preço e origem ("padrão por tipo e complexidade" ou "média real de N execuções") do executor e do revisor.
+4. No fim da orquestra, o painel "Custo · estimado e real": Claude com o valor real, Gemini com o valor dos tokens, Kiro e Codex como "não medido", e o maestro marcado.
+5. `notchestra runs show last` lista as chamadas com tokens e custo.
+
+**Próximo passo**
+- Passo 10 do prompt 10 (tela simples e terminal separado).

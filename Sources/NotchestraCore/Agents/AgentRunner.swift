@@ -119,7 +119,8 @@ public struct AgentRunner: Sendable {
             stderr: stderr,
             reportedError: Self.reportedError(in: raw, spec: agent.output),
             failureMessage: Self.failureMessage(stdout: raw, stderr: stderr, spec: agent.output),
-            permissionDenials: Self.permissionDenials(in: raw, spec: agent.output)
+            permissionDenials: Self.permissionDenials(in: raw, spec: agent.output),
+            usage: TokenUsage.parse(output: raw, spec: agent.output)
         )
     }
 

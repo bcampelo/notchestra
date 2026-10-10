@@ -187,7 +187,8 @@ struct OrchestraScheduler: Sendable {
     private func runLoop(_ taskId: String, purpose: TaskRunPurpose, runId: String, config: ReviewLoopConfig) async -> Completion {
         let origin = RunOrigin(orchestraId: orchestraId, taskId: taskId, projectPath: manager.repository.path)
         let context = RunContext(
-            runId: runId, agents: catalog, runner: runner, store: store, ignoredPaths: manager.ignoredPaths, origin: origin
+            runId: runId, agents: catalog, runner: runner, store: store, ignoredPaths: manager.ignoredPaths, origin: origin,
+            profiles: router.profiles
         )
         let session = RunSession(workflow: ReviewLoop(config: config), context: context)
         let updates = session.start()

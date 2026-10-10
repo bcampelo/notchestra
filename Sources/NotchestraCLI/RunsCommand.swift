@@ -81,6 +81,12 @@ struct RunsCommand: AsyncParsableCommand {
                     print("Round \(round)  no verdict")
                 }
             }
+            if let calls = record.calls {
+                print("\nCost      \(CostFormat.real(CallTotals(calls)))")
+                for call in calls {
+                    print("  round \(call.round) \(call.agentId) (\(call.role?.rawValue ?? "maestro")): \(CostFormat.call(call))")
+                }
+            }
             print("\nLogs      \(store.directory(for: record.runId).path)")
         }
 

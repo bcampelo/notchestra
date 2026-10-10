@@ -13,9 +13,12 @@ struct OrchestraPrinter {
             write("  maestro \(agent) is planning…")
         case .maestroOutput(let line, let stream):
             if verbose { write("    maestro \(stream == .stderr ? "!" : "│") \(line)") }
+        case .maestroUsage(let call):
+            write("  maestro \(call.agentId) used \(CostFormat.call(call))")
         case .planReady(let score):
             write("\n── Plan · \(score.tasks.count) task(s)" + (score.summary.isEmpty ? "" : ": \(score.summary)"))
             Self.printPlan(score)
+            Self.printEstimate(score)
         case .approvalRequested(let request):
             if request.kind != .planApproval { write("  ? \(request.title)") }
         case .approvalResolved(let response):
@@ -33,6 +36,7 @@ struct OrchestraPrinter {
             switch runEvent {
             case .roundStarted(let round, let max): write("    \(id) round \(round)/\(max)")
             case .verdict(_, let verdict): write("    \(id) \(verdict.approved ? "✓" : "✗") \(verdict.summary)")
+            case .agentUsage(let call): write("    \(id) \(call.agentId) used \(CostFormat.call(call))")
             case .agentOutput(let agent, let line, let stream, _):
                 if verbose { write("    \(id) \(agent) \(stream == .stderr ? "!" : "│") \(line)") }
             default: break
@@ -69,6 +73,27 @@ struct OrchestraPrinter {
         }
     }
 
+    /// Estimated total and per agent, before the plan is approved.
+    static func printEstimate(_ score: Score) {
+        let summary = CostSummary.estimate(of: score)
+        let unpriced = CostSummary.unpricedTasks(in: score)
+        var total = "  Estimated cost \(CostFormat.estimate(summary.estimatedUSD))"
+        if !unpriced.isEmpty { total += " (no price for \(unpriced.joined(separator: ", ")))" }
+        Swift.print(total)
+        for line in summary.agents {
+            Swift.print("     \(line.agentId) \(CostFormat.estimate(line.estimatedUSD))")
+        }
+    }
+
+    /// Estimated and real cost per agent, at the end.
+    static func printCosts(_ summary: CostSummary) {
+        Swift.print("\nCost · estimated → real")
+        for line in summary.agents {
+            Swift.print("  \(line.agentId) \(CostFormat.estimate(line.estimatedUSD)) → \(CostFormat.real(line.real))")
+        }
+        Swift.print("  total \(CostFormat.estimate(summary.estimatedUSD)) → \(CostFormat.real(summary.real))")
+    }
+
     static func printPlan(_ score: Score) {
         let depths = score.depths
         for task in score.tasks {
@@ -77,6 +102,7 @@ struct OrchestraPrinter {
             Swift.print("  \(task.id)\(role) [\(task.kind.rawValue) · \(task.complexity)] \(task.title)\(deps) · column \(depths[task.id] ?? 0)")
             Swift.print("     \(task.executor ?? "?") → \(task.reviewer ?? "?")" + (task.routing.map { " · \($0)" } ?? ""))
             if let why = task.why { Swift.print("     maestro: \(why)") }
+            if let estimate = task.estimate { Swift.print("     cost: \(CostFormat.estimate(estimate.costUSD))") }
             for criterion in task.criteria { Swift.print("     - \(criterion)") }
         }
     }

@@ -42,7 +42,7 @@ private final class Execution: Sendable {
         self.sink = sink
         steps = WorkflowSteps(
             runId: context.runId, runner: context.runner, store: context.store, sink: sink,
-            ignoredPaths: context.ignoredPaths, transientRetry: context.transientRetry
+            ignoredPaths: context.ignoredPaths, transientRetry: context.transientRetry, profiles: context.profiles
         )
     }
 
@@ -100,6 +100,7 @@ private final class Execution: Sendable {
             // Infrastructure failure mid-run (git, disk). Save what happened and rethrow.
             record.finishedAt = Date()
             record.detail = String(describing: error)
+            record.calls = sink.calls
             try? store?.save(record)
             throw error
         }
@@ -107,6 +108,7 @@ private final class Execution: Sendable {
         record.finishedAt = Date()
         record.outcome = ending.outcome
         record.detail = ending.detail
+        record.calls = sink.calls
         try store?.save(record)
         try sink.emit(.runFinished(ending.outcome))
     }
@@ -126,6 +128,7 @@ private final class Execution: Sendable {
         for round in 1...config.maxRounds {
             try Task.checkCancellation()
             record.rounds = round
+            record.calls = sink.calls
             try store?.save(record)
             try sink.emit(.roundStarted(round: round, maxRounds: config.maxRounds))
 

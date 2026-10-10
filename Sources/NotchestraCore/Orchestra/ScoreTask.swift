@@ -24,6 +24,9 @@ public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
     public var reviewer: String?
     /// Why these agents were picked, shown on screen.
     public var routing: RoutingReason?
+    /// Expected cost with the current agents, filled by the router (`CostEstimator`). Nil without
+    /// agents or in plans recorded before the estimate existed.
+    public var estimate: TaskEstimate?
 
     public init(
         id: String, title: String, description: String = "", criteria: [String] = [],
@@ -50,7 +53,7 @@ public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case id, title, description, criteria, dependsOn, kind, complexity, files
         case suggestedAgent = "agent"
-        case executor, reviewer, routing, role, why
+        case executor, reviewer, routing, role, why, estimate
     }
 
     /// Lenient on optional fields, because the maestro writes this JSON: missing lists are empty,
@@ -72,6 +75,8 @@ public struct ScoreTask: Codable, Sendable, Equatable, Identifiable {
         routing = try c.decodeIfPresent(RoutingReason.self, forKey: .routing)
         role = Self.clean(try c.decodeIfPresent(String.self, forKey: .role))
         why = Self.clean(try c.decodeIfPresent(String.self, forKey: .why))
+        // Written by the router, never by the maestro; a broken one is just dropped.
+        estimate = try? c.decodeIfPresent(TaskEstimate.self, forKey: .estimate)
     }
 
     /// Label of the task on cards and tiles: "T3 · TESTES", or "T3" without a role.

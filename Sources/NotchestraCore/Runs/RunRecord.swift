@@ -17,11 +17,15 @@ public struct RunRecord: Codable, Sendable, Equatable {
     public var baseCommit: String?
     /// Set when the run is a task of an orchestra. Older runs get it on read (`RunStore.record`).
     public var orchestra: RunOrigin?
+    /// Every agent call with the tokens and dollars it used (`AgentCall`). Nil in runs recorded
+    /// before costs were measured.
+    public var calls: [AgentCall]?
 
     public init(
         runId: String, workflow: String, config: ReviewLoopConfig, startedAt: Date,
         finishedAt: Date? = nil, outcome: RunOutcome? = nil, detail: String? = nil,
-        rounds: Int = 0, branch: String? = nil, baseCommit: String? = nil, orchestra: RunOrigin? = nil
+        rounds: Int = 0, branch: String? = nil, baseCommit: String? = nil, orchestra: RunOrigin? = nil,
+        calls: [AgentCall]? = nil
     ) {
         self.runId = runId
         self.workflow = workflow
@@ -34,6 +38,7 @@ public struct RunRecord: Codable, Sendable, Equatable {
         self.branch = branch
         self.baseCommit = baseCommit
         self.orchestra = orchestra
+        self.calls = calls
     }
 }
 
@@ -48,6 +53,9 @@ extension RunRecord {
     public var projectName: String {
         URL(fileURLWithPath: projectPath).lastPathComponent
     }
+
+    /// Tokens and dollars of the run. Empty for runs recorded before costs were measured.
+    public var usage: CallTotals { CallTotals(calls ?? []) }
 
     /// Not closed yet: running now (here or in another process) or interrupted (app or CLI killed).
     public var isOpen: Bool { finishedAt == nil }

@@ -147,6 +147,7 @@ public struct Orchestra: Sendable {
             request: config.request, directory: directory, context: context, agents: catalog.agents
         ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
         recorder?.writeMaestro(planned.attempts, prefix: "plan")
+        emitUsage(of: planned.attempts, maestro: maestro, round: 0, emit: emit)
         let score: Score
         switch planned.outcome {
         case .score(let parsed): score = parsed
@@ -185,6 +186,7 @@ public struct Orchestra: Sendable {
                 skipped: result.skipped, diff: try await manager.integrationDiff(), wave: wave
             ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
             recorder?.writeMaestro(review.attempts, prefix: "review-\(wave)")
+            emitUsage(of: review.attempts, maestro: maestro, round: wave + 1, emit: emit)
             let verdict: Verdict
             switch review.outcome {
             case .verdict(let parsed):
@@ -212,6 +214,13 @@ public struct Orchestra: Sendable {
             if waveResult.cancelled {
                 return (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
             }
+        }
+    }
+
+    /// One `.maestroUsage` per call that ran, priced like the task calls.
+    private func emitUsage(of attempts: [Maestro.Attempt], maestro: AgentDefinition, round: Int, emit: (OrchestraEvent) -> Void) {
+        for attempt in attempts where attempt.launched {
+            emit(.maestroUsage(.measured(agent: maestro, role: nil, round: round, usage: attempt.usage, profiles: profiles)))
         }
     }
 

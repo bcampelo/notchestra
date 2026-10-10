@@ -44,7 +44,8 @@ public struct ModelProfile: Codable, Sendable, Equatable {
     }
 
     /// Share of input tokens in an agent task. Agents read much more than they write (files,
-    /// tool results, the conversation again on every turn). Step 9 replaces this with estimates.
+    /// tool results, the conversation again on every turn). The router compares the estimated cost
+    /// of each task instead (`CostEstimator`); this mix stays for a quick price per million.
     public static let inputShare = 0.8
 
     /// Dollars per million tokens of a typical task mix, so profiles in credits and in dollars compare.

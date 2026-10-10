@@ -79,9 +79,27 @@ enum DemoOrchestra {
         )
     }
 
+    /// What one demo call used, as the CLIs report it: Claude with the price, agy with tokens
+    /// (priced by the profile), Kiro and Codex with nothing.
+    static func call(_ agentId: String, _ role: AgentRole?, round: Int, input: Int, output: Int) -> AgentCall {
+        guard let agent = catalog.agents.first(where: { $0.id == agentId }) else {
+            return AgentCall(agentId: agentId, role: role, round: round, usage: nil)
+        }
+        let executable = agent.executable.lowercased()
+        guard executable.hasPrefix("claude") || executable.hasPrefix("agy") else {
+            return AgentCall(agentId: agentId, role: role, round: round, usage: nil)
+        }
+        let cached = input * 6 / 10
+        var usage = TokenUsage(inputTokens: input, cachedInputTokens: cached, outputTokens: output)
+        if executable.hasPrefix("claude"), let profile = ModelProfiles.standard.profile(for: agent) {
+            usage.reportedCostUSD = ModelProfiles.standard.cost(profile, input: usage.effectiveInputTokens, output: Double(output))
+        }
+        return .measured(agent: agent, role: role, round: round, usage: usage, profiles: .standard)
+    }
+
     // MARK: States
 
-    private struct Builder {
+    @MainActor private struct Builder {
         var state = OrchestraState()
         var clock: Date
         var runs = 0
@@ -129,8 +147,15 @@ enum DemoOrchestra {
 
         mutating func merge(_ task: ScoreTask, rounds: Int = 1, summary: String = "Todos os critérios atendidos.") {
             start(task)
+            let size = 40_000 * task.complexity
             for r in 1...rounds {
                 round(task, r, reviewing: true)
+                add(.taskRun(taskId: task.id, event: .agentUsage(DemoOrchestra.call(
+                    task.executor!, .executor, round: r, input: size * 3, output: size / 12
+                ))), after: 0)
+                add(.taskRun(taskId: task.id, event: .agentUsage(DemoOrchestra.call(
+                    task.reviewer!, .reviewer, round: r, input: size, output: size / 25
+                ))), after: 0)
                 verdict(task, r, approved: r == rounds, r == rounds ? summary : "Faltou tratar a lista vazia.")
             }
             add(.taskRun(taskId: task.id, event: .runFinished(.approved)), after: 0)
@@ -172,9 +197,11 @@ enum DemoOrchestra {
         ))
         var b = Builder(start: now.addingTimeInterval(-26 * 3600))
         b.begin(finishedId, request: score.request)
+        b.add(.maestroUsage(call("claude-opus", nil, round: 0, input: 38_000, output: 2_400)), after: 60)
         b.approve(score, id: finishedId)
         for task in score.tasks { b.merge(task) }
         b.add(.finalReviewStarted(agentId: "claude-opus", wave: 0), after: 2)
+        b.add(.maestroUsage(call("claude-opus", nil, round: 1, input: 52_000, output: 1_800)), after: 60)
         b.add(.finalVerdict(wave: 0, verdict: Verdict(approved: true, summary: "O pedido está completo: módulo, 10 testes passando e README com exemplos.", issues: []), detail: nil), after: 60)
         b.add(.finished(.approved, detail: "Final review approved: O pedido está completo. 3 tasks merged into notchestra/orq-\(finishedId)."), after: 2)
         return b.state

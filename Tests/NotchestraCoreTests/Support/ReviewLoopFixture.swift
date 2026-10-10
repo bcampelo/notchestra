@@ -92,7 +92,7 @@ extension RunEvent {
         case .runStarted(_, let workflow): "runStarted(\(workflow))"
         case .roundStarted(let round, let max): "round \(round)/\(max)"
         case .agentStarted(let id, let role): "start \(id) \(role.rawValue)"
-        case .agentOutput: nil
+        case .agentOutput, .agentUsage: nil
         case .agentFinished(let id, let code, _): "finish \(id) \(code)"
         case .verdict(let round, let verdict): "verdict \(round) \(verdict.approved ? "approved" : "rejected")"
         case .warning(.noChanges(let round)): "no changes \(round)"

@@ -89,6 +89,7 @@ struct OrchestrasCommand: AsyncParsableCommand {
                           + (progress.round > 0 ? " · round \(progress.round)/\(progress.maxRounds)" : ""))
                     if let verdict = progress.lastVerdict { print("     \(verdict.approved ? "✓" : "✗") \(verdict.summary)") }
                     if let detail = summary?.detail { print("     \(detail)") }
+                    print("     cost \(CostFormat.estimate(task.estimate?.costUSD)) → \(CostFormat.real(CallTotals(summary?.calls ?? [])))")
                     for run in summary?.runIds ?? [] { print("     run \(run)") }
                 }
             }
@@ -98,6 +99,7 @@ struct OrchestrasCommand: AsyncParsableCommand {
                     print("  - [\(issue.severity.rawValue)] \(issue.description)" + (issue.file.map { " (\($0))" } ?? ""))
                 }
             }
+            if let costs = record.costs { OrchestraPrinter.printCosts(costs) }
             if !record.approvals.isEmpty {
                 print("\nDecisions")
                 for response in record.approvals {

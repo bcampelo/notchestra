@@ -16,6 +16,8 @@ public struct AgentResult: Sendable {
     public let failureMessage: String?
     /// Tool calls the CLI refused, read from `OutputSpec.json(permissionDenialsPath:)`.
     public let permissionDenials: [PermissionDenial]
+    /// Tokens and cost the CLI reported in its final event. Nil when it reports nothing (text agents).
+    public let usage: TokenUsage?
 
     public init(
         exitCode: Int32,
@@ -25,7 +27,8 @@ public struct AgentResult: Sendable {
         stderr: String = "",
         reportedError: Bool = false,
         failureMessage: String? = nil,
-        permissionDenials: [PermissionDenial] = []
+        permissionDenials: [PermissionDenial] = [],
+        usage: TokenUsage? = nil
     ) {
         self.exitCode = exitCode
         self.text = text
@@ -35,6 +38,7 @@ public struct AgentResult: Sendable {
         self.reportedError = reportedError
         self.failureMessage = failureMessage
         self.permissionDenials = permissionDenials
+        self.usage = usage
     }
 
     /// Exit code other than zero, or an error flagged in the JSON output.

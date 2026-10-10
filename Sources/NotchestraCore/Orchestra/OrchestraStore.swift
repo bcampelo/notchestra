@@ -122,8 +122,13 @@ final class OrchestraRecorder: @unchecked Sendable {
         }
     }
 
-    /// Round and agent events of a task run change nothing in `orchestra.json`.
+    /// Round and agent events of a task run change nothing in `orchestra.json`, except what a
+    /// call used, which goes into the costs.
     private static func isRunDetail(_ event: OrchestraEvent) -> Bool {
-        if case .taskRun = event { true } else { false }
+        switch event {
+        case .taskRun(_, .agentUsage): false
+        case .taskRun: true
+        default: false
+        }
     }
 }

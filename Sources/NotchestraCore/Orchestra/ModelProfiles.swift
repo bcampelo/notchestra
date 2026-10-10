@@ -106,6 +106,13 @@ public struct ModelProfiles: Sendable, Equatable {
         profile.unitCost(creditPriceUSD: creditPriceUSD)
     }
 
+    /// Dollars of `input` (effective input tokens, see `TokenUsage.effectiveInputTokens`) and
+    /// `output` tokens at the profile's prices, credits converted with `creditPriceUSD`.
+    public func cost(_ profile: ModelProfile, input: Double, output: Double) -> Double {
+        let amount = (input * profile.inputCost + output * profile.outputCost) / 1_000_000
+        return profile.unit == .credits ? amount * creditPriceUSD : amount
+    }
+
     // MARK: Validation
 
     public var problems: [String] {

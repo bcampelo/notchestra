@@ -124,7 +124,14 @@ import Testing
         // Small docs go to a small model; hard UI to one that does UI at level 3.
         #expect(router.route(ScoreTask(id: "t", title: "t", kind: .docs, complexity: 1)).executor == "kiro-haiku")
         #expect(router.route(ScoreTask(id: "t", title: "t", kind: .ui, complexity: 3)).executor == "kiro-sonnet")
-        #expect(router.route(ScoreTask(id: "t", title: "t", kind: .refactor, complexity: 3)).executor == "kiro-opus")
+        // Hard refactors need level 3: Gemini Pro and Kiro Opus. With the estimate (agents read far more
+        // than they write) Gemini Pro's input price wins; the 80/20 mix of step 8 gave Kiro Opus.
+        let refactor = ScoreTask(id: "t", title: "t", kind: .refactor, complexity: 3)
+        #expect(router.route(refactor).executor == "gemini-pro")
+        let estimator = router.estimator
+        let gemini = try #require(estimator.cost(agentId: "gemini-pro", role: .executor, kind: .refactor, complexity: 3))
+        let opus = try #require(estimator.cost(agentId: "kiro-opus", role: .executor, kind: .refactor, complexity: 3))
+        #expect(gemini < opus)
     }
 
     @Test func maestroPromptHasTheComplexityScaleAndTheSplitRules() {

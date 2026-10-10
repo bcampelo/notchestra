@@ -111,6 +111,9 @@ struct OrchestrateCommand: AsyncParsableCommand {
             }
         }
         if outcome == nil { print("\n■ Result: cancelled") }
+        if let costs = (try? orchestrasOptions.store.record(id: orchestra.orchestraId))?.costs {
+            OrchestraPrinter.printCosts(costs)
+        }
         print("Details: notchestra orchestras show \(orchestra.orchestraId)")
         guard outcome == .completed || outcome == .approved else { throw ExitCode(1) }
     }

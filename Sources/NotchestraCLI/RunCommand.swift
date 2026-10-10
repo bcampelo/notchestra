@@ -54,7 +54,10 @@ struct RunCommand: AsyncParsableCommand {
         let catalog = try agentsOptions.loadCatalog()
         let config = try makeConfig()
         let store = runsOptions.store
-        let context = RunContext(agents: catalog, store: store, ignoredPaths: AppSettings.load().ignoredPaths)
+        let context = RunContext(
+            agents: catalog, store: store, ignoredPaths: AppSettings.load().ignoredPaths,
+            profiles: (try? ModelProfiles.load()) ?? .standard
+        )
 
         print("\(config.executor) → \(config.reviewer) in \(config.workingDirectory)")
 

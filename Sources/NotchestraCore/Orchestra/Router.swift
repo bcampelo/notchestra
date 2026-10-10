@@ -21,7 +21,9 @@ public struct AgentStatus: Sendable, Equatable {
 /// 1. The agent must be in agents.json, installed, not failing its last test and below the quota limit.
 ///    Agents that already have their limit of tasks that may run at the same time go to the end of the line.
 /// 2. Executor: among the candidates whose level for the task's kind reaches its complexity (one
-///    level less when its record in that bucket is bad, see `RoutingHistory`), the cheapest. On a
+///    level less when its record in that bucket is bad, see `RoutingHistory`), the one with the
+///    lowest estimated cost for the task (`CostEstimator`: tokens by kind and complexity, the real
+///    average when the history has one, times the profile prices). On a
 ///    tie, the better record, then the faster, then the maestro's suggestion, then routing.json order.
 ///    Never a candidate below the level to save money: candidates without a profile come next, in
 ///    routing.json order, and only when nobody else is left the strongest candidate below the level.
@@ -46,6 +48,11 @@ public struct Router: Sendable {
         self.profiles = profiles
         self.history = history
         self.now = now
+    }
+
+    /// Estimates task costs with the same catalog, profiles and history.
+    public var estimator: CostEstimator {
+        CostEstimator(catalog: catalog, profiles: profiles, history: history)
     }
 
     public struct Decision: Sendable, Equatable {
@@ -99,14 +106,14 @@ public struct Router: Sendable {
             skip(candidate.id, .atLimit(busy[candidate.id] ?? 0))
         }
         let suggestion = candidates.first { $0.source == .maestro }?.id
-        let pool = (free.isEmpty ? available : free).map { assess($0.id, for: task, useHistory: true) }
+        let pool = (free.isEmpty ? available : free).map { assess($0.id, for: task, role: .executor) }
         let ranked = rank(pool, for: task, suggestion: suggestion)
         let executor = ranked.first
         if let executor {
             reason.executorSource = executor.id == suggestion ? .maestro : .policy
             reason.overLimit = free.isEmpty
             if free.isEmpty { skipped.removeAll { $0.agentId == executor.id } }
-            reason.choice = choice(for: executor, in: ranked, among: available.map { assess($0.id, for: task, useHistory: true) },
+            reason.choice = choice(for: executor, in: ranked, among: available.map { assess($0.id, for: task, role: .executor) },
                                    task: task, suggestion: suggestion)
         }
 
@@ -139,7 +146,7 @@ public struct Router: Sendable {
             if id == executor { skip(id, .sameAsExecutor); continue }
             if excluding.contains(id) { skip(id, .excluded); continue }
             if let why = unavailability(of: id) { skip(id, why); continue }
-            available.append(assess(id, for: task, useHistory: false))
+            available.append(assess(id, for: task, role: .reviewer))
         }
         let ranked = rank(available, for: task, suggestion: nil)
         guard let executor else { return ranked.first }
@@ -178,16 +185,20 @@ public struct Router: Sendable {
         }
     }
 
-    func assess(_ id: String, for task: ScoreTask, useHistory: Bool) -> Assessment {
+    /// The executor's record moves its level; the reviewer has none. Both are compared by the
+    /// estimated cost of the task in their role.
+    func assess(_ id: String, for task: ScoreTask, role: AgentRole) -> Assessment {
         guard let agent = catalog.agents.first(where: { $0.id == id }), let profile = profiles.profile(for: agent) else {
             return Assessment(id: id, profile: nil, baseLevel: nil, level: nil, cost: nil, stats: nil, demoted: false)
         }
+        let useHistory = role == .executor
         let base = profile.level(for: task.kind)
         let stats = useHistory ? history.stats(agentId: id, kind: task.kind, complexity: task.complexity) : nil
         let demoted = useHistory && history.demotion(agentId: id, kind: task.kind, complexity: task.complexity) != nil
         return Assessment(
             id: id, profile: profile, baseLevel: base, level: demoted ? base - 1 : base,
-            cost: profiles.unitCost(profile), stats: stats, demoted: demoted
+            cost: estimator.cost(agentId: id, role: role, kind: task.kind, complexity: task.complexity),
+            stats: stats, demoted: demoted
         )
     }
 
@@ -265,7 +276,7 @@ public struct Router: Sendable {
 
     /// Routes every task of the score. Tasks at the same depth may run together, so each one counts
     /// against the agent limits of the next ones at that depth. Tasks the user already assigned
-    /// (`source == .user`) keep their agents.
+    /// (`source == .user`) keep their agents. Every task gets its cost estimate.
     public func route(_ score: Score) -> Score {
         var routed = score
         let depths = score.depths
@@ -285,7 +296,7 @@ public struct Router: Sendable {
                 busyByDepth[depth, default: [:]][executor, default: 0] += 1
             }
         }
-        return routed
+        return estimator.estimated(routed)
     }
 
     /// First available maestro of the policy.
