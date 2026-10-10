@@ -62,6 +62,9 @@ struct StageTileView: View {
         .themeShadow()
         .opacity(isWaiting ? 0.6 : 1)
         .contentShape(shape)
+        // Hover lifts the tile and lights its border in the channel playing; focus moves with `resposta`.
+        .hoverLift(radius: 14, color: activeColor, isEnabled: !isWaiting)
+        .themeAnimation(.resposta, value: isFocused)
         .onTapGesture(perform: onOpen)
         .onChange(of: tile.status) { showsExecutor = false }
         .accessibilityElement(children: .contain)

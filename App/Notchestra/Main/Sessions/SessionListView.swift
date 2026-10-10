@@ -75,14 +75,16 @@ struct SessionListView: View {
                 }
             } else {
                 List(selection: $model.sidebarSelection) {
-                    ForEach(sessions) { session in
+                    ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
                         SessionRow(session: session, name: model.sessions.displayName(of: session))
+                            .cascadeItem(index)
                             .tag(MainWindowModel.SidebarItem.session(session.id))
                             .contextMenu { SessionMenu(model: model, session: session) }
                     }
                 }
                 .listStyle(.inset)
                 .themeList()
+                .cascadeList(id: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

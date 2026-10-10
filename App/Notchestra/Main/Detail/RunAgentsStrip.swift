@@ -145,9 +145,10 @@ private struct RoundsCard: View {
 
     private func rounds(segmentWidth: CGFloat) -> some View {
         HStack(alignment: .bottom, spacing: 6) {
-            ForEach(timeline.rounds) { round in
+            ForEach(Array(timeline.rounds.enumerated()), id: \.element.id) { index, round in
                 Button { onSelect(round.number) } label: { column(round, segmentWidth: segmentWidth) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
+                    .cascadeItem(index)
                     .disabled(!round.isPlayed)
                     .help(selection == round.number ? "Mostrar todas as rodadas" : "Mostrar só a rodada \(round.number)")
                     .accessibilityLabel(accessibility(round))
@@ -155,6 +156,9 @@ private struct RoundsCard: View {
             }
         }
         .fixedSize()
+        // A new run brings its rounds in `cascata`; the selection moves with `resposta`.
+        .cascadeList(id: 0)
+        .themeAnimation(.resposta, value: selection)
     }
 
     private func column(_ round: RoundTimeline.Round, segmentWidth: CGFloat) -> some View {

@@ -14,7 +14,7 @@ struct RunListView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(model.listedRuns, id: \.runId) { record in
+                        ForEach(Array(model.listedRuns.enumerated()), id: \.element.runId) { index, record in
                             RunRow(
                                 record: record,
                                 status: model.status(of: record),
@@ -26,8 +26,10 @@ struct RunListView: View {
                                 elapsed: record.runId == model.liveRunId ? { model.run.state.elapsed(at: $0) } : nil,
                                 action: { model.selectedRunId = record.runId }
                             )
+                            .cascadeItem(index)
                         }
                     }
+                    .cascadeList(id: ListCascadeKey(section: model.sidebarSelection, filter: model.listFilter))
                     .padding(.horizontal, 10)
                     .padding(.bottom, 12)
                 }
@@ -101,6 +103,12 @@ struct RunListView: View {
     }
 }
 
+/// What the run list shows: a new section or filter cascades its cards again.
+private struct ListCascadeKey: Equatable {
+    let section: MainWindowModel.SidebarItem?
+    let filter: RunListFilter
+}
+
 extension RunListFilter {
     var title: String {
         switch self {
@@ -168,10 +176,12 @@ struct RunRow: View {
                     .strokeBorder(isSelected ? Theme.accent.opacity(0.4) : .clear, lineWidth: 1)
             )
             .modifier(SelectedShadow(isOn: isSelected))
+            .themeAnimation(.resposta, value: isSelected)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .onHover { isHovered = $0 }
+        .hoverLift(isEnabled: !isSelected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(record.taskSummary), \(origin), \(status.title)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

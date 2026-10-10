@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// Monogram for an agent. Agents have no icon in agents.json yet, so the first letter of the name is used.
+/// While the agent is tested the ring lights in the accent; it does not pulse (the MASTER forbids a
+/// loop that does not follow real activity).
 struct AgentBadge: View {
     let name: String
     var size: CGFloat = 28
     var isWorking = false
-
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var initial: String {
         name.first.map { String($0).uppercased() } ?? "?"
@@ -19,16 +18,11 @@ struct AgentBadge: View {
             .frame(width: size, height: size)
             .background(.quaternary, in: Circle())
             .overlay {
-                if isWorking {
-                    Circle()
-                        .strokeBorder(.secondary, lineWidth: 1)
-                        .opacity(pulse ? 0.15 : 0.7)
-                }
+                Circle()
+                    .strokeBorder(Theme.accent, lineWidth: 1.5)
+                    .opacity(isWorking ? 0.8 : 0)
             }
-            .onAppear {
-                guard isWorking, !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { pulse = true }
-            }
+            .themeAnimation(.resposta, value: isWorking)
             .accessibilityHidden(true)
     }
 }

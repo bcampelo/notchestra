@@ -2,7 +2,8 @@ import NotchestraCore
 import SwiftUI
 
 /// Content of the expanded island: run details on hover, the result at the end, the limits with no
-/// run, or the compact layout on Macs without a notch. The six states of `Notch.dc.html`.
+/// run, or the compact layout on Macs without a notch. The six states of `Notch.dc.html`. Each state
+/// grows from the notch (`entrada`, top anchor) as it replaces the previous one.
 struct IslandExpandedView: View {
     let viewModel: RunViewModel
     let presentation: IslandPresentation
@@ -45,20 +46,20 @@ struct IslandExpandedView: View {
         case .result:
             RunResultView(viewModel: viewModel)
                 .frame(width: 440, alignment: .leading)
-                .transition(.blurReplace)
+                .entranceTransition(from: .top)
         case .compact:
             IslandCompactPill(viewModel: viewModel, mode: .compact)
-                .transition(.blurReplace)
+                .entranceTransition(from: .top)
         case .limits:
             if let usage {
                 IslandLimitsView(usage: usage)
                     .frame(width: 400, alignment: .leading)
-                    .transition(.blurReplace)
+                    .entranceTransition(from: .top)
             }
         case .orchestraApproval, .orchestraExpanded, .orchestraResult:
             IslandOrchestraView(viewModel: viewModel, mode: presentation.mode)
                 .frame(width: presentation.mode == .orchestraApproval ? 480 : 460, alignment: .leading)
-                .transition(.blurReplace)
+                .entranceTransition(from: .top)
         case .orchestraCompact:
             HStack(spacing: 10) {
                 IslandCompactLeadingView(viewModel: viewModel, mode: .orchestraCompact)
@@ -70,11 +71,11 @@ struct IslandExpandedView: View {
                 IslandCompactTrailingView(viewModel: viewModel, mode: .orchestraCompact)
             }
             .padding(.horizontal, 4)
-            .transition(.blurReplace)
+            .entranceTransition(from: .top)
         case .expanded, .hidden:
             RunDetailsView(viewModel: viewModel)
                 .frame(width: 476, alignment: .leading)
-                .transition(.blurReplace)
+                .entranceTransition(from: .top)
         }
     }
 }

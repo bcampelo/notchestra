@@ -319,8 +319,9 @@ struct RecentProjectRow: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
             .background(hovering ? Theme.textPrimary.opacity(0.05) : .clear)
+            .themeAnimation(.resposta, value: hovering)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .onHover { hovering = $0 }
         .help(entry.path)
     }

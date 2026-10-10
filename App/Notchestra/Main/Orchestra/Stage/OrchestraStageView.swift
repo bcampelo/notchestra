@@ -51,7 +51,7 @@ struct OrchestraStageView: View {
         } else {
             let columns = StageLayout.columns(width: Double(width))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 12, alignment: .top), count: columns), spacing: 12) {
-                ForEach(layout.tiles) { tile in
+                ForEach(Array(layout.tiles.enumerated()), id: \.element.id) { index, tile in
                     let progress = state.progress(of: tile.id)
                     StageTileView(
                         tile: tile, log: stage.log(of: tile.id), now: now, catalog: catalog,
@@ -60,6 +60,7 @@ struct OrchestraStageView: View {
                         onOpen: { open(progress.currentRunId) },
                         onRespond: onRespond
                     )
+                    .cascadeItem(index)
                     .focusable()
                     .focusEffectDisabled()
                     .focused($focused, equals: tile.id)
@@ -70,6 +71,7 @@ struct OrchestraStageView: View {
                     }
                 }
             }
+            .cascadeList(id: 0)
         }
     }
 
@@ -151,7 +153,8 @@ struct StageChipView: View {
             .background(color.opacity(0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(color.opacity(0.3)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
+        .hoverLift(radius: 100, color: color)
         .help("\(chip.task.id.uppercased()) · \(chip.task.title)")
     }
 

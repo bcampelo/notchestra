@@ -42,9 +42,11 @@ struct SessionDetailView: View {
                         review: review, canPaste: session.isRunning,
                         onPaste: { sessions.pasteFeedback(session.id) }
                     ) { sessions.toggleReview(session.id) }
-                        .transition(.move(edge: .trailing))
+                        // Grows from the "Revisar" button at the top right (`entrada`).
+                        .entranceTransition(from: .topTrailing)
                 }
             }
+            .themeAnimation(.entrada, value: sessions.isReviewPanelOpen(session.id))
         }
         .background(Theme.window.ignoresSafeArea())
         .navigationTitle(sessions.displayName(of: session))

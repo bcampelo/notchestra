@@ -106,7 +106,9 @@ struct ScoreCardView: View {
             .opacity(card.tone == .stopped ? 0.6 : 1)
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
+        // Hover lifts the card and lights its border in the channel playing (or the accent).
+        .hoverLift(radius: Theme.Radius.card, color: card.workingAgent.map { channel($0) } ?? Theme.accent)
         .allowsHitTesting(progress.currentRunId != nil)
         .help(progress.currentRunId == nil ? "Ainda não rodou" : "Abrir a execução de \(task.id.uppercased())")
         .accessibilityElement(children: .combine)

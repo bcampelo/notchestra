@@ -275,9 +275,12 @@ private struct SidebarRow<Icon: View>: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(isSelected ? Theme.selection : Theme.textPrimary.opacity(isHovered ? 0.05 : 0))
             )
+            // Selection and hover with `resposta`.
+            .themeAnimation(.resposta, value: isSelected)
+            .themeAnimation(.resposta, value: isHovered)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .onHover { isHovered = $0 }
         .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

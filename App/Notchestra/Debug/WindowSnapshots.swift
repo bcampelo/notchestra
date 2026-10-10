@@ -598,6 +598,10 @@ enum WindowSnapshots {
             Screen(name: "35-mascote", size: IslandGallery.mascotSize, playsLive: false, content: { _ in
                 AnyView(MascotGallery().frame(width: IslandGallery.mascotSize.width, height: IslandGallery.mascotSize.height))
             }) { _ in },
+            // Step 7: the motions at their key frames (a snapshot cannot show motion).
+            Screen(name: "48-movimento", size: MotionGallery.size, playsLive: false, content: { _ in
+                AnyView(MotionGallery().frame(width: MotionGallery.size.width, height: MotionGallery.size.height))
+            }) { _ in },
         ]
         let states: [(String, IslandGallery.State)] = [
             ("36-ilha-compacta", .compact), ("37-ilha-expandida", .expanded), ("38-ilha-pedindo-plano", .asking),
@@ -744,11 +748,21 @@ enum WindowSnapshots {
                 if let content = screen.content {
                     capture(content(model), size: screen.size, dark: dark, to: url)
                 } else {
-                    capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url, redrawsClipViews: false)
+                    capture(MainWindow(model: model, managesDock: false), size: screen.size, dark: dark, to: url,
+                            redrawsClipViews: false, isReady: { isLoaded(model) })
                 }
             }
         }
     }
+
+    /// The run list is read and the selected run (if any) has its detail.
+    private static func isLoaded(_ model: MainWindowModel) -> Bool {
+        guard model.hasLoaded, ChangedFilesPanel.pendingLoads == 0 else { return false }
+        guard model.selectedRunId != nil, model.sidebarSelection != .orchestras else { return true }
+        return model.selectedDetail != nil
+    }
+
+    private static let readyTimeout: TimeInterval = 10
 
     /// The orchestra in the island: plan ready, a decision, progress (compact and hover) and the result.
     private static func renderOrchestraIsland(to directory: URL) {
@@ -816,8 +830,11 @@ enum WindowSnapshots {
     /// - Parameter redrawsClipViews: draw every clip view again after the root pass, for a grouped Form
     ///   (Ajustes), whose scroll pocket mask erases it. Off for the main window, whose own scroll views
     ///   render in the root pass and would be drawn twice.
+    /// - Parameter isReady: true once the data on screen has loaded from disk. The capture waits for it
+    ///   (up to `readyTimeout`) before the settle, so a slow load never leaves a spinner or an empty list.
     static func capture<V: View>(
-        _ view: V, size: CGSize, dark: Bool, to url: URL, settle: TimeInterval = 1.2, redrawsClipViews: Bool = true
+        _ view: V, size: CGSize, dark: Bool, to url: URL, settle: TimeInterval = 2, redrawsClipViews: Bool = true,
+        isReady: () -> Bool = { true }
     ) {
         let window = OffscreenWindow(
             contentRect: CGRect(origin: CGPoint(x: -30000, y: -30000), size: size),
@@ -830,12 +847,24 @@ enum WindowSnapshots {
         // As the real window (`.windowStyle(.hiddenTitleBar)`): the content runs under the title bar.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        let host = NSHostingView(rootView: view)
+        // Still frames: no animation runs (a swap or an entrance would be caught halfway).
+        let host = NSHostingView(rootView: view
+            .environment(\.rendersMotionStill, true)
+            .transaction { $0.disablesAnimations = true })
         host.sceneBridgingOptions = [.all]
         window.contentView = host
         window.setContentSize(size)
         window.orderFrontRegardless()
+        let deadline = Date().addingTimeInterval(readyTimeout)
+        while !isReady(), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
         RunLoop.main.run(until: Date().addingTimeInterval(settle))
+        // Loads started by views that appeared during the settle (the changed files panel).
+        while !isReady(), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
         if let frameView = window.contentView?.superview, let png = renderLayers(of: frameView, dark: dark, redrawsClipViews: redrawsClipViews) {
             try? png.write(to: url)

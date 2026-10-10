@@ -65,11 +65,14 @@ struct RunDetailView: View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
         return Group {
             if let path = model.selectedFile {
+                // The diff grows from the file picked in the side column (`entrada`).
                 DiffView(model: model, detail: detail, record: record, path: path)
+                    .entranceTransition(from: .trailing)
             } else {
                 TerminalView(model: model, detail: detail)
             }
         }
+        .themeAnimation(.entrada, value: model.selectedFile)
         .clipShape(shape)
         .overlay(shape.strokeBorder(model.selectedFile == nil ? Theme.terminalBorder : Theme.hairline, lineWidth: 1))
         .themeShadow()

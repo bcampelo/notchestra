@@ -159,12 +159,16 @@ struct OrchestraHeaderView: View {
 struct OrchestraViewSwitch: View {
     @Binding var mode: OrchestraViewChoice.Mode
 
+    /// The picked background slides between the two items with `resposta`.
+    @Namespace private var track
+
     var body: some View {
         HStack(spacing: 0) {
             item("Palco", .stage)
             item("Partitura", .score)
         }
         .padding(3)
+        .themeAnimation(.resposta, value: mode)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
         .accessibilityElement(children: .contain)
@@ -182,10 +186,16 @@ struct OrchestraViewSwitch: View {
                 .foregroundStyle(selected ? Theme.textPrimary : Theme.textTertiary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(selected ? Theme.control : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Theme.control)
+                            .matchedGeometryEffect(id: "picked", in: track)
+                    }
+                }
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

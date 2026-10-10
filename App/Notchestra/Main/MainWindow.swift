@@ -55,9 +55,29 @@ struct MainWindow: View {
 struct DetailColumn: View {
     @Bindable var model: MainWindowModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// What the `troca` follows: the run on screen, or the stage and a task run over it.
+    private var swapKey: String? {
+        if model.sidebarSelection == .orchestras {
+            return model.showsTaskRun ? "task:\(model.selectedRunId ?? "")" : "orchestra"
+        }
+        return model.selectedDetail.map { $0.runId ?? "live" }
+    }
+
+    private var swapTransition: AnyTransition { .themeSwap(model.runSwap, reduceMotion: reduceMotion) }
+
     /// The score of the selected orchestra, or the run of one of its tasks.
-    @ViewBuilder
     private var orchestraDetail: some View {
+        ZStack {
+            orchestraContent
+                .id(swapKey)
+                .transition(swapTransition)
+        }
+    }
+
+    @ViewBuilder
+    private var orchestraContent: some View {
         if model.showsTaskRun {
             VStack(spacing: 0) {
                 HStack {
@@ -111,10 +131,20 @@ struct DetailColumn: View {
     }
 
     var body: some View {
+        content
+            // Picking another run slides it in the direction of the navigation (`troca`); the
+            // composer grows from the "Nova execução" button at the top of the sidebar (`entrada`).
+            .animation(.theme(.troca, reduceMotion: reduceMotion), value: swapKey)
+            .animation(.theme(.entrada, reduceMotion: reduceMotion), value: model.isComposing)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if model.isComposing {
             RunComposerView(model: model.composer, runs: model.records, usage: model.usage) {
                 model.closeComposer()
             }
+            .transition(.themeEntrance(from: .topLeading, reduceMotion: reduceMotion))
         } else if model.sidebarSelection == .orchestras {
             orchestraDetail
         } else if model.sidebarSelection == .newSession {
@@ -137,10 +167,18 @@ struct DetailColumn: View {
             } else {
                 ContentUnavailableView("Nenhum agente selecionado", systemImage: "person.2", description: Text("Escolha um agente na lista."))
             }
-        } else if let detail = model.selectedDetail {
-            RunDetailView(model: model, detail: detail)
         } else if model.selectedRunId != nil {
-            ProgressView()
+            ZStack {
+                Group {
+                    if let detail = model.selectedDetail {
+                        RunDetailView(model: model, detail: detail)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .id(swapKey)
+                .transition(swapTransition)
+            }
         } else {
             ContentUnavailableView {
                 MascotLabel("Nenhuma execução selecionada")

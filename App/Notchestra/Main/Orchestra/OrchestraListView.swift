@@ -40,10 +40,12 @@ struct OrchestraListView: View {
                     }
                 )) { record in
                     OrchestraRow(record: record, state: orchestras.state(of: record.orchestraId), isLive: orchestras.isLive(record.orchestraId))
+                        .cascadeItem(orchestras.records.firstIndex { $0.orchestraId == record.orchestraId } ?? 0)
                         .tag(record.orchestraId)
                 }
                 .listStyle(.inset)
                 .themeList()
+                .cascadeList(id: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

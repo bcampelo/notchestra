@@ -20,8 +20,10 @@ struct ComposerCriteriaSection: View {
             VStack(spacing: 6) {
                 ForEach(criteria.indices, id: \.self) { index in
                     row(index)
+                        .cascadeItem(index)
                 }
             }
+            .cascadeList(id: 0)
 
             HStack {
                 Button {

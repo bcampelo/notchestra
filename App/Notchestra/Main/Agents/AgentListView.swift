@@ -39,10 +39,12 @@ struct AgentListView: View {
                         availability: model.availability[agent.id],
                         isModified: model.isModified(agent)
                     )
+                    .cascadeItem(model.agents.firstIndex { $0.id == agent.id } ?? 0)
                     .tag(agent.id)
                 }
                 .listStyle(.inset)
                 .themeList()
+                .cascadeList(id: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

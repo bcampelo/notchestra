@@ -43,10 +43,12 @@ struct VerdictPanel: View {
 
         if !verdict.issues.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(verdict.issues.enumerated()), id: \.offset) { _, issue in
+                ForEach(Array(verdict.issues.enumerated()), id: \.offset) { index, issue in
                     IssueRow(issue: issue)
+                        .cascadeItem(index)
                 }
             }
+            .cascadeList(id: verdict.summary)
         }
     }
 }

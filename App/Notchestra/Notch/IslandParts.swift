@@ -45,11 +45,14 @@ struct IslandMeter: View {
     private static let heights: [CGFloat] = [4, 6, 8, 10]
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(Array(Self.heights.enumerated()), id: \.offset) { index, height in
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(fill(reading.segment(index, of: Self.heights.count)))
-                    .frame(width: 3, height: height)
+        // Moves like a VU: up in 80 ms, down in 600 ms (`MeterBallistics`).
+        VUMeterLevel(reading: reading) { current in
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(Array(Self.heights.enumerated()), id: \.offset) { index, height in
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(fill(current.segment(index, of: Self.heights.count)))
+                        .frame(width: 3, height: height)
+                }
             }
         }
         .frame(height: 10, alignment: .bottom)

@@ -48,7 +48,7 @@ struct IslandCompactTrailingView: View {
                     }
                 }
                 label(viewModel.state.shortRoundLabel)
-                    .animation(.spring(duration: 0.3), value: viewModel.state.round)
+                    .themeAnimation(.resposta, value: viewModel.state.round)
                     .accessibilityLabel(viewModel.state.roundLabel)
             }
         }

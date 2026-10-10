@@ -59,9 +59,14 @@ struct ChangedFilesPanel: View {
         }
         .task(id: key) {
             guard let record else { return }
+            Self.pendingLoads += 1
+            defer { Self.pendingLoads -= 1 }
             result = await model.changesProvider(record, model.selectedRound)
         }
     }
+
+    /// Loads in flight, so the snapshots wait for the files instead of capturing the spinner.
+    @MainActor static var pendingLoads = 0
 }
 
 /// One file; clicking it opens its diff in place of the terminal (clicking again closes it).
@@ -130,6 +135,8 @@ private struct ChangedFileRow: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(isSelected ? Theme.accent.opacity(0.5) : .clear, lineWidth: 1)
         )
+        .themeAnimation(.resposta, value: isSelected)
+        .themeAnimation(.resposta, value: isHovered)
         .contentShape(Rectangle())
     }
 

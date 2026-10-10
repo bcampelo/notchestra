@@ -776,3 +776,42 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 7 do prompt 09 (movimento).
+
+---
+
+## 2026-10-09 · Prompt 09, passo 7: movimento (Kiro)
+
+**Feito** (`scripts/test.sh` com 595 testes em 93 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`MotionTests`, `MotionRulesTests`, `SlideDirectionTests`, `MeterBallisticsTests`): `Motion` com as springs do MASTER (entrada 0.35 · 0.80, resposta 0.25 · 1.00, troca 0.30 · 0.90), cascata de 30 ms, hover 1.02, pressionar 0.97, entrada de 0.94. `MeterBallistics` faz o medidor como VU: sobe em 80 ms, desce em 600 ms, retoma do nível que está na tela e salta direto com "Reduzir movimento". `SlideDirection` dá o lado da troca.
+- App: `MotionModifiers.swift` (`hoverLift`, `pressMotion`, `cascadeList`/`cascadeItem`, `entranceTransition`, `themeEntrance`, `themeSwap`, `VUMeterLevel`), ligados nas listas, cards, botões, painéis, compositor, ilha e medidores.
+- Troca de execução com `troca`, deslizando na direção da navegação (`MainWindowModel.runSwap`).
+- Snapshot `48-movimento`, claro e escuro: hover, pressionado, ilha crescendo, cascata em 0/60/200 ms, colunas do VU e as três direções da troca. `01` a `47` regenerados e conferidos.
+
+**Decisões**
+- A cascata para em 12 itens e numa janela de 0,5 s; itens depois disso entram de uma vez.
+- Com "Reduzir movimento" tudo vira fade de 150 ms, sem escala nem deslize, e os medidores saltam.
+- O medidor VU só pede quadros enquanto se mexe (`TimelineView` pausado quando assenta). Nada fica em loop parado.
+- A troca é vertical na lista de execuções e horizontal entre o palco e a tarefa da orquestra.
+- Snapshots mostram o movimento parado: `rendersMotionStill` no ambiente, animações desligadas na captura, e a captura espera a lista, o detalhe e os arquivos alterados carregarem.
+- Botões da ilha seguem `.bordered` do sistema (o primeiro clique se perdia com estilo próprio, ver passo 6).
+
+**Não verificado**
+- Não abri o app de verdade. Nenhuma animação foi vista em movimento, só os quadros-chave do `48-movimento` e o código.
+- `16-compositor-orquestra` mostra "Verificando..." na pasta, igual ao commit anterior (não é do passo 7).
+
+**O que o Breno precisa conferir na tela**
+1. Passar o mouse num card da lista de execuções, num tile do Palco e num card da Partitura: cresce para 1.02 e a borda acende, sem atraso.
+2. Clicar e segurar um botão: encolhe para 0.97 e volta ao soltar.
+3. Selecionar uma execução: o destaque do card muda com `resposta`, rápido e sem balanço.
+4. Trocar de execução clicando ou com ↑/↓: o detalhe entra por baixo indo para a próxima e por cima indo para a anterior.
+5. Do Palco abrir a tarefa da orquestra: desliza para a esquerda; voltar desliza para a direita.
+6. "Nova execução": o compositor cresce a partir do botão, no canto de cima à esquerda.
+7. Painéis e folhas entrando: painéis do detalhe da execução, inspetor de aprovação da Partitura e detalhe da sessão crescem de 0.94 com fade.
+8. Ilha: ao expandir e ao mostrar o resultado, cresce a partir do notch.
+9. Cascata de 30 ms ao abrir: lista de execuções, agentes, orquestras, critérios do compositor, cards das rodadas, problemas do veredito e tiles do Palco. Listas longas não demoram mais que meio segundo.
+10. Medidor VU (cards dos agentes, Palco e ilha): sobe rápido quando o agente escreve e desce devagar quando para; fica parado quando o agente está quieto.
+11. Ajustes do Sistema > Acessibilidade > Tela > Reduzir movimento: tudo acima vira fade curto, sem escala nem deslize, e os medidores pulam direto para o valor.
+12. Com nada rodando, deixar a janela e a ilha abertas por um tempo: nada se mexe e o uso de CPU fica perto de zero.
+
+**Próximo passo**
+- Passo 8 do prompt 10, pelo autopilot.

@@ -35,6 +35,8 @@ struct ThemeButtonStyle: ButtonStyle {
             .overlay(shape.strokeBorder(border, lineWidth: 1))
             .brightness(configuration.isPressed ? (scheme == .dark ? 0.06 : -0.06) : 0)
             .contentShape(shape)
+            // Press and release with `resposta`.
+            .pressMotion(configuration.isPressed)
     }
 
     private var isInk: Bool { kind == .ink && scheme == .light }
@@ -96,8 +98,9 @@ struct FilterChip: View {
                 .background(isSelected ? (scheme == .dark ? Theme.control : Theme.textPrimary) : .clear, in: Capsule())
                 .overlay(Capsule().strokeBorder(isSelected ? .clear : Theme.buttonBorder, lineWidth: 1))
                 .contentShape(Capsule())
+                .themeAnimation(.resposta, value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -119,5 +122,12 @@ struct ThemeFieldBackground: ViewModifier {
 extension View {
     func themeField(isFocused: Bool = false, radius: CGFloat = Theme.Radius.control) -> some View {
         modifier(ThemeFieldBackground(isFocused: isFocused, radius: radius))
+    }
+}
+
+/// Plain button that sinks a little while pressed (`resposta`), for cards, chips and rows.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.pressMotion(configuration.isPressed)
     }
 }

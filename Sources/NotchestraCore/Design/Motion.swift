@@ -32,6 +32,40 @@ public enum Motion: String, Sendable, CaseIterable {
 
     /// Delay of item `index` (0 based) in a `cascata`. No delay with "Reduzir movimento".
     public static func cascadeDelay(index: Int, reduceMotion: Bool) -> Double {
-        reduceMotion ? 0 : Double(max(0, index)) * cascadeStep
+        reduceMotion ? 0 : Double(min(max(0, index), cascadeLimit)) * cascadeStep
     }
+
+    /// Items after this one enter together with it, so a long list is whole in under 0.4 s (the
+    /// MASTER forbids an animation that holds an action back).
+    public static let cascadeLimit = 12
+    /// Seconds after a list appears in which its items still cascade. An item that shows up later
+    /// (scrolled into view, a new run at the top) enters at once, without the delay.
+    public static let cascadeWindow = 0.5
+
+    /// Delay of item `index` that appears `elapsed` seconds after its list. Nil: the list has been on
+    /// screen for a while, so the item enters with no delay.
+    public static func cascadeDelay(index: Int, elapsed: Double, reduceMotion: Bool) -> Double? {
+        guard elapsed < cascadeWindow else { return nil }
+        return cascadeDelay(index: index, reduceMotion: reduceMotion)
+    }
+
+    /// Scale of a card under the pointer. None with "Reduzir movimento" (the lit border stays).
+    public static let hoverScale = 1.02
+    /// Scale of a button while pressed.
+    public static let pressScale = 0.97
+
+    public static func hoverScale(isHovered: Bool, reduceMotion: Bool) -> Double {
+        isHovered && !reduceMotion ? hoverScale : 1
+    }
+
+    public static func pressScale(isPressed: Bool, reduceMotion: Bool) -> Double {
+        isPressed && !reduceMotion ? pressScale : 1
+    }
+
+    /// How far a panel or sheet grows from: it starts at this scale at the point it was called from.
+    public static let entranceScale = 0.94
+    /// How far (points) the next run slides in during a `troca`.
+    public static let swapDistance = 28.0
+    /// Points an item of a `cascata` rises while it enters.
+    public static let cascadeRise = 6.0
 }

@@ -51,10 +51,13 @@ struct ScoreApprovalView: View {
                         onDependencies: { self.editor?.setDependencies($0, for: id) }
                     )
                     .id(id)
+                    // Grows from the card picked above (`entrada`).
+                    .entranceTransition(from: .top)
                 }
                 footer(editor)
             }
         }
+        .themeAnimation(.entrada, value: selectedId)
         .onAppear(perform: load)
         .onChange(of: request.id) { _, _ in load() }
     }
@@ -349,6 +352,7 @@ struct OrchestraDecisionsPanel: View {
     let onRespond: (ApprovalRequest, String) -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
         ForEach(requests) { request in
             DetailPanel(title: title(request), tint: Theme.accent, accessory: {
                 StatePill(text: "Precisa de você", color: Theme.accentText, background: Theme.accent.opacity(0.14), dot: false)
@@ -372,7 +376,11 @@ struct OrchestraDecisionsPanel: View {
                     }
                 }
             }
+            // A new decision grows from the top of the panel area (`entrada`).
+            .entranceTransition(from: .top)
         }
+        }
+        .themeAnimation(.entrada, value: requests.map(\.id))
     }
 
     private func style(_ role: ApprovalRequest.Option.Role) -> ThemeButtonStyle.Kind {

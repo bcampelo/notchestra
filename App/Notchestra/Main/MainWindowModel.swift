@@ -8,6 +8,13 @@ import Observation
 @MainActor
 @Observable
 final class MainWindowModel {
+    /// Direction of the last run swap in the detail column (`troca`).
+    struct RunSwap: Equatable {
+        var direction: SlideDirection = .none
+        /// Into a task run from the stage and back; the run list swaps vertically.
+        var isHorizontal = false
+    }
+
     enum SidebarItem: Hashable {
         case running
         case all
@@ -61,6 +68,7 @@ final class MainWindowModel {
     var selectedRunId: String? {
         didSet {
             guard selectedRunId != oldValue else { return }
+            runSwap = swap(from: oldValue, to: selectedRunId)
             isComposing = false
             selectedRound = nil
             selectedFile = nil
@@ -68,6 +76,17 @@ final class MainWindowModel {
             loadSelected()
         }
     }
+    /// How the detail column slides to the run just picked (`troca`): down or up the list, or into a
+    /// task run from the stage and back.
+    private(set) var runSwap = RunSwap()
+
+    private func swap(from old: String?, to new: String?) -> RunSwap {
+        if sidebarSelection == .orchestras {
+            return RunSwap(direction: new == nil ? .backward : .forward, isHorizontal: true)
+        }
+        return RunSwap(direction: SlideDirection.between(old, new, in: listedRuns.map(\.runId)), isHorizontal: false)
+    }
+
     /// Chip picked above the run list (Todas, Rodando, Aprovadas, Falhas).
     var listFilter: RunListFilter = .all
     /// Round picked in the timeline; nil shows the whole run.

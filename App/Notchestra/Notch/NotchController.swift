@@ -36,9 +36,12 @@ final class NotchController {
         } compactTrailing: {
             IslandCompactTrailingView(viewModel: viewModel)
         }
-        // Go straight between compact and expanded on hover, with a spring.
+        // The island grows from the notch and goes straight between compact and expanded on hover,
+        // with `entrada` (a 150 ms fade with "Reduzir movimento").
+        let entrance = Animation.theme(.entrada, reduceMotion: Self.reduceMotion)
         notch.transitionConfiguration = DynamicNotchTransitionConfiguration(
-            conversionAnimation: .spring(duration: 0.35, bounce: 0.2),
+            openingAnimation: entrance,
+            conversionAnimation: entrance,
             skipIntermediateHides: true
         )
         notchWatcher = NotchPointerWatcher { [weak viewModel] inside in viewModel?.pointerAtNotch = inside }
@@ -81,12 +84,19 @@ final class NotchController {
         }
     }
 
+    /// "Reduzir movimento" of the system, read at each change (the island has no view to read it from).
+    private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
     private func apply(_ mode: IslandMode) async {
+        // The setting may have changed since launch.
+        let entrance = Animation.theme(.entrada, reduceMotion: Self.reduceMotion)
+        notch.transitionConfiguration.openingAnimation = entrance
+        notch.transitionConfiguration.conversionAnimation = entrance
         let screen = NSScreen.screens.first ?? NSScreen.main
         let hasNotch = screen?.auxiliaryTopLeftArea != nil && screen?.auxiliaryTopRightArea != nil
         presentation.hasNotch = hasNotch
         if mode != .hidden {
-            withAnimation(.spring(duration: 0.35, bounce: 0.2)) { presentation.mode = mode }
+            withThemeAnimation(.entrada, reduceMotion: Self.reduceMotion) { presentation.mode = mode }
         }
         guard let screen else { return }
         switch mode {
