@@ -2,14 +2,14 @@
 # Usa o próprio Notchestra para fechar a Fase 4, fazer a Fase 3.4 e a Fase 4.1, passo a passo.
 # Para cada passo o Kiro executa e o Claude revisa, até 3 rodadas.
 # Se um passo não for aprovado, o script para e não segue para o próximo.
-# Especificação dos passos 1 a 7 em docs/prompts/09-kiro-palco-e-fase-3-4.md e 8 a 10 em docs/prompts/10-kiro-fase-4-1-eficiencia.md.
+# Especificação dos passos 1 a 7 em docs/prompts/09-kiro-palco-e-fase-3-4.md e 8 a 11 em docs/prompts/10-kiro-fase-4-1-eficiencia.md.
 #
-# Uso: caffeinate -dims scripts/autopilot-noite.sh [passo_inicial] [passo_final]   (padrão 1 10)
+# Uso: caffeinate -dims scripts/autopilot-noite.sh [passo_inicial] [passo_final]   (padrão 1 11)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 START="${1:-1}"
-END="${2:-10}"
+END="${2:-11}"
 BIN="$HOME/bin/notchestra-stable"
 AGENTS="scripts/dev-agents.json"
 LOG="$HOME/Projetos/autopilot-noite-$(date +%Y%m%d-%H%M).log"
@@ -39,6 +39,7 @@ title_for() {
         8) echo "Roteador por eficiência e custo" ;;
         9) echo "Custo estimado e real" ;;
         10) echo "Tela simples e terminal separado" ;;
+        11) echo "Maestro em conversa e assumir uma tarefa" ;;
         *) return 1 ;;
     esac
 }
@@ -50,7 +51,7 @@ spec_for() {
 shots_for() {
     case "$1" in
         1|2) echo "docs/screens/fase-4/" ;;
-        8|9|10) echo "docs/screens/fase-4-1/" ;;
+        8|9|10|11) echo "docs/screens/fase-4-1/" ;;
         *) echo "docs/screens/fase-3-4/" ;;
     esac
 }

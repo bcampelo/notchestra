@@ -1,6 +1,6 @@
 # Prompt 10 · Kiro · Fase 4.1 (eficiência, custo e tela simples)
 
-Passos 8 a 10 do `scripts/autopilot-noite.sh`, depois dos passos 1 a 7 do prompt 09. As regras do prompt 09 valem aqui, com snapshots em `docs/screens/fase-4-1/`.
+Passos 8 a 11 do `scripts/autopilot-noite.sh`, depois dos passos 1 a 7 do prompt 09. As regras do prompt 09 valem aqui, com snapshots em `docs/screens/fase-4-1/`.
 
 ## O que o Breno quer
 
@@ -41,3 +41,15 @@ Passos 8 a 10 do `scripts/autopilot-noite.sh`, depois dos passos 1 a 7 do prompt
 - Palco. Tiles mantêm o log ao vivo, com menos texto no cabeçalho.
 - Terminal separado por agente. Em cada tile do Palco e cada cartão da Partitura, "Abrir terminal" abre uma janela própria com o log ao vivo daquela tarefa (executor e revisor em abas, busca, copiar). Várias janelas podem ficar abertas lado a lado e continuam atualizando. "Abrir no Terminal" abre o Terminal do macOS com `tail -f` do log salvo. Os agentes rodam sem terminal interativo, então a janela é só leitura. Diga isso numa linha discreta e aponte para Pausar e o painel de decisão para intervir.
 - Snapshots da aprovação enxuta, da partitura e de uma janela de terminal separada, claro e escuro.
+
+## Passo 11 · Maestro em conversa e assumir uma tarefa
+
+O Breno quer montar o plano conversando com o maestro num terminal, como no Claude Code, e poder entrar no terminal de cada agente.
+
+- Planejar conversando. No compositor da orquestra, além de "Planejar orquestra" (como hoje, sem conversa), um botão "Conversar com o maestro". Ele abre uma sessão interativa do agente maestro (a mesma infraestrutura das sessões da Fase 3.2, SwiftTerm) na pasta do projeto, com as instruções do maestro passadas por `--append-system-prompt` no Claude (confira com `claude --help`; para outro agente maestro, a instrução vai como primeira mensagem). O Breno conversa, ajusta e pede o plano.
+- Quando o maestro fecha o plano, ele grava a partitura num arquivo fora do projeto, num caminho que o Notchestra passa nas instruções (por exemplo `Application Support/Notchestra/orchestras/<id>/maestro/score.json`), no mesmo formato do bloco NOTCHESTRA_SCORE. O app observa esse arquivo, valida com o ScoreParser e mostra o modo aprovação ao lado do terminal. Plano inválido aparece como aviso no painel, e o maestro pode gravar de novo.
+- O WorkspaceGuard protege o projeto durante a conversa, como faz com o maestro hoje. O maestro só lê o projeto.
+- Assumir uma tarefa. Em cada tile do Palco e cada cartão da Partitura, além de "Abrir terminal" (só leitura, do passo 10), um botão "Assumir". Ele pausa aquela tarefa e abre uma sessão interativa do agente no worktree da tarefa, continuando a conversa quando o CLI permite (Claude com `--resume <session_id>`, que vem no stream-json; Kiro e agy só se `--help` mostrar algo equivalente, senão uma sessão nova com o resumo da tarefa e do último veredito como primeira mensagem). Registre em `docs/decisoes/` o que cada CLI permite.
+- Ao fechar a sessão assumida, um painel pergunta "Mandar para revisão" (segue o review-loop a partir do estado do worktree), "Marcar como pronta" (commit e merge como uma tarefa aprovada) ou "Descartar mudanças".
+- No núcleo, com testes, ficam o observador do arquivo de partitura, o estado "assumida" da tarefa no agendador e as três saídas.
+- Snapshots da conversa com o maestro com o plano ao lado e de uma tarefa assumida, claro e escuro.
