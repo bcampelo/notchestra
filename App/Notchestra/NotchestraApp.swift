@@ -1,3 +1,4 @@
+import NotchestraCore
 import SwiftUI
 
 @main
@@ -22,6 +23,17 @@ struct NotchestraApp: App {
         // The columns run up to the top; the traffic lights sit over the sidebar (`Janela.dc.html`).
         .windowStyle(.hiddenTitleBar)
         .commands { MainCommands(opener: appDelegate.opener) }
+
+        // "Abrir terminal" on a tile or a card: one window per task, several side by side.
+        WindowGroup("Terminal da tarefa", id: TaskTerminalWindow.windowID, for: TaskTerminalTarget.self) { $target in
+            if let target {
+                TaskTerminalWindow(target: target, main: appDelegate.mainModel) { [opener = appDelegate.opener] in
+                    opener.open(.orchestra(target.orchestraId))
+                }
+            }
+        }
+        .defaultSize(width: 860, height: 600)
+        .windowToolbarStyle(.unifiedCompact)
 
         Settings {
             SettingsView(shortcuts: appDelegate.shortcuts, claudeLimits: appDelegate.claudeLimits, ignoredPaths: appDelegate.ignoredPaths)

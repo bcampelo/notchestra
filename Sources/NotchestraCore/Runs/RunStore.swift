@@ -51,7 +51,7 @@ public struct RunStore: Sendable {
         try Self.encoder(pretty: true).encode(record).write(to: dir.appendingPathComponent("run.json"), options: .atomic)
     }
 
-    /// Appends one line to `events.jsonl`.
+    /// Appends one line to `events.jsonl`, and the event's text to `output.log` (`RunLog`).
     public func append(_ event: RunEvent, runId: String, at date: Date = Date()) throws {
         var line = try Self.encoder(pretty: false).encode(StoredEvent(at: date, event: event))
         line.append(0x0A)
@@ -60,10 +60,39 @@ public struct RunStore: Sendable {
             try FileManager.default.createDirectory(at: directory(for: runId), withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: url.path, contents: nil)
         }
+        try Self.appendData(line, to: url)
+        // The plain-text log for `tail -f` ("Abrir no Terminal"). A failure here never loses the event.
+        let text = RunLog.lines(for: event).map { $0 + "\n" }.joined()
+        if !text.isEmpty { try? Self.appendData(Data(text.utf8), to: logURL(for: runId)) }
+    }
+
+    private static func appendData(_ data: Data, to url: URL) throws {
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }
         try handle.seekToEnd()
-        try handle.write(contentsOf: line)
+        try handle.write(contentsOf: data)
+    }
+
+    // MARK: Plain-text log
+
+    /// `output.log` of the run (`RunLog`).
+    public func logURL(for runId: String) -> URL {
+        directory(for: runId).appendingPathComponent(RunLog.fileName)
+    }
+
+    /// The log, built from `events.jsonl` when the run was recorded before it existed. Nil when the run
+    /// has no folder.
+    @discardableResult
+    public func ensureLog(runId: String) -> URL? {
+        let url = logURL(for: runId)
+        if FileManager.default.fileExists(atPath: url.path) { return url }
+        guard FileManager.default.fileExists(atPath: directory(for: runId).path) else { return nil }
+        let text = RunLog.text(of: tolerantEvents(runId: runId).map(\.event))
+        guard (try? Data(text.utf8).write(to: url, options: .atomic)) != nil else { return nil }
+        return url
     }
 
     /// Writes a file inside `round-NN/`.

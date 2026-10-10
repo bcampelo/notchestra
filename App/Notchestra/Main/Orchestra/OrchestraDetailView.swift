@@ -70,12 +70,16 @@ struct OrchestraDetailView: View {
             }
             ScrollView(.horizontal) {
                 let stage = orchestras.stage(of: id)
-                ScoreGraphView(score: score, state: state) { task in
+                let costs = state.costSummary
+                ScoreGraphView(score: score, state: state, cardHeight: ScoreCardView.height) { task in
+                    let progress = state.progress(of: task.id)
                     ScoreCardView(
-                        task: task, progress: state.progress(of: task.id), catalog: model.run.catalog,
-                        agentName: model.run.agentName, verdicts: stage.log(of: task.id).verdicts
+                        task: task, progress: progress, catalog: model.run.catalog,
+                        agentName: model.run.agentName, verdicts: stage.log(of: task.id).verdicts,
+                        cost: costs.task(task.id),
+                        terminal: progress.currentRunId == nil ? nil : TaskTerminalTarget(orchestraId: id, taskId: task.id)
                     ) {
-                        if let runId = state.progress(of: task.id).currentRunId { model.openTaskRun(runId) }
+                        if let runId = progress.currentRunId { model.openTaskRun(runId) }
                     }
                 }
                 .padding(.vertical, 6)

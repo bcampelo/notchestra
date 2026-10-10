@@ -6,8 +6,13 @@ import SwiftUI
 /// plus "Prompt" with the exact prompts they received. Follows the selected round, searches with ⌘F,
 /// follows the end until the user scrolls up, and copies the whole tab.
 struct TerminalView: View {
-    @Bindable var model: MainWindowModel
+    /// Tab, search and scrolling: the main window's, or the one of a task's own terminal window.
+    let controller: TerminalController
     let detail: RunDetail
+    /// Round picked in the timeline; nil shows the whole run.
+    var round: Int?
+    let catalog: AgentCatalog?
+    let store: RunStore
 
     @State private var prompts: [Int: String] = [:]
     @FocusState private var searchFocused: Bool
@@ -15,9 +20,7 @@ struct TerminalView: View {
     /// mode and the warm graphite `#1C1B19` in light mode.
     @Environment(\.colorScheme) private var windowScheme
 
-    private var controller: TerminalController { model.terminal }
     private var transcript: RunTranscript { detail.transcript }
-    private var round: Int? { model.selectedRound }
     private var tabs: [TerminalTabInfo] { TerminalContent.tabs(in: transcript, round: round) }
     private var tab: TerminalTab? { TerminalContent.resolve(controller.selectedTab, in: transcript, round: round) }
 
@@ -79,7 +82,7 @@ struct TerminalView: View {
         } else {
             var channel: NSColor?
             if case .agent(let agentId, _) = tab {
-                channel = NSColor(hex: AgentChannel.of(agentId: agentId, in: model.run.catalog).hex)
+                channel = NSColor(hex: AgentChannel.of(agentId: agentId, in: catalog).hex)
             }
             controller.show(key: input.key, total: input.total, channel: channel) {
                 TerminalContent.lines(of: tab, in: transcript, round: round, from: $0)
@@ -89,7 +92,7 @@ struct TerminalView: View {
 
     private func loadPrompts() async {
         guard let runId = detail.runId else { return }
-        let store = model.store
+        let store = store
         let segments = transcript.segments
         let loaded = await Task.detached(priority: .userInitiated) {
             store.prompts(runId: runId, segments: segments)
@@ -107,7 +110,7 @@ struct TerminalView: View {
 
     private func channel(of tab: TerminalTab) -> Color? {
         guard case .agent(let agentId, _) = tab else { return nil }
-        return Theme.channel(agentId: agentId, catalog: model.run.catalog)
+        return Theme.channel(agentId: agentId, catalog: catalog)
     }
 
     /// The agent printing now, for "AO VIVO" in its channel color.

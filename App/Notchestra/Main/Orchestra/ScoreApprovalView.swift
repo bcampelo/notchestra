@@ -1,9 +1,10 @@
 import NotchestraCore
 import SwiftUI
 
-/// Approval mode of the score: the routed plan, editable (agents, title, kind, criteria,
-/// dependencies, remove and add), with the maestro's `why` and the router's reason on each card.
-/// Rules in `ScoreEditor`.
+/// Approval mode of the score. Opens lean (`PlanSummaryView`: totals and one row per task, with
+/// Aprovar plano and Editar); Editar opens the full editor: the routed plan as cards, editable
+/// (agents, title, kind, criteria, dependencies, remove and add), with the maestro's `why` and the
+/// router's reason on each card. Both edit the same `ScoreEditor`.
 struct ScoreApprovalView: View {
     @Bindable var model: MainWindowModel
     let state: OrchestraState
@@ -11,11 +12,36 @@ struct ScoreApprovalView: View {
 
     @State private var editor: ScoreEditor?
     @State private var selectedId: String?
+    @State private var isEditing = false
+    @State private var expanded: Set<String> = []
 
     private var orchestras: OrchestraModel { model.orchestras }
     private var catalog: AgentCatalog? { model.run.catalog }
 
     var body: some View {
+        // A stack, not a Group: with no editor yet the Group is empty and `onAppear` never fires.
+        VStack(alignment: .leading, spacing: 0) {
+            if isEditing {
+                fullEditor
+            } else if let editor {
+                VStack(alignment: .leading, spacing: 16) {
+                    PlanSummaryView(
+                        score: editor.score,
+                        overview: PlanOverview(score: editor.score, maxParallel: orchestras.maxParallel, speed: orchestras.speed(of:)),
+                        catalog: catalog, agentName: model.run.agentName, maxParallel: orchestras.maxParallel,
+                        problems: { editor.blockers(for: $0) }, expanded: $expanded,
+                        onExecutor: { agent, id in self.editor?.setExecutor(agent, for: id) },
+                        onReviewer: { agent, id in self.editor?.setReviewer(agent, for: id) }
+                    )
+                    leanFooter(editor)
+                }
+            }
+        }
+        .onAppear(perform: load)
+        .onChange(of: request.id) { _, _ in load() }
+    }
+
+    private var fullEditor: some View {
         VStack(alignment: .leading, spacing: 16) {
             NoticeBox(
                 systemImage: "hand.raised.fill", color: Theme.accentText,
@@ -59,37 +85,90 @@ struct ScoreApprovalView: View {
             }
         }
         .themeAnimation(.entrada, value: selectedId)
-        .onAppear(perform: load)
-        .onChange(of: request.id) { _, _ in load() }
     }
 
     private func load() {
         guard let score = state.score else { return }
         editor = ScoreEditor(score: score, router: orchestras.router)
         selectedId = orchestras.initialPlanSelection
+        isEditing = orchestras.initialPlanEditing
+        expanded = orchestras.initialPlanExpanded
+    }
+
+    /// The first problem or the plan's state, then Recusar, Editar and Aprovar plano.
+    private func leanFooter(_ editor: ScoreEditor) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            status(editor)
+            Spacer(minLength: 12)
+            Button("Recusar", role: .destructive) {
+                orchestras.respond(to: request, option: OrchestraApprovals.PlanOption.cancel, channel: "window")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Theme.dangerText)
+            .help("Não rodar este plano. Nada é criado.")
+            Button {
+                isEditing = true
+            } label: {
+                Label("Editar", systemImage: "square.and.pencil")
+            }
+            .buttonStyle(.themeSecondary)
+            .help("Abrir a edição completa: textos, critérios, tipo, complexidade, dependências e tarefas")
+            approveButton(editor)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .themePanel(radius: Theme.Radius.tile, padding: nil, background: Theme.card)
+    }
+
+    @ViewBuilder
+    private func status(_ editor: ScoreEditor) -> some View {
+        if let blocker = editor.blockers.first {
+            Label(blocker.message(agentName: model.run.agentName), systemImage: "xmark.octagon.fill")
+                .foregroundStyle(Theme.dangerText)
+                .font(Theme.bodyFont)
+                .lineLimit(2)
+        } else if let error = orchestras.lastError {
+            Label(error, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.dangerText)
+                .font(Theme.bodyFont)
+                .lineLimit(2)
+        } else {
+            HStack(spacing: 10) {
+                SilkLabel("Plano")
+                Text(editor.isModified ? "Editado. As tarefas que você não escolheu foram roteadas de novo." : "\(editor.score.tasks.count) tarefas prontas.")
+                    .font(Theme.bodyFont)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    private func approveButton(_ editor: ScoreEditor) -> some View {
+        Button {
+            orchestras.approvePlan(editor.isModified ? editor.score : nil, channel: "window")
+        } label: {
+            HStack(spacing: 8) {
+                Text("Aprovar plano")
+                Text("⌘↩").font(Theme.mono).opacity(0.6)
+            }
+            .padding(.horizontal, 6)
+        }
+        .buttonStyle(.themePrimary)
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(!editor.canApprove)
+        .help("Começar as tarefas (⌘↩)")
     }
 
     private func footer(_ editor: ScoreEditor) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            if let blocker = editor.blockers.first {
-                Label(blocker.message(agentName: model.run.agentName), systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(Theme.dangerText)
-                    .font(Theme.bodyFont)
-                    .lineLimit(2)
-            } else if let error = orchestras.lastError {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Theme.dangerText)
-                    .font(Theme.bodyFont)
-                    .lineLimit(2)
-            } else {
-                HStack(spacing: 10) {
-                    SilkLabel("Plano")
-                    Text(editor.isModified ? "Editado. As tarefas que você não escolheu foram roteadas de novo." : "\(editor.score.tasks.count) tarefas prontas.")
-                        .font(Theme.bodyFont)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
+            status(editor)
             Spacer(minLength: 12)
+            Button {
+                isEditing = false
+            } label: {
+                Label("Resumo", systemImage: "list.bullet")
+            }
+            .buttonStyle(.themeSecondary)
+            .help("Voltar ao resumo do plano (as edições ficam)")
             Button {
                 let id = self.editor?.addTask(after: selectedId)
                 selectedId = id
@@ -110,19 +189,7 @@ struct ScoreApprovalView: View {
             }
             .buttonStyle(.themeDanger)
             .help("Não rodar este plano. Nada é criado.")
-            Button {
-                orchestras.approvePlan(editor.isModified ? editor.score : nil, channel: "window")
-            } label: {
-                HStack(spacing: 8) {
-                    Text("Aprovar plano")
-                    Text("⌘↩").font(Theme.mono).opacity(0.6)
-                }
-                .padding(.horizontal, 6)
-            }
-            .buttonStyle(.themePrimary)
-            .keyboardShortcut(.return, modifiers: .command)
-            .disabled(!editor.canApprove)
-            .help("Começar as tarefas (⌘↩)")
+            approveButton(editor)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

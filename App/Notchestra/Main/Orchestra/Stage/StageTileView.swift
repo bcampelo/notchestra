@@ -12,10 +12,12 @@ struct StageTileView: View {
     /// The decision this task waits for, when it has one.
     let request: ApprovalRequest?
     let isFocused: Bool
+    /// "Abrir terminal": the task's log in its own window, once the task has run.
+    var terminal: TaskTerminalTarget?
     let onOpen: () -> Void
     let onRespond: (ApprovalRequest, String) -> Void
 
-    static let height: CGFloat = 318
+    static let height: CGFloat = 304
 
     @Environment(\.colorScheme) private var scheme
     /// While the reviewer works, the small tab can bring back the executor's log.
@@ -112,24 +114,19 @@ struct StageTileView: View {
                 .help(task.role == nil ? task.kind.title : "\(task.label) · \(task.kind.title)")
             Spacer(minLength: 4)
             StatePill(text: pill.text, color: pill.color, background: pill.background, dot: false)
-            if tile.status.isActive {
-                Text(clockText)
+            if tile.status.isActive, let started = log.startedAt {
+                // Only the time: the round is in the pips of the footer.
+                Text(StageClock.text(now.timeIntervalSince(started)))
                     .font(Theme.mono)
                     .monospacedDigit()
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
             }
+            if let terminal {
+                OpenTerminalButton(target: terminal)
+            }
         }
-    }
-
-    /// "R2 · 03:12": round and time of the current run.
-    private var clockText: String {
-        var parts: [String] = []
-        // "R1 · 03:12" as in the canvas: the pips in the footer show how many rounds are left.
-        if tile.round > 0 { parts.append("R\(tile.round)") }
-        if let started = log.startedAt { parts.append(StageClock.text(now.timeIntervalSince(started))) }
-        return parts.joined(separator: " · ")
     }
 
     private var pill: (text: String, color: Color, background: Color?) {
@@ -147,31 +144,33 @@ struct StageTileView: View {
 
     // MARK: Title
 
+    /// The title and, on the same line, only the agent playing now ("Kiro · Sonnet"; the reviewer
+    /// while it reviews). Both agents, the round and the attempt are on hover.
     private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(task.title.isEmpty ? "Sem título" : task.title)
                 .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(isWaiting ? Theme.textSecondary : Theme.textPrimary)
                 .lineLimit(1)
-                .help(task.title)
-            agents
+            Spacer(minLength: 6)
+            if let agent = tile.status == .reviewing ? tile.reviewer : tile.executor {
+                Text(AgentLabel.text(agentId: agent, catalog: catalog))
+                    .font(Theme.mono)
+                    .foregroundStyle(isWaiting ? Theme.textLabel : activeColor)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
         }
+        .help(agentsHelp)
     }
 
-    /// "kiro-sonnet → claude-haiku", each in its channel color (grey while waiting).
-    private var agents: some View {
-        var text = Text(tile.executor ?? "sem executor").foregroundStyle(isWaiting ? Theme.textLabel : executorColor)
-        if let reviewer = tile.reviewer {
-            text = text + Text(" → ").foregroundStyle(Theme.textTertiary)
-                + Text(reviewer).foregroundStyle(isWaiting ? Theme.textLabel : reviewerColor)
-        }
-        if tile.status == .decision, tile.round > 0 {
-            text = text + Text(" · R\(tile.round)/\(tile.maxRounds)").foregroundStyle(Theme.textTertiary)
-        }
-        if tile.attempt > 1 {
-            text = text + Text(" · tentativa \(tile.attempt)").foregroundStyle(Theme.textTertiary)
-        }
-        return text.font(Theme.mono).lineLimit(1)
+    private var agentsHelp: String {
+        var lines = [task.title]
+        if let executor = tile.executor { lines.append("faz: " + AgentLabel.text(agentId: executor, catalog: catalog)) }
+        if let reviewer = tile.reviewer { lines.append("revisa: " + AgentLabel.text(agentId: reviewer, catalog: catalog)) }
+        if tile.round > 0 { lines.append("rodada \(tile.round) de \(tile.maxRounds)") }
+        if tile.attempt > 1 { lines.append("tentativa \(tile.attempt)") }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: Content

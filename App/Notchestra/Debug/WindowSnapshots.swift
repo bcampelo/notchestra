@@ -339,10 +339,12 @@ enum WindowSnapshots {
             // Plan ready: editable cards with the router's reason, Aprovar plano.
             Screen(name: "07-plano-para-aprovar", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
             Screen(name: "08-plano-editando-tarefa", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.orchestras.initialPlanSelection = "t3"
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
@@ -539,24 +541,29 @@ enum WindowSnapshots {
     /// Fase 3.4, passo 5: the orchestra on the MASTER (`Palco.dc.html`): stage, score, approval mode
     /// and decisions. Rendered with the other `fase-3-4` screens.
     /// Fase 4.1, step 8: the router's reason by level and cost, and the run warnings for a service
-    /// error that ran again and for a reviewer that rewrote a lock file
+    /// error that ran again and for a reviewer that rewrote a lock file. Step 9: the cost. Step 10:
+    /// the lean approval, the clean score, the stage and a task's own terminal window. The plan
+    /// screens of steps 8 and 9 open on the full editor (`initialPlanEditing`), as they were taken.
     /// (`scripts/snapshots.sh docs/screens/fase-4-1 "" fase-4-1`).
     static var efficiencyScreens: [Screen] {
         [
             // Each card says why the router picked the agent: level, cost, the demoted Kiro Auto.
             Screen(name: "01-plano-motivo-por-custo", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
             // The inspector of T1 shows the whole reason.
             Screen(name: "02-plano-motivo-completo", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.orchestras.initialPlanSelection = "t1"
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
             // Step 9: the estimated cost of the plan, per task on the cards and per agent on top.
             Screen(name: "04-plano-custo-estimado", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.orchestras.initialPlanSelection = "t3"
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
@@ -569,6 +576,36 @@ enum WindowSnapshots {
             Screen(name: "03-execucao-erro-passageiro-e-lock", size: CGSize(width: 1280, height: 900), playsLive: false) { model in
                 model.sidebarSelection = .all
                 model.selectedRunId = DemoFixtures.robustRunId
+            },
+            // Step 10: the lean approval, totals and one row per task.
+            Screen(name: "06-aprovacao-enxuta", size: CGSize(width: 1440, height: 900), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            // Step 10: the details of T3 open inside its row (criteria, why, router, dependencies, agents).
+            Screen(name: "07-aprovacao-enxuta-detalhes", size: CGSize(width: 1440, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanExpanded = ["t3"]
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            // Step 10: the score as a workflow, clean cards (title, agent and model, state, cost).
+            Screen(name: "08-partitura-limpa", size: CGSize(width: 1680, height: 900), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.reviewing))
+                model.showOrchestra(DemoStage.id)
+                model.orchestras.pickView(.score, of: DemoStage.id)
+            },
+            // Step 10: the stage with less text over each live log, and "Abrir terminal" on each tile.
+            Screen(name: "09-palco-cabecalho-enxuto", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.reviewing))
+                model.showOrchestra(DemoStage.id)
+            },
+            // Step 10: the separate terminal window of one task (executor and reviewer in tabs).
+            Screen(name: "10-terminal-separado", size: CGSize(width: 900, height: 620), playsLive: false, content: { model in
+                AnyView(TaskTerminalWindow(
+                    target: TaskTerminalTarget(orchestraId: DemoStage.id, taskId: "t3"), main: model, managesDock: false
+                ) {})
+            }) { model in
+                DemoOrchestra.configure(model, variant: .stage(.reviewing))
             },
         ]
     }
@@ -615,10 +652,12 @@ enum WindowSnapshots {
             },
             Screen(name: "33-plano-para-aprovar", size: wide, playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.showOrchestra(DemoOrchestra.approvalId)
             },
             Screen(name: "34-plano-editando-tarefa", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
                 DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanEditing = true
                 model.orchestras.initialPlanSelection = "t3"
                 model.showOrchestra(DemoOrchestra.approvalId)
             },

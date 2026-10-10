@@ -57,6 +57,7 @@ struct OrchestraStageView: View {
                         tile: tile, log: stage.log(of: tile.id), now: now, catalog: catalog,
                         request: isLive ? request(for: tile.id) : nil,
                         isFocused: focused == tile.id,
+                        terminal: terminalTarget(tile.id, ran: progress.currentRunId != nil),
                         onOpen: { open(progress.currentRunId) },
                         onRespond: onRespond
                     )
@@ -77,6 +78,12 @@ struct OrchestraStageView: View {
 
     private func open(_ runId: String?) {
         if let runId { onOpenRun(runId) }
+    }
+
+    /// The task's own terminal window, once it has a run.
+    private func terminalTarget(_ taskId: String, ran: Bool) -> TaskTerminalTarget? {
+        guard ran, let id = state.orchestraId else { return nil }
+        return TaskTerminalTarget(orchestraId: id, taskId: taskId)
     }
 
     private func request(for taskId: String) -> ApprovalRequest? {

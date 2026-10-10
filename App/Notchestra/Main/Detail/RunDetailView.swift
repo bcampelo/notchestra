@@ -69,7 +69,10 @@ struct RunDetailView: View {
                 DiffView(model: model, detail: detail, record: record, path: path)
                     .entranceTransition(from: .trailing)
             } else {
-                TerminalView(model: model, detail: detail)
+                TerminalView(
+                    controller: model.terminal, detail: detail, round: model.selectedRound, catalog: model.run.catalog,
+                    store: model.store
+                )
             }
         }
         .themeAnimation(.entrada, value: model.selectedFile)

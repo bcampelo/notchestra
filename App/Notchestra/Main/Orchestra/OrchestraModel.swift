@@ -25,6 +25,12 @@ final class OrchestraModel {
     private(set) var router: Router?
     /// Task selected when the approval screen opens (snapshots).
     @ObservationIgnored var initialPlanSelection: String?
+    /// The approval screen opens on the full editor instead of the lean summary (snapshots).
+    @ObservationIgnored var initialPlanEditing = false
+    /// Rows open in the lean approval when it appears (snapshots).
+    @ObservationIgnored var initialPlanExpanded: Set<String> = []
+    /// Tasks at the same time in the live orchestra, for the plan's estimated time.
+    private var liveMaxParallel: Int?
     /// Last lines, rates and actions of the live orchestra's tasks (Palco), published at most
     /// `UpdateThrottle.maxPerSecond` times per second.
     private(set) var stage = OrchestraStage()
@@ -103,6 +109,17 @@ final class OrchestraModel {
 
     var isRunning: Bool { liveId != nil && !liveState.isFinished }
 
+    /// Tasks at the same time in the live orchestra (its config, else routing.json).
+    var maxParallel: Int {
+        liveMaxParallel ?? router?.policy.maxParallel ?? RoutingPolicy.standard.maxParallel
+    }
+
+    /// Relative speed of an agent in models.json, for the plan's estimated time.
+    func speed(of agentId: String) -> Double? {
+        guard let router, let agent = router.catalog.agents.first(where: { $0.id == agentId }) else { return nil }
+        return router.profiles.profile(for: agent)?.speed
+    }
+
     func state(of id: String) -> OrchestraState? {
         id == liveId ? liveState : loaded[id]
     }
@@ -150,6 +167,7 @@ final class OrchestraModel {
         // How the executors did on the tasks of past orchestras (the router demotes bad records).
         let history = readsDisk ? RoutingHistory.load(orchestras: store, runs: runStore) : .empty
         router = Router(policy: policy, catalog: catalog, statuses: statuses, profiles: profiles, history: history)
+        liveMaxParallel = config.maxParallel ?? policy.maxParallel
         isCancelling = false
         lastError = nil
         let orchestra = Orchestra(

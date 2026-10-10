@@ -876,3 +876,31 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 10 do prompt 10 (tela simples e terminal separado).
+
+---
+
+## 2026-10-10 · Prompt 10, passo 10: tela simples e terminal separado (Kiro)
+
+**Feito** (`scripts/test.sh` com 674 testes em 103 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`PlanOverviewTests`, `AgentLabelTests`, `RunLogTests`, `TaskTerminalTests`): `PlanOverview` e `PlanDuration` (total, agentes, tempo estimado com dependências e paralelas), `AgentLabel` ("Kiro · Sonnet"), `TaskTerminalTarget` (janela por tarefa, segue a execução atual), `RunLog` (`output.log` em texto puro, escrito pelo `RunStore.append`; `ensureLog` para execuções antigas) e `TailCommand` (`follow.command` com `tail -f`).
+- App: modo aprovação enxuto com Recusar, Editar (edição completa que já existia, com "Resumo" para voltar) e Aprovar plano; cartões da Partitura limpos; tiles do Palco com menos texto no cabeçalho; "Abrir terminal" em cada tile e cartão; janela de terminal por tarefa (abas, busca, copiar, "Abrir no Terminal", linha de só leitura e "Ir para a orquestra").
+- Snapshots `06` a `10` em `docs/screens/fase-4-1/`, claro e escuro, conferidos com o `Palco.dc.html` e o MASTER. `01`, `02`, `04` (e `07`/`08` da fase 4, `33`/`34` da 3.4) passam a abrir na edição completa, como foram tirados.
+
+**Decisões**
+- Tempo estimado: 6, 14 e 25 min por complexidade (revisão incluída), vezes o fator do tipo do custo, dividido pela velocidade relativa do executor (referência 2). Chute até haver histórico de duração.
+- "Abrir no Terminal" abre um arquivo `.command` em vez de AppleScript, para não pedir permissão de automação.
+- Recusar continua no modo enxuto, discreto, para dar para cancelar sem abrir a edição.
+
+**Não verificado**
+- Não abri o app de verdade: janelas de terminal ao vivo lado a lado, "Abrir no Terminal" e a troca de execução numa nova tentativa só foram vistas no código e nos testes. No snapshot `10` a janela usa a execução de demonstração (Kiro e Claude), não os agentes da T3.
+
+**O que o Breno precisa conferir na tela**
+1. Nova orquestra, plano pronto: no topo custo, agentes e tempo; uma linha por tarefa. Clicar numa linha abre critérios, maestro, roteador, dependências e os menus "faz" e "revisa"; trocar o agente muda custo e total na hora.
+2. "Editar" abre os cartões editáveis; "Resumo" volta sem perder as edições. ⌘↩ aprova nos dois.
+3. Partitura durante a execução: cartões com rótulo, estado, título, agente e custo; passar o mouse mostra revisor, rodada, veredito e o porquê.
+4. Palco: tempo no cabeçalho do tile e o agente que toca ao lado do título; o log continua ao vivo.
+5. Ícone de terminal num tile ou cartão: abre uma janela da tarefa. Abrir duas ou três tarefas e deixar lado a lado: todas atualizam. Clicar de novo na mesma tarefa traz a janela dela para a frente.
+6. "Abrir no Terminal": o Terminal do macOS abre com o log rolando (`tail -f`). Fechar a janela do Terminal não afeta o agente.
+
+**Próximo passo**
+- Passo 11 do prompt 10 (maestro em conversa e assumir uma tarefa).

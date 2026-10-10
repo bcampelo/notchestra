@@ -59,9 +59,11 @@ struct ScoreGraphView<Card: View>: View {
     }
 }
 
-/// One task while the orchestra runs, on the MASTER: LED and `T3 · TESTES` in the channel color,
-/// state pill, title, the two agents in their colors, the last verdict and the round pips. The border
-/// lights in the channel of the agent playing now (`ScoreCard`). Clicking opens the run of the task.
+/// One task while the orchestra runs, kept clean (step 10): LED and `T3 · TESTES` in the channel
+/// color, state pill, title, the agent playing with its model ("Kiro · Sonnet") and the cost, with
+/// the round pips. The rest (reviewer, last verdict, attempt, why, router) is on hover; clicking opens
+/// the run of the task. The border lights in the channel of the agent playing now (`ScoreCard`).
+/// "Abrir terminal" opens the task's log in its own window.
 struct ScoreCardView: View {
     let task: ScoreTask
     let progress: OrchestraState.TaskProgress
@@ -69,8 +71,14 @@ struct ScoreCardView: View {
     let agentName: (String) -> String
     /// Verdicts by round, from the stage (the pips of rounds before the last).
     var verdicts: [Int: Bool] = [:]
+    /// Estimated and real cost of the task (`CostSummary.task`).
+    var cost: CostSummary.TaskLine?
+    /// The task's own terminal window, once it has run.
+    var terminal: TaskTerminalTarget?
     var isSelected = false
     let onOpen: () -> Void
+
+    static let height: CGFloat = 134
 
     private var card: ScoreCard { ScoreCard(task: task, progress: progress, verdicts: verdicts) }
 
@@ -82,6 +90,8 @@ struct ScoreCardView: View {
         agent.map { Theme.channelText(agentId: $0, catalog: catalog) } ?? Theme.textLabel
     }
 
+    private func isDim(_ card: ScoreCard) -> Bool { card.tone == .waiting || card.tone == .stopped }
+
     var body: some View {
         let card = card
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
@@ -90,12 +100,12 @@ struct ScoreCardView: View {
                 header(card)
                 Text(task.title.isEmpty ? "Sem título" : task.title)
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(card.tone == .waiting || card.tone == .stopped ? Theme.textSecondary : Theme.textPrimary)
+                    .foregroundStyle(isDim(card) ? Theme.textSecondary : Theme.textPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                agents(card)
+                agent(card)
                 footer(card)
             }
             .padding(12)
@@ -110,9 +120,17 @@ struct ScoreCardView: View {
         // Hover lifts the card and lights its border in the channel playing (or the accent).
         .hoverLift(radius: Theme.Radius.card, color: card.workingAgent.map { channel($0) } ?? Theme.accent)
         .allowsHitTesting(progress.currentRunId != nil)
-        .help(progress.currentRunId == nil ? "Ainda não rodou" : "Abrir a execução de \(task.id.uppercased())")
+        .help(details(card))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(task.label), \(task.title), \(pill(card).text)")
+        // Outside the card's button, so its click is its own.
+        .overlay(alignment: .bottomTrailing) {
+            if let terminal {
+                OpenTerminalButton(target: terminal)
+                    .padding(.trailing, 7)
+                    .padding(.bottom, 8)
+            }
+        }
     }
 
     /// The channel of the agent playing; amber, red or green when the task needs or ended something.
@@ -141,13 +159,11 @@ struct ScoreCardView: View {
                     LED(color: channel(card.executor), isOn: false)
                     LED(color: channel(card.reviewer))
                 }
-                .help("Executor parado, revisor trabalhando")
             } else {
                 LED(color: channel(card.executor), isOn: card.executorLit)
             }
-            SilkLabel(task.label, color: card.tone == .waiting || card.tone == .stopped ? nil : channelText(card.executor))
+            SilkLabel(task.label, color: isDim(card) ? nil : channelText(card.executor))
                 .layoutPriority(1)
-                .help(task.role == nil ? task.kind.title : "\(task.label) · \(task.kind.title)")
             Spacer(minLength: 4)
             let pill = pill(card)
             StatePill(text: pill.text, color: pill.color, background: pill.background, dot: false)
@@ -166,56 +182,69 @@ struct ScoreCardView: View {
         }
     }
 
-    /// "kiro-sonnet → claude-haiku · R2/3", each agent in its channel color, with its model on hover.
-    private func agents(_ card: ScoreCard) -> some View {
-        let dim = card.tone == .waiting || card.tone == .stopped
-        var text = Text(card.executor ?? "sem executor")
-            .foregroundStyle(card.executor == nil ? Theme.dangerText : (dim ? Theme.textLabel : channelText(card.executor)))
-        if let reviewer = card.reviewer {
-            text = text + Text(" → ").foregroundStyle(Theme.textLabel)
-                + Text(reviewer).foregroundStyle(dim ? Theme.textLabel : channelText(reviewer))
+    /// The agent playing now with its model: the reviewer while it reviews, otherwise the executor.
+    private func agent(_ card: ScoreCard) -> some View {
+        let id = card.tone == .reviewing ? card.reviewer : card.executor
+        return HStack(spacing: 6) {
+            Text(id.map { AgentLabel.text(agentId: $0, catalog: catalog) } ?? "sem executor")
+                .foregroundStyle(id == nil ? Theme.dangerText : (isDim(card) ? Theme.textLabel : channelText(id)))
+            if card.tone == .reviewing {
+                Text("revisa").foregroundStyle(Theme.textLabel)
+            }
         }
-        if progress.attempt > 1 {
-            text = text + Text(" · tentativa \(progress.attempt)").foregroundStyle(Theme.textTertiary)
-        }
-        return text.font(Theme.mono).lineLimit(1).help(models(card))
+        .font(.system(size: 12, weight: .medium))
+        .lineLimit(1)
     }
 
-    private func models(_ card: ScoreCard) -> String {
-        [card.executor.map { "faz: \(name($0))" }, card.reviewer.map { "revisa: \(name($0))" }]
-            .compactMap { $0 }.joined(separator: "\n")
+    private func footer(_ card: ScoreCard) -> some View {
+        HStack(spacing: 8) {
+            RoundPips(pips: card.pips)
+            Spacer(minLength: 4)
+            costText
+                .font(Theme.mono)
+                .lineLimit(1)
+            // Room for "Abrir terminal", drawn over the card.
+            Color.clear.frame(width: terminal == nil ? 0 : 16, height: 1)
+        }
+        .frame(height: 14)
+    }
+
+    /// The real cost once measured, else the estimate.
+    @ViewBuilder
+    private var costText: some View {
+        if let real = cost?.real, real.isMeasured, let usd = real.costUSD {
+            Text(CostFormat.usd(usd, .portuguese) + (real.isPartial ? " +" : ""))
+                .foregroundStyle(Theme.textSecondary)
+        } else if let estimate = task.estimate?.costUSD ?? cost?.estimatedUSD {
+            Text(CostFormat.estimate(estimate, .portuguese)).foregroundStyle(Theme.textTertiary)
+        }
+    }
+
+    /// What the clean card leaves for the hover.
+    private func details(_ card: ScoreCard) -> String {
+        var lines = ["\(task.label) · \(task.kind.title) · complexidade \(task.complexity)"]
+        if let executor = card.executor { lines.append("faz: " + name(executor)) }
+        if let reviewer = card.reviewer { lines.append("revisa: " + name(reviewer)) }
+        if progress.round > 0 { lines.append("rodada \(progress.round) de \(progress.maxRounds)") }
+        if progress.attempt > 1 { lines.append("tentativa \(progress.attempt)") }
+        if let verdict = progress.lastVerdict {
+            lines.append((verdict.approved ? "✓ " : "✗ ") + verdict.summary)
+        } else if let because = progress.skippedBecause {
+            lines.append("Depende de \(because.uppercased())")
+        } else if let detail = progress.detail {
+            lines.append(detail)
+        } else if progress.round == 0, !task.dependsOn.isEmpty, progress.status == .pending {
+            lines.append("Espera " + task.dependsOn.map { $0.uppercased() }.joined(separator: " · "))
+        }
+        if let why = task.why { lines.append("Maestro: " + why) }
+        if let real = cost?.real, real.isMeasured { lines.append("Custo real: " + CostFormat.real(real, .portuguese)) }
+        if progress.currentRunId != nil { lines.append("Clique para abrir a execução.") }
+        return lines.joined(separator: "\n")
     }
 
     private func name(_ agent: String) -> String {
         let model = catalog?.agents.first { $0.id == agent }?.model
         return agentName(agent) + (model.map { " (\($0))" } ?? "")
-    }
-
-    private func footer(_ card: ScoreCard) -> some View {
-        HStack(spacing: 8) {
-            footerText(card)
-                .font(.system(size: 11))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            RoundPips(pips: card.pips)
-        }
-        .frame(height: 14)
-    }
-
-    @ViewBuilder
-    private func footerText(_ card: ScoreCard) -> some View {
-        if let verdict = progress.lastVerdict {
-            (Text(verdict.approved ? "✓ " : "✗ ").foregroundStyle(verdict.approved ? Theme.successText : Theme.dangerText)
-                + Text(verdict.summary).foregroundStyle(Theme.textTertiary))
-                .help(verdict.summary)
-        } else if let because = progress.skippedBecause {
-            Text("Depende de \(because.uppercased())").foregroundStyle(Theme.textTertiary)
-        } else if card.tone == .decision || card.tone == .failed, let detail = progress.detail {
-            Text(detail).foregroundStyle(card.tone == .failed ? Theme.dangerText : Theme.accentText).help(detail)
-        } else if progress.round == 0, !task.dependsOn.isEmpty, progress.status == .pending {
-            Text("Espera " + task.dependsOn.map { $0.uppercased() }.joined(separator: " · "))
-                .foregroundStyle(Theme.textLabel)
-        }
     }
 }
 
