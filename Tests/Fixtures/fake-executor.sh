@@ -18,7 +18,20 @@
 #   FAKE_EXIT_CODE         exit with this code after doing the work (default 0)
 #   FAKE_NO_CHANGES        if 1, does not touch any file (round without changes)
 #   FAKE_SIDE_EFFECT       shell code run in the folder after the work (a tool folder, for example)
+#   FAKE_TRANSIENT_FAILS   the first N calls fail with "error: $FAKE_TRANSIENT_MESSAGE" on stderr (default
+#                          "dispatch failure"), exit 1, before doing anything. Counted in FAKE_TRANSIENT_STATE.
 set -u
+
+# Service error of the CLI for the first $FAKE_TRANSIENT_FAILS calls (counted in $FAKE_TRANSIENT_STATE).
+if [[ -n "${FAKE_TRANSIENT_FAILS:-}" ]]; then
+    transient_state="${FAKE_TRANSIENT_STATE:?FAKE_TRANSIENT_STATE is required with FAKE_TRANSIENT_FAILS}"
+    calls=$(($(cat "$transient_state" 2>/dev/null || echo 0) + 1))
+    echo "$calls" > "$transient_state"
+    if [[ "$calls" -le "$FAKE_TRANSIENT_FAILS" ]]; then
+        echo "error: ${FAKE_TRANSIENT_MESSAGE:-dispatch failure}" >&2
+        exit 1
+    fi
+fi
 
 prompt="${1:-}"
 file="${FAKE_EXECUTOR_FILE:-fake-output.txt}"

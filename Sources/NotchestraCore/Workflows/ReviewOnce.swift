@@ -66,7 +66,10 @@ public struct ReviewOnce: Workflow {
         var record = ReviewOnceRecord(reviewId: runId, config: resolved, startedAt: Date(), headCommit: head)
         try save(record, store)
         let sink = EventSink(runId: runId, store: store, continuation: continuation)
-        let steps = WorkflowSteps(runId: runId, runner: context.runner, store: store, sink: sink, ignoredPaths: context.ignoredPaths)
+        let steps = WorkflowSteps(
+            runId: runId, runner: context.runner, store: store, sink: sink,
+            ignoredPaths: context.ignoredPaths, transientRetry: context.transientRetry
+        )
         try sink.emit(.runStarted(runId: runId, workflow: Self.name))
         try sink.emit(.roundStarted(round: 1, maxRounds: 1))
 

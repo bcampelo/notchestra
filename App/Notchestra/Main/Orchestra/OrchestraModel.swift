@@ -58,6 +58,10 @@ final class OrchestraModel {
     @ObservationIgnored var policyLoader: () throws(ConfigError) -> RoutingPolicy = { () throws(ConfigError) in
         try RoutingPolicy.load()
     }
+    /// Reads models.json (replaced by the demo and the checks).
+    @ObservationIgnored var profilesLoader: () throws(ConfigError) -> ModelProfiles = { () throws(ConfigError) in
+        try ModelProfiles.load()
+    }
 
     init(store: OrchestraStore = OrchestraStore(), runStore: RunStore = RunStore()) {
         self.store = store
@@ -69,6 +73,7 @@ final class OrchestraModel {
         let model = OrchestraModel()
         model.readsDisk = false
         model.policyLoader = { RoutingPolicy.standard }
+        model.profilesLoader = { ModelProfiles.standard }
         return model
     }
 
@@ -80,6 +85,15 @@ final class OrchestraModel {
     func policy() -> Result<RoutingPolicy, PolicyError> {
         do throws(ConfigError) {
             return .success(try policyLoader())
+        } catch {
+            return .failure(PolicyError(description: error.description))
+        }
+    }
+
+    /// models.json, or why it cannot be used.
+    func profiles() -> Result<ModelProfiles, PolicyError> {
+        do throws(ConfigError) {
+            return .success(try profilesLoader())
         } catch {
             return .failure(PolicyError(description: error.description))
         }
@@ -121,7 +135,10 @@ final class OrchestraModel {
     // MARK: Starting
 
     /// Starts an orchestra. Precondition errors come back as `lastError` and nothing is listed.
-    func start(_ config: OrchestraConfig, catalog: AgentCatalog, policy: RoutingPolicy, statuses: [String: AgentStatus]) {
+    func start(
+        _ config: OrchestraConfig, catalog: AgentCatalog, policy: RoutingPolicy, profiles: ModelProfiles,
+        statuses: [String: AgentStatus]
+    ) {
         guard !isRunning else { return }
         let id = RunStore.makeRunId()
         approvals = ApprovalCenter()
@@ -130,12 +147,14 @@ final class OrchestraModel {
         liveState = OrchestraState()
         stageStorage = OrchestraStage()
         stage = stageStorage
-        router = Router(policy: policy, catalog: catalog, statuses: statuses)
+        // How the executors did on the tasks of past orchestras (the router demotes bad records).
+        let history = readsDisk ? RoutingHistory.load(orchestras: store, runs: runStore) : .empty
+        router = Router(policy: policy, catalog: catalog, statuses: statuses, profiles: profiles, history: history)
         isCancelling = false
         lastError = nil
         let orchestra = Orchestra(
             orchestraId: id, config: config, catalog: catalog, policy: policy, statuses: statuses,
-            store: runStore, approvals: approvals, control: control, orchestraStore: store,
+            profiles: profiles, history: history, store: runStore, approvals: approvals, control: control, orchestraStore: store,
             ignoredPaths: AppSettings.load().ignoredPaths
         )
         consumer = Task { [weak self] in

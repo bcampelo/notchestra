@@ -41,6 +41,11 @@ struct EventPrinter {
                 write("  ⚠ Reviewer \(agentId) changed the project\(movedHead ? " (HEAD or index too)" : ""):")
                 for change in changes { write("     - \(change.path) (\(change.kind.rawValue))") }
                 write(notRestored.isEmpty ? "     Undone." : "     Could not undo: \(notRestored.joined(separator: ", "))")
+            case .reviewerChangedIgnoredFiles(let agentId, _, let changes):
+                let paths = changes.map(\.path).joined(separator: ", ")
+                write("  ⚠ Reviewer \(agentId) rewrote \(paths) (ignored path, put back). The review goes on.")
+            case .agentRetried(let agentId, _, _, let attempt, let reason):
+                write("  ⚠ \(agentId) hit a service error (\(reason)). Trying again, attempt \(attempt).")
             }
         case .runFinished(let outcome):
             write("\n\(Self.symbol(outcome)) Result: \(Self.label(outcome))")

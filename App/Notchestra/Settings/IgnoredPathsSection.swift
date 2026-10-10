@@ -1,8 +1,8 @@
 import NotchestraCore
 import SwiftUI
 
-/// Ajustes > Proteção do projeto: folders that agent tools create on their own, which the reviewer
-/// guard does not check and the runs do not commit.
+/// Ajustes > Proteção do projeto: folders that agent tools create on their own (not checked, not
+/// committed) and lock files a build rewrites (put back after the reviewer, without failing it).
 struct IgnoredPathsSection: View {
     @Bindable var model: IgnoredPathsModel
     @FocusState private var focused: Bool
@@ -29,10 +29,10 @@ struct IgnoredPathsSection: View {
                     .disabled(!model.isModified)
             }
         } header: {
-            SilkLabel("Pastas de ferramentas dos agentes")
+            SilkLabel("Caminhos que as ferramentas reescrevem")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Uma por linha, relativas ao projeto, valem em qualquer subpasta. Termine com / para pasta. O revisor pode criar ou mudar esses caminhos sem ser reprovado, e os commits das rodadas e os merges da orquestra não os incluem.")
+                Text("Um por linha, relativo ao projeto, vale em qualquer subpasta. Pasta termina com /: o revisor pode mexer nela sem ser reprovado, e os commits das rodadas e os merges da orquestra não a incluem. Arquivo sem /, como os de lock: se o revisor reescrever, o arquivo volta como estava e a revisão segue com um aviso. As mudanças do executor nesses arquivos entram no commit.")
                     .foregroundStyle(Theme.textTertiary)
                 if !model.droppedLines.isEmpty {
                     Label {

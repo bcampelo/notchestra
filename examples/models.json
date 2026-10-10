@@ -1,0 +1,185 @@
+{
+  "creditPriceUSD": 0.02,
+  "profiles": {
+    "claude-opus": {
+      "label": "Opus",
+      "levels": {
+        "code": 3,
+        "refactor": 3,
+        "tests": 3,
+        "ui": 3,
+        "docs": 3,
+        "research": 3
+      },
+      "inputCost": 15,
+      "outputCost": 75,
+      "unit": "usd",
+      "speed": 1
+    },
+    "claude-sonnet": {
+      "label": "Sonnet",
+      "levels": {
+        "code": 3,
+        "refactor": 2,
+        "tests": 2,
+        "ui": 3,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 3,
+      "outputCost": 15,
+      "unit": "usd",
+      "speed": 2
+    },
+    "claude-haiku": {
+      "label": "Haiku",
+      "levels": {
+        "code": 1,
+        "refactor": 1,
+        "tests": 1,
+        "ui": 1,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 1,
+      "outputCost": 5,
+      "unit": "usd",
+      "speed": 3
+    },
+    "claude": {
+      "label": "Claude",
+      "levels": {
+        "code": 3,
+        "refactor": 2,
+        "tests": 2,
+        "ui": 3,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 3,
+      "outputCost": 15,
+      "unit": "usd",
+      "speed": 2
+    },
+    "kiro-opus": {
+      "label": "Opus",
+      "levels": {
+        "code": 3,
+        "refactor": 3,
+        "tests": 3,
+        "ui": 3,
+        "docs": 3,
+        "research": 3
+      },
+      "inputCost": 110,
+      "outputCost": 550,
+      "unit": "credits",
+      "speed": 1
+    },
+    "kiro-sonnet": {
+      "label": "Sonnet",
+      "levels": {
+        "code": 3,
+        "refactor": 2,
+        "tests": 2,
+        "ui": 3,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 65,
+      "outputCost": 325,
+      "unit": "credits",
+      "speed": 2
+    },
+    "kiro-haiku": {
+      "label": "Haiku",
+      "levels": {
+        "code": 1,
+        "refactor": 1,
+        "tests": 1,
+        "ui": 1,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 20,
+      "outputCost": 100,
+      "unit": "credits",
+      "speed": 3
+    },
+    "kiro": {
+      "label": "Kiro Auto",
+      "levels": {
+        "code": 2,
+        "refactor": 2,
+        "tests": 2,
+        "ui": 2,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 50,
+      "outputCost": 250,
+      "unit": "credits",
+      "speed": 2
+    },
+    "gemini-pro": {
+      "label": "Gemini Pro",
+      "levels": {
+        "code": 3,
+        "refactor": 3,
+        "tests": 3,
+        "ui": 3,
+        "docs": 3,
+        "research": 3
+      },
+      "inputCost": 2,
+      "outputCost": 12,
+      "unit": "usd",
+      "speed": 2
+    },
+    "gemini-flash": {
+      "label": "Gemini Flash",
+      "levels": {
+        "code": 1,
+        "refactor": 1,
+        "tests": 1,
+        "ui": 1,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 0.5,
+      "outputCost": 3,
+      "unit": "usd",
+      "speed": 3
+    },
+    "gemini": {
+      "label": "Gemini",
+      "levels": {
+        "code": 3,
+        "refactor": 3,
+        "tests": 3,
+        "ui": 3,
+        "docs": 3,
+        "research": 3
+      },
+      "inputCost": 2,
+      "outputCost": 12,
+      "unit": "usd",
+      "speed": 2
+    },
+    "codex": {
+      "label": "Codex",
+      "levels": {
+        "code": 3,
+        "refactor": 3,
+        "tests": 3,
+        "ui": 2,
+        "docs": 2,
+        "research": 2
+      },
+      "inputCost": 1.25,
+      "outputCost": 10,
+      "unit": "usd",
+      "speed": 1.5
+    }
+  }
+}

@@ -35,12 +35,19 @@ enum DemoOrchestra {
 
     // MARK: Plans
 
-    /// The real router with the default policy. Codex is not installed in the demo, so complex
-    /// tasks are reviewed by Gemini · Pro and every reason on the cards is the router's own.
+    /// The real router with the default policy and model profiles. Codex is not installed in the
+    /// demo, so tasks are reviewed by Gemini · Pro, and every reason on the cards is the router's own.
     static let router = Router(
         policy: .standard, catalog: catalog,
-        statuses: DemoComposer.availability.mapValues { AgentStatus(isInstalled: $0.isInstalled) }
+        statuses: DemoComposer.availability.mapValues { AgentStatus(isInstalled: $0.isInstalled) },
+        profiles: .standard, history: history
     )
+
+    /// Kiro Auto approved 2 of 5 past code tasks of complexity 2, so it counts one level lower there.
+    static let history = RoutingHistory(buckets: [
+        .init(agentId: "kiro", kind: .code, complexity: 2): .init(samples: 5, approved: 2, approvedFirstRound: 1, rounds: 13, failures: 1),
+        .init(agentId: "kiro-sonnet", kind: .code, complexity: 2): .init(samples: 6, approved: 5, approvedFirstRound: 4, rounds: 9),
+    ])
 
     static func cartScore() -> Score {
         router.route(Score(

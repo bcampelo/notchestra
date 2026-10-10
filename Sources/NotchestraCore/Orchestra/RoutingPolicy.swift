@@ -56,20 +56,25 @@ public struct RoutingPolicy: Codable, Sendable, Equatable {
         self.followMaestroSuggestions = followMaestroSuggestions
     }
 
-    /// Writers do the work (Kiro, then Gemini). The Claude and Codex entries of the default
-    /// agents.json cannot edit files (`--disallowedTools Edit,Write`, `--sandbox read-only`), so they review.
+    /// Writers do the work (Kiro and its variants, then Gemini). The Claude and Codex entries of the
+    /// default agents.json cannot edit files (`--disallowedTools Edit,Write`, `--sandbox read-only`),
+    /// so they review. The lists are allow lists in order of preference: the model profiles pick the
+    /// cheapest one that is strong enough for the task (`Router`). Without profiles the first wins.
     public static let standard = RoutingPolicy(
         maestro: ["claude-opus", "claude", "kiro-opus", "gemini-pro", "kiro"],
         executors: [
-            Rule(kinds: [.code, .refactor, .tests, .ui], complexity: [3], agents: ["kiro-opus", "kiro", "gemini-pro"]),
-            Rule(kinds: [.code, .refactor, .tests, .ui], complexity: [2], agents: ["kiro-sonnet", "kiro", "gemini-pro"]),
-            Rule(kinds: [.code, .refactor, .tests, .ui], complexity: [1], agents: ["kiro-haiku", "kiro-sonnet", "kiro", "gemini-flash"]),
-            Rule(kinds: [.docs, .research], agents: ["gemini-flash", "kiro-haiku", "kiro", "gemini"]),
+            Rule(kinds: [.code, .refactor, .tests, .ui], agents: [
+                "kiro-sonnet", "kiro-opus", "kiro-haiku", "kiro", "gemini-pro", "gemini-flash", "gemini",
+            ]),
+            Rule(kinds: [.docs, .research], agents: [
+                "gemini-flash", "kiro-haiku", "kiro-sonnet", "kiro", "gemini-pro", "gemini", "kiro-opus",
+            ]),
             Rule(agents: ["kiro", "gemini"]),
         ],
         reviewers: [
-            Rule(complexity: [3], agents: ["claude-opus", "codex", "gemini-pro"]),
-            Rule(agents: ["claude-sonnet", "claude", "gemini-pro", "codex", "gemini", "claude-haiku"]),
+            Rule(agents: [
+                "claude-sonnet", "claude-opus", "claude", "gemini-pro", "codex", "gemini", "claude-haiku", "gemini-flash",
+            ]),
         ],
         conflictResolvers: ["kiro-opus", "kiro", "gemini-pro"]
     )

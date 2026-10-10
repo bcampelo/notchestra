@@ -10,6 +10,10 @@ public struct RunNotice: Sendable, Equatable, Identifiable {
         case noChanges
         /// The reviewer changed the project; its changes were undone except `notRestored`.
         case reviewerChangedFiles(agentId: String, changes: [WorkspaceChange], movedHead: Bool, notRestored: [String])
+        /// The reviewer changed only lock files of `IgnoredPaths`; they were put back.
+        case reviewerChangedIgnoredFiles(agentId: String, changes: [WorkspaceChange])
+        /// The agent failed with a service error and the same call ran again (`attempt` 2 or 3).
+        case agentRetried(agentId: String, role: AgentRole, attempt: Int, reason: String)
     }
 
     public enum Severity: Sendable, Equatable {
@@ -48,6 +52,10 @@ extension RunDetail {
                 (round, .noChanges)
             case .reviewerChangedFiles(let agentId, let round, let changes, let movedHead, let notRestored):
                 (round, .reviewerChangedFiles(agentId: agentId, changes: changes, movedHead: movedHead, notRestored: notRestored))
+            case .reviewerChangedIgnoredFiles(let agentId, let round, let changes):
+                (round, .reviewerChangedIgnoredFiles(agentId: agentId, changes: changes))
+            case .agentRetried(let agentId, let role, let round, let attempt, let reason):
+                (round, .agentRetried(agentId: agentId, role: role, attempt: attempt, reason: reason))
             }
         }
         if let reason = failureReason {

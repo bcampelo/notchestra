@@ -129,6 +129,38 @@ enum DemoFixtures {
         write(streamRun(now: now), to: store)
     }
 
+    /// Fase 4.1, step 8: the executor hits a service error and runs again; the reviewer rebuilds and
+    /// rewrites Package.resolved, which is put back without failing the review.
+    static let robustRunId = "20261009-221500-rbst"
+
+    static func writeRobustRun(to store: RunStore, now: Date = Date()) {
+        write(robustRun(now: now), to: store)
+    }
+
+    static func robustRun(now: Date) -> DemoRun {
+        let config = config(
+            project: "notchestra-teste",
+            task: "Cache the parsed config so the second load does not read the disk again",
+            criteria: ["Second load does not read the file", "Tests cover the cache"],
+            maxRounds: 3
+        )
+        var b = Builder(config: config, runId: robustRunId, start: now.addingTimeInterval(-12 * 60))
+        b.startRound(1)
+        b.startAgent("kiro", .executor, lines: ["Reading Sources/Config/Loader.swift.", "error: dispatch failure", "!stderr"])
+        b.finishAgent("kiro", exitCode: 1)
+        b.emit(.warning(.agentRetried(agentId: "kiro", role: .executor, round: 1, attempt: 2, reason: "error: dispatch failure")), after: 0.2)
+        b.startAgent("kiro", .executor, lines: executorLines(files: ["Sources/Config/Loader.swift", "Tests/LoaderTests.swift"]))
+        b.finishAgent("kiro", exitCode: 0)
+        b.startAgent("claude", .reviewer, lines: ["$ swift build", "$ swift test", "Both criteria are met."])
+        b.emit(.warning(.reviewerChangedIgnoredFiles(agentId: "claude", round: 1, changes: [
+            WorkspaceChange(path: "Package.resolved", kind: .modified),
+        ])), after: 0.5)
+        b.finishAgent("claude", exitCode: 0)
+        let approved = Verdict(approved: true, summary: "The cache is used on the second load and the tests cover it.", issues: [])
+        b.emit(.verdict(round: 1, approved), after: 0.1)
+        return b.build(finished: .approved, detail: "Approved in round 1: \(approved.summary)")
+    }
+
     static func streamRun(now: Date) -> DemoRun {
         let project = "\(home)/notchestra-teste"
         let config = config(
@@ -353,6 +385,8 @@ enum DemoFixtures {
                 file("src/signup/validate.ts", .modified, 34, 2),
                 file("public/icons/error.png", .added, nil, nil),
             ]]
+        case robustRunId:
+            byRound = [1: [file("Sources/Config/Loader.swift", .modified, 26, 4), file("Tests/LoaderTests.swift", .modified, 31, 0)]]
         case streamRunId:
             byRound = [
                 1: [file("src/signup/Form.tsx", .modified, 21, 6), file("src/signup/validate.ts", .modified, 34, 2)],

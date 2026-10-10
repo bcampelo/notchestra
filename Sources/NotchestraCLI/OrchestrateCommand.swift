@@ -62,6 +62,12 @@ struct OrchestrateCommand: AsyncParsableCommand {
         } catch {
             throw CLIError(error.description)
         }
+        let profiles: ModelProfiles
+        do {
+            profiles = try ModelProfiles.load()
+        } catch {
+            throw CLIError(error.description)
+        }
         let config = OrchestraConfig(
             request: task, workingDirectory: NotchestraPaths.resolve(dir).path, maxParallel: parallel,
             maxRounds: maxRounds, autoApprove: autoApprove, maestro: maestro, finalReview: !noFinalReview,
@@ -70,7 +76,9 @@ struct OrchestrateCommand: AsyncParsableCommand {
         let approvals = ApprovalCenter()
         let orchestra = Orchestra(
             config: config, catalog: catalog, policy: policy,
-            statuses: Self.statuses(catalog), store: runsOptions.store, approvals: approvals,
+            statuses: Self.statuses(catalog), profiles: profiles,
+            history: RoutingHistory.load(orchestras: orchestrasOptions.store, runs: runsOptions.store),
+            store: runsOptions.store, approvals: approvals,
             orchestraStore: orchestrasOptions.store, ignoredPaths: AppSettings.load().ignoredPaths
         )
         let printer = OrchestraPrinter(verbose: verbose)

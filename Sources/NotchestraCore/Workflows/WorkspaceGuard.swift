@@ -27,7 +27,8 @@ public struct WorkspaceChange: Sendable, Equatable, Codable {
 /// one is removed. What was dirty before the review is kept.
 ///
 /// Limits: files ignored by `.gitignore` are not checked; empty folders the reviewer created are left.
-/// Paths in `ignored` (tool folders like `.claude-flow/`) are neither checked nor undone.
+/// Tool folders in `ignored` (`.claude-flow/`) are neither checked nor undone. Files in `ignored` (lock
+/// files like `Package.resolved`) are checked and put back, but go to `tolerated` instead of failing.
 struct WorkspaceGuard: Sendable {
     let git: Git
     var ignored: IgnoredPaths = .standard
@@ -51,6 +52,8 @@ struct WorkspaceGuard: Sendable {
 
     struct Report: Sendable, Equatable {
         var changes: [WorkspaceChange] = []
+        /// Changes only to the files of `ignored` (lock files a build rewrote). Put back, not a failure.
+        var tolerated: [WorkspaceChange] = []
         /// HEAD or the branch moved (commit, reset, switch).
         var movedHead = false
         /// The index changed (`git add` without a commit).
@@ -125,7 +128,11 @@ struct WorkspaceGuard: Sendable {
             // Not in the status means "same as the index", or gone when it was untracked.
             let kind = now == nil && !Self.exists(url)
                 ? .deleted : Self.kind(before: before, now: now, code: afterCodes[path])
-            report.changes.append(WorkspaceChange(path: path, kind: kind))
+            if ignored.isFile(path) {
+                report.tolerated.append(WorkspaceChange(path: path, kind: kind))
+            } else {
+                report.changes.append(WorkspaceChange(path: path, kind: kind))
+            }
             do {
                 try await put(path, back: before, snapshot: snapshot)
             } catch {
@@ -188,7 +195,7 @@ struct WorkspaceGuard: Sendable {
         return raw.split(separator: "\0").compactMap { item in
             guard item.count > 3 else { return nil }
             let path = String(item.dropFirst(3))
-            return ignored.contains(path) ? nil : Entry(code: String(item.prefix(2)), path: path)
+            return ignored.isToolFolder(path) ? nil : Entry(code: String(item.prefix(2)), path: path)
         }
     }
 

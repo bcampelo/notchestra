@@ -1,15 +1,20 @@
 import Foundation
 
-/// Paths that agent tools write on their own wherever the agent runs, like the `.claude-flow/`
-/// folder of the claude-flow (ruflo) plugin. The workspace guard does not check or undo them, and
-/// the round checkpoint and the orchestra merges do not commit them. Editable in Settings.
+/// Paths that agent tools write on their own wherever the agent runs. Editable in Settings.
 ///
 /// Each entry is relative to the repository and matches at any depth:
-/// - ending in `/` is a folder: `.claude-flow/` matches `.claude-flow/x` and `app/.claude-flow/x`;
-/// - otherwise a file or folder name or path: `.DS_Store` matches `.DS_Store` and `a/.DS_Store`.
+/// - ending in `/` is a tool folder, like `.claude-flow/` of the claude-flow (ruflo) plugin:
+///   `.claude-flow/` matches `.claude-flow/x` and `app/.claude-flow/x`. The workspace guard does not
+///   check or undo it, and the round checkpoints and the orchestra merges never commit it;
+/// - otherwise a file, like the lock files a build rewrites (`Package.resolved`, `package-lock.json`):
+///   `Package.resolved` matches `Package.resolved` and `a/Package.resolved`. A reviewer or maestro
+///   that changes only these does not fail: the guard puts them back and the run gets a warning.
+///   They belong to the project, so the executor's changes to them are committed as usual.
 /// No wildcards; entries with `*`, `?`, `[` or `\` are dropped.
 public struct IgnoredPaths: Sendable, Equatable, Codable {
-    public static let standard = IgnoredPaths([".claude-flow/"])
+    /// Lock files that builds and package managers rewrite while a reviewer only checks the work.
+    public static let lockFiles = ["Package.resolved", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Podfile.lock"]
+    public static let standard = IgnoredPaths([".claude-flow/"] + lockFiles)
     public static let none = IgnoredPaths([])
 
     public let entries: [String]
@@ -38,31 +43,52 @@ public struct IgnoredPaths: Sendable, Equatable, Codable {
         self.init(text.components(separatedBy: .newlines))
     }
 
-    /// True when `path` (relative to the repository, as `git status` prints it) is ignored.
+    /// True when `path` (relative to the repository, as `git status` prints it) is ignored, as a
+    /// tool folder or as a file.
     public func contains(_ path: String) -> Bool {
-        let path = path.hasPrefix("./") ? String(path.dropFirst(2)) : path
-        return entries.contains { entry in
-            if entry.hasSuffix("/") {
-                // A folder: the path is inside it, or is it (`git status` prints `.claude-flow/`).
-                return path.hasPrefix(entry) || path.contains("/" + entry)
-                    || path == String(entry.dropLast()) || path.hasSuffix("/" + entry.dropLast())
-            }
-            return path == entry || path.hasSuffix("/" + entry)
+        isToolFolder(path) || isFile(path)
+    }
+
+    /// Inside a folder entry (`.claude-flow/`): never checked, undone or committed.
+    public func isToolFolder(_ path: String) -> Bool {
+        let path = Self.trim(path)
+        return folders.contains { entry in
+            // The path is inside it, or is it (`git status` prints `.claude-flow/`).
+            path.hasPrefix(entry) || path.contains("/" + entry)
+                || path == String(entry.dropLast()) || path.hasSuffix("/" + entry.dropLast())
+        }
+    }
+
+    /// A file entry (`Package.resolved`): a reviewer may change it without failing the review.
+    public func isFile(_ path: String) -> Bool {
+        let path = Self.trim(path)
+        return files.contains { entry in
+            path == entry || path.hasSuffix("/" + entry)
                 || path.hasPrefix(entry + "/") || path.contains("/" + entry + "/")
         }
     }
 
+    /// Folder entries, ending in `/`.
+    public var folders: [String] { entries.filter { $0.hasSuffix("/") } }
+    /// File entries.
+    public var files: [String] { entries.filter { !$0.hasSuffix("/") } }
+
+    /// `paths` without the tool folders (what counts as uncommitted changes).
     public func removing(from paths: [String]) -> [String] {
-        paths.filter { !contains($0) }
+        paths.filter { !isToolFolder($0) }
     }
 
-    /// Exclude pathspecs for `git add -A -- :/ <these>`, so the ignored paths are never staged.
+    /// Exclude pathspecs for `git add -A -- :/ <these>`, so the tool folders are never staged.
     var excludePathspecs: [String] {
-        entries.flatMap { entry -> [String] in
-            let name = entry.hasSuffix("/") ? String(entry.dropLast()) : entry
+        folders.flatMap { entry -> [String] in
+            let name = String(entry.dropLast())
             // `**/` also matches the top level. A folder needs its contents too.
             return ["**/\(name)", "**/\(name)/**"].map { ":(top,exclude,glob)\($0)" }
         }
+    }
+
+    private static func trim(_ path: String) -> String {
+        path.hasPrefix("./") ? String(path.dropFirst(2)) : path
     }
 
     private static func normalize(_ entry: String) -> String? {

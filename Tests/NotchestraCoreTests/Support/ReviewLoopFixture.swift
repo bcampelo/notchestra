@@ -98,6 +98,8 @@ extension RunEvent {
         case .warning(.noChanges(let round)): "no changes \(round)"
         case .warning(.permissionDenied(let id, _, let round, let denials)): "denied \(id) \(round) \(denials.count)"
         case .warning(.reviewerChangedFiles(let id, let round, let changes, _, _)): "changed \(id) \(round) \(changes.count)"
+        case .warning(.reviewerChangedIgnoredFiles(let id, let round, let changes)): "changed ignored \(id) \(round) \(changes.count)"
+        case .warning(.agentRetried(let id, _, let round, let attempt, _)): "retry \(id) \(round) \(attempt)"
         case .runFinished(let outcome): "finished \(outcome.rawValue)"
         }
     }

@@ -8,6 +8,7 @@ struct WorkflowSteps: Sendable {
     let store: RunStore?
     let sink: EventSink
     var ignoredPaths: IgnoredPaths = .standard
+    var transientRetry: TransientRetry = .standard
 
     struct AgentRun {
         let text: String
@@ -16,6 +17,8 @@ struct WorkflowSteps: Sendable {
         let failure: String?
         /// What the agent said about the failure, if anything.
         let reason: String?
+        /// The failure was a service error of the CLI (`TransientAgentError`): the pattern found.
+        var transient: String? = nil
 
         /// "Executor 'kiro' exited with code 1 in round 2: Failed to authenticate."
         func failureDetail(_ label: String, round: Int) -> String? {
@@ -98,6 +101,9 @@ struct WorkflowSteps: Sendable {
             throw error
         }
         let report = try await restore()
+        if !report.tolerated.isEmpty {
+            try sink.emit(.warning(.reviewerChangedIgnoredFiles(agentId: reviewer.id, round: round, changes: report.tolerated)))
+        }
         if report.isClean { return .ran(run) }
         try sink.emit(.warning(.reviewerChangedFiles(
             agentId: reviewer.id, round: round, changes: report.changes,
@@ -107,10 +113,29 @@ struct WorkflowSteps: Sendable {
     }
 
     /// Runs an agent and emits its events. Cancellation propagates; other runner errors become failures.
+    /// A failure that is a service error of the CLI (`TransientAgentError`) is repeated with the same
+    /// prompt after `transientRetry.delay`, up to `transientRetry.maxRetries` times, in the same round,
+    /// with a `.agentRetried` warning before each new call.
+    func runAgent(
+        _ agent: AgentDefinition, role: AgentRole, round: Int, prompt: String, directory: URL
+    ) async throws -> AgentRun {
+        var attempt = 1
+        while true {
+            let run = try await runAgentOnce(agent, role: role, round: round, prompt: prompt, directory: directory)
+            guard let transient = run.transient, attempt <= transientRetry.maxRetries else { return run }
+            attempt += 1
+            try sink.emit(.warning(.agentRetried(
+                agentId: agent.id, role: role, round: round, attempt: attempt, reason: run.reason ?? transient
+            )))
+            try await Task.sleep(for: transientRetry.delay)
+        }
+    }
+
+    /// One call of the agent.
     ///
     /// What is shown follows `AgentOutputFormatter`: text agents live, JSON agents their extracted text
     /// when they finish, stream-json agents one display line per event, live. stderr is always live.
-    func runAgent(
+    private func runAgentOnce(
         _ agent: AgentDefinition, role: AgentRole, round: Int, prompt: String, directory: URL
     ) async throws -> AgentRun {
         try sink.emit(.agentStarted(agentId: agent.id, role: role))
@@ -136,7 +161,10 @@ struct WorkflowSteps: Sendable {
             if result.failed {
                 failure = result.exitCode != 0 ? "exited with code \(result.exitCode)" : "reported an error"
             }
-            return AgentRun(text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage)
+            return AgentRun(
+                text: result.text, raw: result.rawOutput, failure: failure, reason: result.failureMessage,
+                transient: TransientAgentError.match(result)
+            )
         } catch let error as AgentRunnerError {
             // A stream cut by a timeout can still hold the start of a line.
             if case .streamJSON = agent.output { try? emit(formatter.finish(text: "")) }

@@ -65,6 +65,10 @@ private struct NoticeRow: View {
         case .reviewerChangedFiles(let agentId, let changes, _, _):
             let what = changes.isEmpty ? "O revisor mexeu no git" : "O revisor alterou arquivos"
             return "\(what) (\(agentName(agentId)))" + suffix
+        case .reviewerChangedIgnoredFiles(let agentId, _):
+            return "O revisor reescreveu arquivos de lock (\(agentName(agentId)))" + suffix
+        case .agentRetried(let agentId, _, let attempt, _):
+            return "\(agentName(agentId)) teve erro de serviço · tentativa \(attempt)" + suffix
         }
     }
 
@@ -113,6 +117,30 @@ private struct NoticeRow: View {
             Text(notRestored.isEmpty
                 ? "As mudanças do revisor foram desfeitas. O que já estava alterado antes da revisão foi mantido."
                 : "Não deu para desfazer: \(notRestored.joined(separator: ", ")). Confira a pasta.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .reviewerChangedIgnoredFiles(_, let changes):
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
+                    Text("\(Self.label(change.kind)): \(change.path)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            Text("Estão nos caminhos ignorados (Ajustes). Voltaram como estavam e a revisão seguiu.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .agentRetried(_, _, _, let reason):
+            Text(reason)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(2)
+                .truncationMode(.tail)
+            Text("O CLI do agente falhou por um problema do serviço. A mesma chamada rodou de novo depois de 1 minuto, sem contar rodada nova.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

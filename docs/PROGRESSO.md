@@ -815,3 +815,34 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 8 do prompt 10, pelo autopilot.
+
+---
+
+## 2026-10-10 · Prompt 10, passo 8: roteador por eficiência e custo (Kiro)
+
+**Feito** (`scripts/test.sh` com 627 testes em 96 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`RouterProfilesTests`, `ModelProfilesTests`, `TransientRetryTests`, `IgnoredPathsTests`): `ModelProfile` e `ModelProfiles` (`models.json` em Application Support, padrão embutido, `examples/models.json`; nível 1 a 3 por tipo, custo de entrada e saída em dólar ou créditos do Kiro com `creditPriceUSD`, velocidade). `RoutingHistory` a partir das orquestras e das execuções das tarefas (3 amostras e menos de 60% aprovadas tiram um nível naquele balde). `Router` filtra pelo nível, escolhe o mais barato e desempata por histórico, velocidade, sugestão do maestro e ordem do routing.json; nunca desce de nível para economizar. Revisor por nível, depois outra família, depois custo. `RoutingReason.choice` e `reviewerChoice` com o motivo.
+- routing.json padrão virou lista de permissão larga; o perfil decide entre os permitidos.
+- Prompt do maestro com o menor número de tarefas que paraleliza bem, tarefas autocontidas com os arquivos e a régua de complexidade.
+- `ignoredPaths`: pasta (com `/`) continua ignorada; arquivo (sem `/`) é devolvido e vira aviso sem reprovar. Padrão com `Package.resolved`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` e `Podfile.lock`.
+- Erro de serviço da CLI (`TransientAgentError`, "dispatch failure", "overloaded", "rate limit"...): o review-loop espera 1 minuto e repete a mesma chamada até 2 vezes, sem rodada nova, com o aviso `agentRetried`. `FAKE_TRANSIENT_FAILS` no `fake-executor.sh` e no `fake-reviewer.sh`.
+- App: motivo do roteador em português no cartão e inteiro no inspetor da tarefa; avisos novos no painel da execução; app e `notchestra orchestrate` leem `models.json` e o histórico.
+- Snapshots `01` a `03` em `docs/screens/fase-4-1/`, claro e escuro, conferidos com o modo aprovação do `Palco.dc.html` e o MASTER.
+
+**Decisões** (`docs/decisoes/0010`)
+- Kiro Auto nível 2 em tudo; crédito do Kiro a US$ 0,02; custo comparável com 80% entrada. Tudo estimativa, editável no `models.json`.
+- A sugestão do maestro só desempata. Revisor: nível antes de família.
+- Arquivos de lock continuam nos commits (o executor pode precisar mudar o lock).
+
+**Não verificado**
+- Não abri o app de verdade nem rodei uma orquestra real com os perfis. Os preços e os créditos por milhão de tokens não foram conferidos com as tabelas atuais.
+
+**O que o Breno precisa conferir na tela**
+1. Ajustes > Caminhos que as ferramentas reescrevem: se a lista ainda mostra só `.claude-flow/`, clique em "Restaurar padrão" para entrar os arquivos de lock (o `settings.json` salvo antes guarda a lista antiga).
+2. Nova orquestra, modo aprovação: cada cartão diz em "ROTEADOR" o modelo e por quê ("Sonnet. Dá conta de complexidade 2 e custa 41% menos que Opus."). Clique num cartão: o inspetor mostra o motivo inteiro.
+3. Tarefas simples de docs vão para Haiku ou Flash, UI difícil para Sonnet, refatoração difícil para Opus. Se discordar de algum preço ou nível, edite `~/Library/Application Support/Notchestra/models.json` (copie de `examples/models.json`).
+4. Execução em que o revisor roda o build: o painel de avisos mostra "O revisor reescreveu arquivos de lock" e a revisão segue aprovada.
+5. Quando o Kiro der "dispatch failure": aviso "Kiro teve erro de serviço · tentativa 2" e a mesma rodada continua depois de 1 minuto.
+
+**Próximo passo**
+- Passo 9 do prompt 10 (custo estimado e real).

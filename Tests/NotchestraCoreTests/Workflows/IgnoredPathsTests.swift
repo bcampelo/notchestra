@@ -7,8 +7,7 @@ import Testing
     // MARK: Matching
 
     @Test func folderEntriesMatchAtAnyDepth() {
-        let ignored = IgnoredPaths.standard
-        #expect(ignored.entries == [".claude-flow/"])
+        let ignored = IgnoredPaths([".claude-flow/"])
         #expect(ignored.contains(".claude-flow/x"))
         #expect(ignored.contains(".claude-flow/"))
         #expect(ignored.contains(".claude-flow"))
@@ -26,6 +25,21 @@ import Testing
         #expect(ignored.contains("tmp/cache"))
         #expect(ignored.contains("tmp/cache/file"))
         #expect(ignored.contains("x/tmp/cache"))
+    }
+
+    @Test func standardHasTheToolFolderAndTheLockFiles() {
+        let ignored = IgnoredPaths.standard
+        #expect(ignored.entries == [".claude-flow/", "Package.resolved", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Podfile.lock"])
+        #expect(ignored.folders == [".claude-flow/"])
+        #expect(ignored.files.count == 5)
+        #expect(ignored.isToolFolder(".claude-flow/x") && !ignored.isFile(".claude-flow/x"))
+        #expect(ignored.isFile("Package.resolved") && !ignored.isToolFolder("Package.resolved"))
+        #expect(ignored.isFile("App/Notchestra.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"))
+        #expect(ignored.isFile("web/package-lock.json"))
+        #expect(!ignored.isFile("package.json"))
+        // Only the tool folders are left out of the commits and the dirty check.
+        #expect(ignored.removing(from: ["Package.resolved", ".claude-flow/", "a.txt"]) == ["Package.resolved", "a.txt"])
+        #expect(ignored.excludePathspecs == [":(top,exclude,glob)**/.claude-flow", ":(top,exclude,glob)**/.claude-flow/**"])
     }
 
     @Test func entriesAreCleanedUp() {
@@ -77,6 +91,54 @@ import Testing
         for case .warning(.reviewerChangedFiles(_, _, let found, _, _)) in events { changes = found }
         #expect(changes == [WorkspaceChange(path: "notes.txt", kind: .created)])
         #expect(!FileManager.default.fileExists(atPath: f.repo.file("notes.txt").path))
+    }
+
+    @Test func reviewerRewritingALockFilePassesWithAWarningAndTheFileIsPutBack() async throws {
+        let f = try ReviewLoopFixture()
+        try f.shell("echo v1 > Package.resolved && git add Package.resolved && git commit -qm lock && echo mine >> README.md")
+        let events = try await reviewOnce(f, effect: "echo rebuilt > Package.resolved", ignored: .standard)
+        #expect(events.last == .runFinished(.approved))
+        #expect(!events.contains { if case .warning(.reviewerChangedFiles) = $0 { true } else { false } })
+        var tolerated: [WorkspaceChange] = []
+        for case .warning(.reviewerChangedIgnoredFiles("rev", 1, let changes)) in events { tolerated = changes }
+        #expect(tolerated == [WorkspaceChange(path: "Package.resolved", kind: .modified)])
+        // Put back; the user's own change is kept.
+        #expect(try f.shell("cat Package.resolved") == "v1")
+        #expect(try f.shell("git status --porcelain") == "M README.md")
+    }
+
+    @Test func aNewUntrackedLockFileIsRemovedAndOtherFilesStillFail() async throws {
+        let f = try ReviewLoopFixture()
+        try f.shell("echo mine >> README.md")
+        let events = try await reviewOnce(f, effect: "echo x > yarn.lock", ignored: .standard)
+        #expect(events.last == .runFinished(.approved))
+        #expect(!FileManager.default.fileExists(atPath: f.repo.file("yarn.lock").path))
+
+        let g = try ReviewLoopFixture()
+        try g.shell("echo mine >> README.md")
+        let failed = try await reviewOnce(g, effect: "echo x > yarn.lock && echo y > notes.txt", ignored: .standard)
+        #expect(failed.last == .runFinished(.reviewerFailed))
+        var changes: [WorkspaceChange] = []
+        for case .warning(.reviewerChangedFiles(_, _, let found, _, _)) in failed { changes = found }
+        #expect(changes == [WorkspaceChange(path: "notes.txt", kind: .created)])
+        #expect(failed.contains { if case .warning(.reviewerChangedIgnoredFiles) = $0 { true } else { false } })
+    }
+
+    @Test func reviewLoopKeepsTheExecutorsLockFileChangesAndUndoesTheReviewers() async throws {
+        let f = try ReviewLoopFixture()
+        try f.shell("echo v1 > package-lock.json && git add -A && git commit -qm lock")
+        let catalog = f.catalog(
+            executorEnv: ["FAKE_SIDE_EFFECT": "echo v2 > package-lock.json"],
+            reviewerEnv: ["FAKE_SIDE_EFFECT": "echo reviewer > package-lock.json", "FAKE_APPROVE_AT": "2"]
+        )
+        let events = try await f.run(f.config(), catalog)
+        #expect(events.last == .runFinished(.approved))
+        // The executor's change is committed; the reviewer's never is.
+        let committed = try f.shell("git log --name-only --format= main..HEAD | sort -u")
+        #expect(committed == "fake-output.txt\npackage-lock.json")
+        #expect(try f.shell("git show HEAD:package-lock.json") == "v2")
+        #expect(try f.shell("git status --porcelain") == "")
+        #expect(events.filter { if case .warning(.reviewerChangedIgnoredFiles) = $0 { true } else { false } }.count == 2)
     }
 
     @Test func withoutTheListTheToolFolderFailsTheReview() async throws {

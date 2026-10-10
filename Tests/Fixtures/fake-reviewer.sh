@@ -19,7 +19,21 @@
 #   FAKE_SIDE_EFFECT  shell code run in the project folder before answering, to simulate a reviewer
 #                     that changes files (it must not). Example: 'echo x > notes.txt'.
 #   FAKE_SLEEP        seconds to sleep after the side effect (to hit the timeout or cancel)
+#   FAKE_TRANSIENT_FAILS the first N calls fail with "error: $FAKE_TRANSIENT_MESSAGE" on stderr (default
+#                     "dispatch failure"), exit 1, before anything else. Counted in FAKE_TRANSIENT_STATE,
+#                     not in FAKE_STATE_FILE.
 set -u
+
+# Service error of the CLI for the first $FAKE_TRANSIENT_FAILS calls (counted in $FAKE_TRANSIENT_STATE).
+if [[ -n "${FAKE_TRANSIENT_FAILS:-}" ]]; then
+    transient_state="${FAKE_TRANSIENT_STATE:?FAKE_TRANSIENT_STATE is required with FAKE_TRANSIENT_FAILS}"
+    calls=$(($(cat "$transient_state" 2>/dev/null || echo 0) + 1))
+    echo "$calls" > "$transient_state"
+    if [[ "$calls" -le "$FAKE_TRANSIENT_FAILS" ]]; then
+        echo "error: ${FAKE_TRANSIENT_MESSAGE:-dispatch failure}" >&2
+        exit 1
+    fi
+fi
 
 state="${FAKE_STATE_FILE:?FAKE_STATE_FILE is required}"
 approve_at="${FAKE_APPROVE_AT:-1}"

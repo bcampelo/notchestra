@@ -17,6 +17,8 @@ public struct RunContext: Sendable {
     public let ignoredPaths: IgnoredPaths
     /// Orchestra task this run belongs to, stored in `run.json`. Nil for a run of its own.
     public let origin: RunOrigin?
+    /// Repeats an agent call that hit a service error of its CLI (`TransientAgentError`).
+    public let transientRetry: TransientRetry
 
     public init(
         runId: String = RunStore.makeRunId(),
@@ -24,9 +26,11 @@ public struct RunContext: Sendable {
         runner: AgentRunner = AgentRunner(),
         store: RunStore? = RunStore(),
         ignoredPaths: IgnoredPaths = .standard,
-        origin: RunOrigin? = nil
+        origin: RunOrigin? = nil,
+        transientRetry: TransientRetry = .standard
     ) {
         self.origin = origin
+        self.transientRetry = transientRetry
         self.runId = runId
         self.agents = agents
         self.runner = runner

@@ -11,6 +11,10 @@ public struct Orchestra: Sendable {
     public let catalog: AgentCatalog
     public let policy: RoutingPolicy
     public let statuses: [String: AgentStatus]
+    /// Level, cost and speed of each agent (`models.json`). `.none` keeps the routing.json order.
+    public let profiles: ModelProfiles
+    /// How the executors did on past tasks (`RoutingHistory.load()`).
+    public let history: RoutingHistory
     public let runner: AgentRunner
     /// Where the task runs go. Nil keeps them in memory.
     public let store: RunStore?
@@ -25,7 +29,8 @@ public struct Orchestra: Sendable {
 
     public init(
         orchestraId: String = RunStore.makeRunId(), config: OrchestraConfig, catalog: AgentCatalog,
-        policy: RoutingPolicy = .standard, statuses: [String: AgentStatus] = [:], runner: AgentRunner = AgentRunner(),
+        policy: RoutingPolicy = .standard, statuses: [String: AgentStatus] = [:],
+        profiles: ModelProfiles = .none, history: RoutingHistory = .empty, runner: AgentRunner = AgentRunner(),
         store: RunStore? = RunStore(), approvals: ApprovalCenter = ApprovalCenter(),
         control: OrchestraControl = OrchestraControl(), worktreeRoot: URL? = nil,
         orchestraStore: OrchestraStore? = OrchestraStore(), ignoredPaths: IgnoredPaths = .standard
@@ -36,6 +41,8 @@ public struct Orchestra: Sendable {
         self.catalog = catalog
         self.policy = policy
         self.statuses = statuses
+        self.profiles = profiles
+        self.history = history
         self.runner = runner
         self.store = store
         self.approvals = approvals
@@ -78,7 +85,7 @@ public struct Orchestra: Sendable {
             recorder?.record(event)
             send(event)
         }
-        let router = Router(policy: policy, catalog: catalog, statuses: statuses)
+        let router = Router(policy: policy, catalog: catalog, statuses: statuses, profiles: profiles, history: history)
         await control.setOnChange { emit($0 ? .paused : .resumed) }
         emit(.started(orchestraId: orchestraId, request: config.request, directory: directory.path))
 

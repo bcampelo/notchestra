@@ -41,7 +41,8 @@ private final class Execution: Sendable {
         let sink = EventSink(runId: context.runId, store: context.store, continuation: continuation)
         self.sink = sink
         steps = WorkflowSteps(
-            runId: context.runId, runner: context.runner, store: context.store, sink: sink, ignoredPaths: context.ignoredPaths
+            runId: context.runId, runner: context.runner, store: context.store, sink: sink,
+            ignoredPaths: context.ignoredPaths, transientRetry: context.transientRetry
         )
     }
 

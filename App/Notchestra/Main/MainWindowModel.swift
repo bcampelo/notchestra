@@ -342,7 +342,14 @@ final class MainWindowModel {
             composer.orchestraFailed(message.description)
             return
         }
-        orchestras.start(config, catalog: catalog, policy: policy, statuses: statuses)
+        let profiles: ModelProfiles
+        switch orchestras.profiles() {
+        case .success(let loaded): profiles = loaded
+        case .failure(let message):
+            composer.orchestraFailed(message.description)
+            return
+        }
+        orchestras.start(config, catalog: catalog, policy: policy, profiles: profiles, statuses: statuses)
         composer.orchestraStarted()
         sidebarSelection = .orchestras
         isComposing = false

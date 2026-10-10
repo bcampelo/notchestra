@@ -36,6 +36,8 @@ public struct ScoreEditor: Sendable, Equatable {
             var routing = task.routing ?? RoutingReason()
             routing.executorSource = .user
             routing.overLimit = false
+            // The level and cost were about the router's pick, not this one.
+            routing.choice = nil
             routing.skipped.removeAll { $0.agentId == agentId }
             task.routing = routing
         }
@@ -47,6 +49,7 @@ public struct ScoreEditor: Sendable, Equatable {
             task.reviewer = agentId
             var routing = task.routing ?? RoutingReason()
             routing.reviewerSource = .user
+            routing.reviewerChoice = nil
             routing.skipped.removeAll { $0.agentId == agentId }
             task.routing = routing
         }

@@ -148,11 +148,23 @@ extension RoutingReason {
     /// The router's reason in Portuguese, one sentence per part.
     func text(agentName: (String) -> String) -> String {
         var parts: [String] = []
-        switch executorSource {
-        case .maestro: parts.append("Executor sugerido pelo maestro.")
-        case .policy: parts.append("Executor do routing.json para este tipo e complexidade.")
-        case .user: parts.append("Executor escolhido por você.")
-        case nil: parts.append("Nenhum executor disponível.")
+        if let choice, executorSource != .user {
+            parts.append(choice.text)
+            if executorSource == .maestro { parts.append("O maestro também sugeriu.") }
+        } else {
+            switch executorSource {
+            case .maestro: parts.append("Executor sugerido pelo maestro.")
+            case .policy: parts.append("Executor do routing.json para este tipo e complexidade.")
+            case .user: parts.append("Executor escolhido por você.")
+            case nil: parts.append("Nenhum executor disponível.")
+            }
+        }
+        if executorSource != .user {
+            for demotion in choice?.demoted ?? [] {
+                parts.append(
+                    "\(demotion.label) descartado. Aprovou \(demotion.approved) de \(demotion.samples) em \(demotion.kind.title.lowercased()) nível \(demotion.complexity)."
+                )
+            }
         }
         switch reviewerSource {
         case .user: parts.append("Revisor escolhido por você.")
@@ -160,11 +172,36 @@ extension RoutingReason {
         case .policy, .maestro:
             parts.append(reviewerOtherFamily ? "Revisor de outra família de modelo." : "Revisor da mesma família (não havia outro).")
         }
+        if let reviewer = reviewerChoice, reviewer.belowLevel, reviewerSource != .user {
+            parts.append("Nenhum revisor chega ao nível \(reviewer.requiredLevel); \(reviewer.label) é o mais forte disponível.")
+        }
         if overLimit { parts.append("Todos os executores estão no limite; a tarefa espera uma vaga.") }
         if !skipped.isEmpty {
             parts.append("Pulados: " + skipped.map { "\(agentName($0.agentId)) (\($0.reason.text))" }.joined(separator: ", ") + ".")
         }
         return parts.joined(separator: " ")
+    }
+}
+
+extension RoutingReason.Choice {
+    /// "Sonnet. Dá conta de complexidade 2 e custa 5x menos que Opus."
+    var text: String {
+        if belowLevel {
+            return "\(label). Nenhum disponível chega ao nível \(requiredLevel) em \(kind.title.lowercased()); é o mais forte que há."
+        }
+        let handles = "\(label). Dá conta de complexidade \(requiredLevel)"
+        guard let runnerUpLabel else { return "\(handles) e é o único disponível que dá." }
+        switch saving {
+        case .times(let times): return "\(handles) e custa \(times)x menos que \(runnerUpLabel)."
+        case .percent(let percent): return "\(handles) e custa \(percent)% menos que \(runnerUpLabel)."
+        case .same, nil:
+            switch tieBreak {
+            case .history: return "\(handles). Custa o mesmo que \(runnerUpLabel) e tem histórico melhor."
+            case .speed: return "\(handles). Custa o mesmo que \(runnerUpLabel) e é mais rápido."
+            case .maestro: return "\(handles). Custa o mesmo que \(runnerUpLabel) e o maestro sugeriu."
+            case .order, nil: return "\(handles). Custa o mesmo que \(runnerUpLabel) e vem antes no routing.json."
+            }
+        }
     }
 }
 

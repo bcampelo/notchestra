@@ -283,6 +283,17 @@ struct TaskInspector: View {
                             .foregroundStyle(Theme.textTertiary)
                     }
                 }
+                if let routing = task.routing {
+                    // The whole reason; the card shows only its start.
+                    GridRow {
+                        fieldLabel("Roteador")
+                        Text(routing.text(agentName: agentName))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+                }
                 GridRow {
                     fieldLabel("Complexidade")
                     Picker("Complexidade", selection: Binding(get: { task.complexity }, set: onComplexity)) {

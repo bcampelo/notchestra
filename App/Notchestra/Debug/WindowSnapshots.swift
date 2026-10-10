@@ -538,6 +538,30 @@ enum WindowSnapshots {
 
     /// Fase 3.4, passo 5: the orchestra on the MASTER (`Palco.dc.html`): stage, score, approval mode
     /// and decisions. Rendered with the other `fase-3-4` screens.
+    /// Fase 4.1, step 8: the router's reason by level and cost, and the run warnings for a service
+    /// error that ran again and for a reviewer that rewrote a lock file
+    /// (`scripts/snapshots.sh docs/screens/fase-4-1 "" fase-4-1`).
+    static var efficiencyScreens: [Screen] {
+        [
+            // Each card says why the router picked the agent: level, cost, the demoted Kiro Auto.
+            Screen(name: "01-plano-motivo-por-custo", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            // The inspector of T1 shows the whole reason.
+            Screen(name: "02-plano-motivo-completo", size: CGSize(width: 1680, height: 1400), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .approval)
+                model.orchestras.initialPlanSelection = "t1"
+                model.showOrchestra(DemoOrchestra.approvalId)
+            },
+            // Avisos: the executor ran again after "dispatch failure"; Package.resolved was put back.
+            Screen(name: "03-execucao-erro-passageiro-e-lock", size: CGSize(width: 1280, height: 900), playsLive: false) { model in
+                model.sidebarSelection = .all
+                model.selectedRunId = DemoFixtures.robustRunId
+            },
+        ]
+    }
+
     static var orchestraDesignScreens: [Screen] {
         let wide = CGSize(width: 1680, height: 1000)
         return [
@@ -718,12 +742,14 @@ enum WindowSnapshots {
         case "fase-3-2": sessionScreens
         case "fase-3-3": limitsScreens(root: fixture.root)
         case "fase-4": orchestraScreens
+        case "fase-4-1": efficiencyScreens
         case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root) + orchestraDesignScreens + mascotScreens
         default: screens
         }
         if set == "fase-3-3" { renderLimitsIsland(to: directory) }
         if set == "fase-4" { renderOrchestraIsland(to: directory) }
         if set == "fase-4" { DemoFixtures.writeStreamRun(to: fixture.store) }
+        if set == "fase-4-1" { DemoFixtures.writeRobustRun(to: fixture.store) }
         let screens = list.filter { screen in filter.map { screen.name.contains($0) } ?? true }
         let crowded = screens.contains(where: \.manyProjects) ? DemoFixtures.make(manyProjects: true) : nil
         defer { if let crowded { try? FileManager.default.removeItem(at: crowded.root) } }
