@@ -19,7 +19,7 @@ struct OrchestrasCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "orchestras",
         abstract: "Inspect past orchestras.",
-        subcommands: [List.self, Show.self]
+        subcommands: [List.self, Show.self, PullRequest.self]
     )
 
     struct List: AsyncParsableCommand {
@@ -100,6 +100,10 @@ struct OrchestrasCommand: AsyncParsableCommand {
                 }
             }
             if let costs = record.costs { OrchestraPrinter.printCosts(costs) }
+            for result in record.tests ?? [] {
+                print("\nTests\(result.wave > 0 ? " after wave \(result.wave)" : "")  \(result.letsThrough ? "✓" : "✗") \(result.description)")
+            }
+            if let pr = record.pullRequest { print("\nPull request \(pr.url)") }
             if !record.approvals.isEmpty {
                 print("\nDecisions")
                 for response in record.approvals {
@@ -109,6 +113,58 @@ struct OrchestrasCommand: AsyncParsableCommand {
             }
             print("\nLogs      \(store.directory(for: record.orchestraId).path)")
             print("Runs      notchestra runs show <run>")
+        }
+    }
+
+    struct PullRequest: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "pr",
+            abstract: "Push the integration branch of a finished orchestra and open its pull request with gh.",
+            discussion: """
+            Needs the GitHub CLI (gh) installed and logged in, and a remote of the project on github.com.
+            The body has the request, the plan, who did each task with which model, the verdicts, the
+            tests and the cost. With --check nothing is pushed: it only says what is missing.
+            """
+        )
+
+        @OptionGroup var options: OrchestrasDirectoryOptions
+        @OptionGroup var agentsOptions: AgentsOptions
+
+        @Argument(help: "Orchestra id, a unique prefix of it, or 'last'.")
+        var orchestraId: String
+
+        @Flag(name: .long, help: "Only check gh and the remote; push nothing.")
+        var check = false
+
+        @Flag(name: .long, help: "Print the pull request body and push nothing.")
+        var printBody = false
+
+        func run() async throws {
+            let store = options.store
+            let record = try OrchestrasCommand.find(orchestraId, in: store)
+            let catalog = (try? agentsOptions.loadCatalog()) ?? AgentCatalog(agents: [])
+            let profiles = (try? ModelProfiles.load()) ?? .standard
+            if printBody {
+                let state = try store.state(id: record.orchestraId)
+                let summary = OrchestraSummary.make(state: state, catalog: catalog, profiles: profiles)
+                print(PullRequestBody.title(request: record.config.request))
+                print("")
+                print(PullRequestBody.make(state: state, summary: summary, catalog: catalog))
+                return
+            }
+            let publisher = PullRequestPublisher()
+            let readiness = await publisher.check(repository: URL(fileURLWithPath: record.config.workingDirectory))
+            if check || !readiness.isReady {
+                print(readiness.description)
+                if !readiness.isReady { throw ExitCode(1) }
+                return
+            }
+            do {
+                let info = try await publisher.open(orchestraId: record.orchestraId, store: store, catalog: catalog, profiles: profiles)
+                print(info.existed ? "Pull request already open, branch pushed again: \(info.url)" : "Pull request opened: \(info.url)")
+            } catch {
+                throw CLIError(String(describing: error))
+            }
         }
     }
 

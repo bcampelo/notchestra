@@ -25,6 +25,12 @@ public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
     public var tasks: [String: TaskSummary]
     public var integrationBranch: String?
     public var baseCommit: String?
+    /// The project's branch when the orchestra started: the pull request's base.
+    public var baseBranch: String?
+    /// Every run of the test gate, oldest first.
+    public var tests: [TestGateResult]?
+    /// Opened with "Abrir PR" (`PullRequestPublisher`); kept when the state updates the record.
+    public var pullRequest: PullRequestInfo?
     public var approvals: [ApprovalResponse]
     public var waves: Int
     /// Calls of the maestro (planning and final reviews), with what they used.
@@ -55,6 +61,8 @@ public struct OrchestraRecord: Codable, Sendable, Equatable, Identifiable {
         score = state.score
         integrationBranch = state.integrationBranch
         baseCommit = state.baseCommit
+        baseBranch = state.baseBranch
+        tests = state.testResults.isEmpty ? nil : state.testResults
         approvals = state.approvals
         waves = state.wave
         outcome = state.outcome

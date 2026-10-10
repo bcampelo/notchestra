@@ -999,3 +999,39 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 14 do prompt 11 (PR, portão de testes e resumo).
+
+---
+
+## 2026-10-10 · Prompt 11, passo 14: portão de testes, PR e resumo (Kiro)
+
+**Feito** (`scripts/test.sh` com 775 testes em 125 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`TestCommandTests`, `TestGateTests`, `TestGateOrchestraTests`, `OrchestraSummaryTests`, `GitHubRemoteTests`, `PullRequestBodyTests`, `PullRequestPublisherTests` com `fake-gh.sh` e um repositório bare local, sem push real): `TestCommand` (detecção e comando por projeto), `TestGate`, fase `testing`, onda de correção dos testes e decisão `testsFailed`, `OrchestraSummary` (com o custo só com o modelo mais caro), `GitHubRemote`, `PullRequestBody`, `PullRequestPublisher`, `AppSettings.autoOpenPullRequest` e `testCommands`.
+- CLI: `orchestrate --no-tests --test-command`, resumo no fim, `orchestras pr <id> [--check|--print-body]`.
+- App: cartão "Resumo da orquestra" com Copiar imagem e Abrir PR, testes no Resultado, decisão dos testes, chave e comando de testes no compositor, Ajustes > Pull request.
+- Snapshots `07` a `10` em `docs/screens/fase-4-2/`, claro e escuro, conferidos com o MASTER (painel, rótulos serigrafados, LED, números em SF Mono, âmbar só no botão principal) e com os painéis do `Palco.dc.html`. Não há canvas próprio do resumo.
+
+**Decisões**
+- A primeira falha dos testes vira uma onda automática; a segunda pede decisão. Ondas de teste não contam no `maxWaves`.
+- Testes rodam antes de cada revisão final (também depois das ondas da revisão), e o resultado vai no prompt do maestro.
+- PR contra o branch em que o projeto estava no início; reaproveita PR aberto do mesmo branch. Só GitHub (github.com).
+- "Só com o mais caro": partes não medidas (Kiro, Codex) entram pela estimativa nos dois lados, e o cartão avisa.
+- Flags do `gh` (`pr create --repo --base --head --title --body-file`, `pr view --json --jq`, `auth status --hostname`, `repo view --json`) conferidas com `--help` nesta máquina.
+- Timeout do teste `CLIDetectorTests` que trava subiu de 3 para 6 s (falhava sob carga).
+
+**Não verificado**
+- Não abri um PR de verdade nem rodei uma orquestra real com testes; o push e o `gh` só foram exercitados com o gh falso. Copiar imagem não foi colado em outro app aqui.
+
+**O que o Breno precisa conferir na tela**
+1. Nova execução > Orquestra numa pasta com testes: "Rodar os testes antes da revisão final" ligado e o campo Comando com o detectado de placeholder ("Detectado em package.json"). Digitar outro comando: fica salvo para a pasta.
+2. Depois das tarefas: o cabeçalho mostra "Testando" e o Resultado mostra o comando e as últimas linhas. Numa pasta sem testes: "Sem testes" e segue.
+3. Com testes quebrados: uma onda "Make the tests pass" roda sozinha; se ainda falhar, o painel "Os testes falham no branch de integração" com o fim da saída e Seguir mesmo assim, Mais uma onda, Cancelar tudo.
+4. No fim, o cartão "Resumo da orquestra": tarefas, tempo, custo real e estimado, problemas pegos, barras "Esta orquestra" e "Só com Opus" com o percentual, testes e agentes.
+5. "Copiar imagem" vira "Copiada"; colar no Messages ou Slack mostra o cartão sem botões, com a marca Notchestra.
+6. Sem gh: "Abrir PR" fica apagado e o texto ao lado diz o que instalar (`brew install gh && gh auth login`); "Conferir de novo" após instalar libera o botão.
+7. Com gh logado e remoto no GitHub: o texto diz o branch, o repositório e a base. Clicar: "Enviando…" e depois "PR #N aberto" com "Ver PR". Conferir no GitHub o corpo (pedido, plano, tabela, vereditos, testes, custo).
+8. Ajustes > Pull request > "Abrir o PR sozinho no fim da orquestra": a próxima orquestra abre o PR sem clique.
+9. Terminal: `notchestra orchestras pr last --print-body` e `--check`.
+
+**Próximo passo**
+- Passo 15 do prompt 11 (distribuição e modo demo).
+

@@ -47,6 +47,13 @@ import Testing
         #expect(config?.maestro == "claude-opus")
         #expect(config?.maxParallel == 3)
         #expect(config?.autoApprove == false)
+        #expect(config?.runTests == true)
+        #expect(config?.testCommand == nil)
+
+        let typed = OrchestraDraft(runTests: false, testCommand: "  make check \n")
+        let custom = typed.makeConfig(composer: composer, project: dirty, maestro: "claude-opus", routingError: nil, orchestraInProgress: false)
+        #expect(custom?.runTests == false)
+        #expect(custom?.testCommand == "make check")
     }
 
     @Test func blockers() {

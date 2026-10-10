@@ -46,6 +46,7 @@ struct NotchestraApp: App {
         Settings {
             SettingsView(
                 shortcuts: appDelegate.shortcuts, claudeLimits: appDelegate.claudeLimits, ignoredPaths: appDelegate.ignoredPaths,
+                pullRequests: appDelegate.pullRequestSettings,
                 onConfigureAgents: { [opener = appDelegate.opener] in opener.openSetup() }
             )
         }

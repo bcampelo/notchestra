@@ -45,6 +45,10 @@ struct ComposerOrchestraSection: View {
 
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
+            testsRow
+
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+
             Toggle(isOn: $model.orchestra.autoApprove) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Aprovar o plano sem perguntar").font(.system(size: 13))
@@ -55,6 +59,50 @@ struct ComposerOrchestraSection: View {
             }
             .toggleStyle(.switch)
         }
+    }
+
+    /// The test gate: on or off, and the command (typed, or the one found in the folder).
+    @ViewBuilder
+    private var testsRow: some View {
+        Toggle(isOn: $model.orchestra.runTests) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Rodar os testes antes da revisão final").font(.system(size: 13))
+                Text("No branch de integração. Se falharem, uma onda de correção tenta resolver; depois você decide.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        if model.orchestra.runTests {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 10) {
+                    Text("Comando").foregroundStyle(Theme.textSecondary)
+                    TextField("Comando de testes", text: $model.orchestra.testCommand, prompt: Text(placeholder))
+                        .textFieldStyle(.roundedBorder)
+                        .font(Theme.monoBody)
+                        .accessibilityLabel("Comando de testes do projeto")
+                        .help("Vazio usa o comando detectado. O que você digitar fica salvo para esta pasta e roda com /bin/sh -c.")
+                }
+                Text(testsNote)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var placeholder: String {
+        model.detectedTestCommand?.display ?? "sem testes detectados"
+    }
+
+    private var testsNote: String {
+        if model.orchestra.configuredTestCommand != nil { return "Comando digitado, salvo para esta pasta." }
+        guard model.hasDetectedTests else { return "Procurando os testes do projeto…" }
+        if let detected = model.detectedTestCommand {
+            return "Detectado em \(detected.detectedFrom ?? "o projeto"). Digite outro para trocar."
+        }
+        return "Sem testes detectados: a orquestra mostra “sem testes” e segue."
     }
 
     private func stepperRow(

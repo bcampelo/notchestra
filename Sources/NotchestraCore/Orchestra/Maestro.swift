@@ -76,11 +76,11 @@ public struct Maestro: Sendable {
     /// integration worktree, so the maestro can build and run the tests.
     public func review(
         request: String, directory: URL, baseCommit: String, tasks: [ScoreTask], skipped: [String],
-        diff: String, wave: Int, onOutput: (@Sendable (AgentOutputLine) -> Void)? = nil
+        diff: String, wave: Int, tests: TestGateResult? = nil, onOutput: (@Sendable (AgentOutputLine) -> Void)? = nil
     ) async throws -> (outcome: ReviewOutcome, attempts: [Attempt]) {
         let prompt = MaestroPrompts.finalReview(
             request: request, workingDirectory: directory.path, baseCommit: baseCommit, tasks: tasks,
-            skipped: skipped, diff: diff, wave: wave
+            skipped: skipped, diff: diff, wave: wave, tests: tests
         )
         let (answer, attempts) = try await ask(
             prompt: prompt, directory: directory, label: "Maestro '\(agent.id)'", what: "a valid verdict",

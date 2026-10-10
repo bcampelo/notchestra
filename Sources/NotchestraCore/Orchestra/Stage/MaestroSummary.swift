@@ -11,6 +11,8 @@ public struct MaestroSummary: Sendable, Equatable {
         case waitingForYou
         case paused
         case finalReview
+        /// The tests run on the integration branch.
+        case testing
         case finished(OrchestraOutcome)
     }
 
@@ -48,6 +50,7 @@ public struct MaestroSummary: Sendable, Equatable {
         switch state.phase {
         case .idle, .planning: mood = .planning
         case .awaitingApproval: mood = .waitingForYou
+        case .testing: mood = state.pendingApprovals.isEmpty ? .testing : .waitingForYou
         case .reviewing: mood = state.pendingApprovals.isEmpty ? .finalReview : .waitingForYou
         case .finished(let outcome): mood = .finished(outcome)
         case .running:
@@ -66,6 +69,9 @@ public struct MaestroSummary: Sendable, Equatable {
         switch state.phase {
         case .idle, .planning:
             return state.maestroLines.last ?? "Lendo o projeto e dividindo o pedido em tarefas."
+        case .testing:
+            if !state.pendingApprovals.isEmpty { return "Os testes falharam. Decida se segue, corrige ou cancela." }
+            return state.testLines.last ?? "Rodando \(state.testCommand?.display ?? "os testes") no branch de integração."
         case .reviewing:
             return state.maestroLines.last ?? "Conferindo o resultado inteiro contra o pedido."
         case .awaitingApproval:

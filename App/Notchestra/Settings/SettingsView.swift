@@ -8,6 +8,8 @@ struct SettingsView: View {
     var claudeLimits: ClaudeLimitsModel?
     /// Nil in the older snapshots, which do not show the protection section.
     var ignoredPaths: IgnoredPathsModel?
+    /// Nil in the older snapshots, which do not show the pull request section.
+    var pullRequests: PullRequestSettingsModel?
     /// "Configurar agentes de novo": opens the first use assistant. Nil hides the button (snapshots).
     var onConfigureAgents: (() -> Void)?
     /// Off for snapshots, where the window is not a real scene.
@@ -43,6 +45,10 @@ struct SettingsView: View {
 
             if let ignoredPaths {
                 IgnoredPathsSection(model: ignoredPaths)
+            }
+
+            if let pullRequests {
+                PullRequestSettingsSection(model: pullRequests)
             }
 
             Section {

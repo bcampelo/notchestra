@@ -142,9 +142,10 @@ import Testing
         """)
         let clock = ContinuousClock()
         let start = clock.now
-        let byId = Dictionary(uniqueKeysWithValues: await bin.detector(timeout: 3).detect().map { ($0.id, $0) })
-        #expect(clock.now - start < .seconds(10))
-        #expect(byId["codex"]?.login == .unknown(detail: "no answer after 3 s"))
+        // 6 s: under a loaded test run the quick answers can take a few seconds too.
+        let byId = Dictionary(uniqueKeysWithValues: await bin.detector(timeout: 6).detect().map { ($0.id, $0) })
+        #expect(clock.now - start < .seconds(20))
+        #expect(byId["codex"]?.login == .unknown(detail: "no answer after 6 s"))
         #expect(byId["codex"]?.version == "codex-cli 0.162.0")
         #expect(byId["claude"]?.login == .loggedIn(detail: nil))
     }

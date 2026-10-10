@@ -55,7 +55,7 @@ public enum MascotPose: String, Sendable, CaseIterable {
             return .asking
         case .idle, .planning:
             return .conducting
-        case .reviewing:
+        case .testing, .reviewing:
             return state.pendingApprovals.isEmpty ? .listening : .asking
         case .running:
             if !state.pendingApprovals.isEmpty { return .asking }

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// First use assistant (window "Configurar agentes").
     let setup: SetupWizardModel
     let ignoredPaths = IgnoredPathsModel()
+    let pullRequestSettings = PullRequestSettingsModel()
     /// Limits of each agent: sidebar, composer and the idle island.
     let usage: UsageModel
     /// Orchestras: sidebar "Orquestras", the composer and the island.

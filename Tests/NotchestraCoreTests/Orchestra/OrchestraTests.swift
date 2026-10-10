@@ -43,13 +43,13 @@ final class OrchestraFixture: @unchecked Sendable {
 
     func orchestra(
         _ catalog: AgentCatalog, policy: RoutingPolicy? = nil, autoApprove: Bool = true, maxParallel: Int? = nil, maxRounds: Int = 2,
-        finalReview: Bool = false, maxWaves: Int = 2
+        finalReview: Bool = false, maxWaves: Int = 2, runTests: Bool = true, testCommand: String? = nil
     ) -> Orchestra {
         Orchestra(
             orchestraId: "o1",
             config: OrchestraConfig(request: "Make three files", workingDirectory: repo.url.path, maxParallel: maxParallel,
                                     maxRounds: maxRounds, autoApprove: autoApprove, finalReview: finalReview,
-                                    maxWaves: maxWaves),
+                                    maxWaves: maxWaves, runTests: runTests, testCommand: testCommand),
             catalog: catalog, policy: policy ?? self.policy(), runner: TestSupport.runner(), store: store,
             approvals: approvals, control: control, worktreeRoot: worktrees.appendingPathComponent("o1"),
             orchestraStore: orchestras
@@ -102,7 +102,7 @@ extension OrchestraEvent {
         case .approvalRequested(let r): "ask \(r.kind.rawValue)"
         case .approvalResolved(let r): "answer \(r.optionId)"
         case .planApproved(let score): "approved \(score.tasks.map(\.id).joined(separator: ","))"
-        case .integrationReady(let branch, _): "integration \(branch)"
+        case .integrationReady(let branch, _, _): "integration \(branch)"
         case .taskRerouted(let id, let executor, _, _): "reroute \(id) \(executor)"
         case .taskStarted(let id, _, let executor, _, let attempt, let purpose): "start \(id) \(executor) #\(attempt)\(purpose == .resolveConflict ? " fix" : "")"
         case .taskFinished(let id, _, let outcome, _): "end \(id) \(outcome?.rawValue ?? "error")"
@@ -112,6 +112,9 @@ extension OrchestraEvent {
         case .taskSkipped(let id, let dep): "skipped \(id)\(dep.map { " (\($0))" } ?? "")"
         case .taskTakenOver(let id, let agent, _): "taken \(id) \(agent)"
         case .taskHandedBack(let id, let choice): "back \(id) \(choice.rawValue)"
+        case .testsStarted(let command, let wave): "tests \(wave)" + (command == nil ? " none" : "")
+        case .testOutput: nil
+        case .testsFinished(let result): "tests \(result.status.rawValue)"
         case .finalReviewStarted(_, let wave): "review \(wave)"
         case .finalVerdict(let wave, let verdict, _): "verdict \(wave) \(verdict.map { $0.approved ? "approved" : "rejected" } ?? "none")"
         case .waveStarted(let wave, let tasks): "wave \(wave) \(tasks.map(\.id).joined(separator: ","))"
@@ -238,7 +241,7 @@ extension Array where Element == OrchestraEvent {
                 // Answer only after the independent task merged: it did not wait for the decision.
                 _ = await events.waitFor { $0 == .taskMerged(taskId: "t2", commit: nil) || $0.skeleton == "merged t2" }
                 return "retry"
-            case .finalReviewRejected: return nil
+            case .finalReviewRejected, .testsFailed: return nil
             }
         }
         let s = events.skeleton

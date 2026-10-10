@@ -49,6 +49,15 @@ struct OrchestrateCommand: AsyncParsableCommand {
     @Option(name: .long, help: "Correction waves after a rejected final review (default 2).")
     var maxWaves: Int = OrchestraConfig.defaultMaxWaves
 
+    @Flag(name: .long, help: "Do not run the project's tests before the final review.")
+    var noTests = false
+
+    @Option(name: .long, help: ArgumentHelp(
+        "Test command for the test gate (run with /bin/sh -c).",
+        discussion: "Defaults to the one saved for the project in the app, or detected (swift test, npm test, pytest, cargo test, go test ./..., make test)."
+    ))
+    var testCommand: String?
+
     @Flag(name: .shortAndLong, help: "Show agent output live.")
     var verbose = false
 
@@ -71,7 +80,8 @@ struct OrchestrateCommand: AsyncParsableCommand {
         let config = OrchestraConfig(
             request: task, workingDirectory: NotchestraPaths.resolve(dir).path, maxParallel: parallel,
             maxRounds: maxRounds, autoApprove: autoApprove, maestro: maestro, finalReview: !noFinalReview,
-            maxWaves: maxWaves
+            maxWaves: maxWaves, runTests: !noTests,
+            testCommand: testCommand ?? AppSettings.load().testCommand(for: NotchestraPaths.resolve(dir).path)
         )
         let approvals = ApprovalCenter()
         let orchestra = Orchestra(
@@ -114,7 +124,11 @@ struct OrchestrateCommand: AsyncParsableCommand {
         if let costs = (try? orchestrasOptions.store.record(id: orchestra.orchestraId))?.costs {
             OrchestraPrinter.printCosts(costs)
         }
+        if let state = try? orchestrasOptions.store.state(id: orchestra.orchestraId), state.isFinished {
+            OrchestraPrinter.printSummary(OrchestraSummary.make(state: state, catalog: catalog, profiles: profiles))
+        }
         print("Details: notchestra orchestras show \(orchestra.orchestraId)")
+        print("Pull request: notchestra orchestras pr \(orchestra.orchestraId)")
         guard outcome == .completed || outcome == .approved else { throw ExitCode(1) }
     }
 

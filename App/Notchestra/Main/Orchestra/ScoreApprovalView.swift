@@ -454,6 +454,8 @@ private struct FlowToggles: View {
 /// amber panel with the detail and one button per choice, the main one in amber.
 struct OrchestraDecisionsPanel: View {
     let requests: [ApprovalRequest]
+    /// The last test gate, for "Os testes falham" (its line in Portuguese and the end of the output).
+    var testResult: TestGateResult? = nil
     let onRespond: (ApprovalRequest, String) -> Void
 
     var body: some View {
@@ -462,12 +464,15 @@ struct OrchestraDecisionsPanel: View {
             DetailPanel(title: title(request), tint: Theme.accent, accessory: {
                 StatePill(text: "Precisa de você", color: Theme.accentText, background: Theme.accent.opacity(0.14), dot: false)
             }) {
-                Text(request.detail)
+                Text(request.kind == .testsFailed ? (testResult?.text ?? request.detail) : request.detail)
                     .font(Theme.bodyFont)
                     .lineSpacing(Theme.bodyLineSpacing)
                     .foregroundStyle(Theme.textPrimary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                if request.kind == .testsFailed, let tail = testResult?.outputTail.suffix(8), !tail.isEmpty {
+                    TestOutputTail(lines: Array(tail))
+                }
                 HStack(spacing: 8) {
                     Spacer()
                     ForEach(request.options) { option in
@@ -500,6 +505,7 @@ struct OrchestraDecisionsPanel: View {
         switch request.kind {
         case .taskFailed: "\((request.context["taskId"] ?? "Tarefa").uppercased()) falhou e precisa de decisão"
         case .finalReviewRejected: "A revisão final não aprovou"
+        case .testsFailed: "Os testes falham no branch de integração"
         case .planApproval: "Plano pronto"
         }
     }
@@ -511,8 +517,33 @@ struct OrchestraDecisionsPanel: View {
         case OrchestraApprovals.TaskOption.takeOver: "Assumir"
         case OrchestraApprovals.FinalOption.accept: "Manter o resultado"
         case OrchestraApprovals.FinalOption.anotherWave: "Mais uma onda"
+        case OrchestraApprovals.TestsOption.proceed: "Seguir mesmo assim"
         default: "Cancelar tudo"
         }
+    }
+}
+
+/// The last lines of the tests, in the always dark terminal of the MASTER.
+struct TestOutputTail: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line.isEmpty ? " " : line)
+                    .font(Theme.logFont)
+                    .foregroundStyle(Theme.logText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.terminal, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.terminalBorder, lineWidth: 1))
+        .textSelection(.enabled)
+        .accessibilityLabel("Fim da saída dos testes")
     }
 }
 

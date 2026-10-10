@@ -25,8 +25,8 @@ struct OrchestraPrinter {
             write("  → \(response.optionId) (\(response.channel))")
         case .planApproved:
             write("\n── Running")
-        case .integrationReady(let branch, let base):
-            write("  integration branch \(branch) from \(base.prefix(8))")
+        case .integrationReady(let branch, let base, let baseBranch):
+            write("  integration branch \(branch) from \(base.prefix(8))" + (baseBranch.map { " (\($0))" } ?? ""))
         case .taskRerouted(let id, let executor, let reviewer, _):
             write("  \(id) now: \(executor) → \(reviewer)")
         case .taskStarted(let id, let runId, let executor, let reviewer, let attempt, let purpose):
@@ -55,6 +55,15 @@ struct OrchestraPrinter {
             write("  \(id) taken over: \(agent) in \(directory)")
         case .taskHandedBack(let id, let choice):
             write("  \(id) handed back: \(choice.rawValue)")
+        case .testsStarted(let command, let wave):
+            write("\n── Tests" + (wave > 0 ? " after wave \(wave)" : "") + (command.map { " · \($0.display)" } ?? ""))
+        case .testOutput(let line, let stream):
+            if verbose { write("    tests \(stream == .stderr ? "!" : "│") \(line)") }
+        case .testsFinished(let result):
+            write("  \(result.letsThrough ? "✓" : "✗") \(result.description)")
+            if !result.letsThrough, !verbose {
+                for line in result.outputTail.suffix(8) { write("    │ \(line)") }
+            }
         case .finalReviewStarted(let agent, let wave):
             write("\n── Final review" + (wave > 0 ? " after wave \(wave)" : "") + " · \(agent)")
         case .finalVerdict(_, let verdict, let detail):
@@ -74,6 +83,21 @@ struct OrchestraPrinter {
         case .finished(let outcome, let detail):
             write("\n\(outcome == .approved || outcome == .completed ? "✓" : outcome == .cancelled ? "■" : "✗") Result: \(outcome.rawValue)")
             if let detail { write(detail) }
+        }
+    }
+
+    /// The summary at the end: tasks, time, cost, problems caught, tests and the priciest model.
+    static func printSummary(_ summary: OrchestraSummary) {
+        Swift.print("\nSummary")
+        Swift.print("  \(summary.merged)/\(summary.total) tasks merged" + (summary.skipped > 0 ? ", \(summary.skipped) skipped" : "")
+                    + " in \(PullRequestBody.duration(summary.durationSeconds))")
+        Swift.print("  cost \(CostFormat.estimate(summary.estimatedUSD)) estimated → \(CostFormat.real(summary.real)) real")
+        if summary.caughtTotal > 0 {
+            Swift.print("  \(summary.caughtTotal) problem(s) caught by the reviewers")
+        }
+        if let tests = summary.tests { Swift.print("  tests: \(tests.description)") }
+        if let priciest = summary.priciest, priciest.isMeaningful {
+            Swift.print("  only with \(priciest.label): \(CostFormat.estimate(priciest.priciestUSD)) (this one cost \(Int((priciest.saving * 100).rounded()))% less)")
         }
     }
 

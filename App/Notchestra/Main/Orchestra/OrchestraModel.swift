@@ -39,6 +39,17 @@ final class OrchestraModel {
     var showsPit = true
     /// Palco or Partitura picked in the header of each orchestra.
     private var viewChoices: [String: OrchestraViewChoice] = [:]
+    /// "Abrir PR" of each finished orchestra: what is missing, sending, opened or the error.
+    private(set) var pullRequests: [String: PullRequestStatus] = [:]
+
+    enum PullRequestStatus: Equatable {
+        case checking
+        case ready(PullRequestPublisher.Readiness)
+        case unavailable(PullRequestPublisher.Readiness)
+        case publishing
+        case opened(PullRequestInfo)
+        case failed(String)
+    }
 
     var selectedId: String? {
         didSet {
@@ -47,6 +58,10 @@ final class OrchestraModel {
         }
     }
 
+    /// Opens pull requests (a fake gh in the debug checks).
+    @ObservationIgnored var publisher = PullRequestPublisher()
+    /// Reads the auto-open setting (replaced by the demo).
+    @ObservationIgnored var settingsLoader: () -> AppSettings = { AppSettings.load() }
     @ObservationIgnored let store: OrchestraStore
     @ObservationIgnored let runStore: RunStore
     @ObservationIgnored private var approvals = ApprovalCenter()
@@ -199,6 +214,7 @@ final class OrchestraModel {
             self?.isCancelling = false
             self?.changesPoller?.cancel()
             await self?.refresh()
+            self?.autoOpenPullRequest(id, catalog: catalog, profiles: profiles)
         }
         selectedId = id
         pollChanges()
@@ -345,6 +361,82 @@ final class OrchestraModel {
         }
     }
 
+    // MARK: Pull request
+
+    /// The orchestra ended with work on its integration branch: a pull request makes sense.
+    func offersPullRequest(_ state: OrchestraState) -> Bool {
+        guard state.isFinished, state.integrationBranch != nil else { return false }
+        switch state.outcome {
+        case .approved?, .completed?, .partial?, .notApproved?: break
+        default: return false
+        }
+        return state.orderedTasks.contains { state.progress(of: $0.id).status == .merged }
+    }
+
+    /// What the "Abrir PR" button shows: the saved pull request, the last check, or nothing yet.
+    func pullRequestStatus(of id: String) -> PullRequestStatus? {
+        if let status = pullRequests[id] { return status }
+        return records.first { $0.orchestraId == id }?.pullRequest.map { .opened($0) }
+    }
+
+    /// Checks gh and the remote once per orchestra (again with `force`, "Conferir de novo").
+    func checkPullRequest(_ id: String, force: Bool = false) {
+        guard readsDisk, let state = state(of: id), offersPullRequest(state) else { return }
+        if !force, pullRequestStatus(of: id) != nil { return }
+        pullRequests[id] = .checking
+        let publisher = publisher
+        let directory = URL(fileURLWithPath: state.directory)
+        Task {
+            let readiness = await publisher.check(repository: directory)
+            guard self.pullRequests[id] == .checking else { return }
+            self.pullRequests[id] = readiness.isReady ? .ready(readiness) : .unavailable(readiness)
+        }
+    }
+
+    /// "Abrir PR": pushes the integration branch and opens the pull request. Nothing is sent before.
+    func openPullRequest(_ id: String, catalog: AgentCatalog?) {
+        guard readsDisk, pullRequests[id] != .publishing else { return }
+        let profiles = (try? profilesLoader()) ?? .standard
+        publish(id, catalog: catalog ?? AgentCatalog(agents: []), profiles: profiles)
+    }
+
+    private func publish(_ id: String, catalog: AgentCatalog, profiles: ModelProfiles) {
+        pullRequests[id] = .publishing
+        let publisher = publisher
+        let store = store
+        Task {
+            do {
+                let info = try await publisher.open(orchestraId: id, store: store, catalog: catalog, profiles: profiles)
+                self.pullRequests[id] = .opened(info)
+                await self.refresh()
+            } catch let error as PullRequestPublisher.PublishError {
+                if case .notReady(let readiness) = error {
+                    self.pullRequests[id] = .unavailable(readiness)
+                } else {
+                    self.pullRequests[id] = .failed(error.description)
+                }
+            } catch {
+                self.pullRequests[id] = .failed(String(describing: error))
+            }
+        }
+    }
+
+    /// "Abrir o PR sozinho" in Ajustes: right after the live orchestra ends, when gh is ready.
+    private func autoOpenPullRequest(_ id: String, catalog: AgentCatalog, profiles: ModelProfiles) {
+        guard readsDisk, settingsLoader().autoOpenPullRequest, liveId == id, offersPullRequest(liveState) else { return }
+        let publisher = publisher
+        let directory = URL(fileURLWithPath: liveState.directory)
+        pullRequests[id] = .checking
+        Task {
+            let readiness = await publisher.check(repository: directory)
+            if readiness.isReady {
+                self.publish(id, catalog: catalog, profiles: profiles)
+            } else {
+                self.pullRequests[id] = .unavailable(readiness)
+            }
+        }
+    }
+
     // MARK: Disk
 
     func refresh() async {
@@ -376,9 +468,10 @@ final class OrchestraModel {
     /// Fixed orchestras for snapshots (nothing is read or run). `live` is shown as this app's.
     func setDemo(
         records: [OrchestraRecord], states: [String: OrchestraState], live: String?, router: Router? = nil,
-        stage: OrchestraStage = OrchestraStage()
+        stage: OrchestraStage = OrchestraStage(), pullRequests: [String: PullRequestStatus] = [:]
     ) {
         readsDisk = false
+        self.pullRequests = pullRequests
         stageStorage = stage
         self.stage = stage
         self.router = router

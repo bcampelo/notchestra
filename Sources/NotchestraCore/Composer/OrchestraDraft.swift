@@ -28,11 +28,26 @@ public struct OrchestraDraft: Sendable, Equatable {
     public var maxParallel: Int
     public var maxRounds: Int
     public var autoApprove: Bool
+    /// Runs the project's tests before the final review (the test gate).
+    public var runTests: Bool
+    /// The test command typed for the project; empty uses the detected one.
+    public var testCommand: String
 
-    public init(maxParallel: Int = 3, maxRounds: Int = OrchestraConfig.defaultMaxRounds, autoApprove: Bool = false) {
+    public init(
+        maxParallel: Int = 3, maxRounds: Int = OrchestraConfig.defaultMaxRounds, autoApprove: Bool = false,
+        runTests: Bool = true, testCommand: String = ""
+    ) {
         self.maxParallel = min(max(maxParallel, Self.parallelRange.lowerBound), Self.parallelRange.upperBound)
         self.maxRounds = min(max(maxRounds, Self.roundsRange.lowerBound), Self.roundsRange.upperBound)
         self.autoApprove = autoApprove
+        self.runTests = runTests
+        self.testCommand = testCommand
+    }
+
+    /// The typed test command, nil when empty.
+    public var configuredTestCommand: String? {
+        let line = testCommand.trimmingCharacters(in: .whitespacesAndNewlines)
+        return line.isEmpty ? nil : line
     }
 
     /// Empty when the orchestra can start. `maestro` is the agent the router picks (nil: none).
@@ -80,7 +95,7 @@ public struct OrchestraDraft: Sendable, Equatable {
         return OrchestraConfig(
             request: composer.task.trimmingCharacters(in: .whitespacesAndNewlines),
             workingDirectory: composer.resolvedDirectory, maxParallel: maxParallel, maxRounds: maxRounds,
-            autoApprove: autoApprove, maestro: maestro
+            autoApprove: autoApprove, maestro: maestro, runTests: runTests, testCommand: configuredTestCommand
         )
     }
 }

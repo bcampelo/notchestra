@@ -89,6 +89,7 @@ struct MaestroStripView: View {
         case .waitingForYou: "Espera você"
         case .paused: "Pausada"
         case .finalReview: "Revisão final"
+        case .testing: "Testando"
         case .finished(let outcome): outcome.title
         }
     }

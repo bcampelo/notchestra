@@ -85,6 +85,7 @@ struct IslandOrchestraView: View {
         case .planApproval: "confira antes de começar"
         case .taskFailed: state.orderedTasks.first { $0.id == request?.context["taskId"] }?.title
         case .finalReviewRejected: "revisão final"
+        case .testsFailed: "testes"
         case nil: nil
         }
         return [folder.isEmpty ? nil : folder, what].compactMap { $0 }.joined(separator: " · ")

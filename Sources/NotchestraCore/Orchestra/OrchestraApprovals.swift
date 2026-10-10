@@ -25,6 +25,14 @@ public enum OrchestraApprovals {
         public static let cancel = "cancel"
     }
 
+    public enum TestsOption {
+        /// Go on with the tests failing (to the final review, or to the end).
+        public static let proceed = "proceed"
+        /// One more correction wave for the tests.
+        public static let anotherWave = "wave"
+        public static let cancel = "cancel"
+    }
+
     public static func plan(orchestraId: String, score: Score) -> ApprovalRequest {
         let count = score.tasks.count
         return ApprovalRequest(
@@ -59,6 +67,17 @@ public enum OrchestraApprovals {
         options.append(.init(id: FinalOption.cancel, label: "Cancel", role: .destructive))
         return ApprovalRequest(
             kind: .finalReviewRejected, title: "Final review did not approve", detail: summary,
+            options: options, context: ["orchestraId": orchestraId]
+        )
+    }
+
+    public static func testsFailed(orchestraId: String, result: TestGateResult, canAddWave: Bool) -> ApprovalRequest {
+        var options: [ApprovalRequest.Option] = [.init(id: TestsOption.proceed, label: "Go on anyway", role: .primary)]
+        if canAddWave { options.append(.init(id: TestsOption.anotherWave, label: "One more wave")) }
+        options.append(.init(id: TestsOption.cancel, label: "Cancel", role: .destructive))
+        return ApprovalRequest(
+            kind: .testsFailed, title: "Tests fail on the integration branch",
+            detail: result.description + (result.lastLine.map { " \($0)" } ?? ""),
             options: options, context: ["orchestraId": orchestraId]
         )
     }

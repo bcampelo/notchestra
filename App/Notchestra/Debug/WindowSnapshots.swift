@@ -659,7 +659,33 @@ enum WindowSnapshots {
             Screen(name: "03-musicos", size: MusicianGallery.size, playsLive: false, content: { _ in
                 AnyView(MusicianGallery().frame(width: MusicianGallery.size.width, height: MusicianGallery.size.height))
             }) { _ in },
-        ] + setupScreens
+        ] + setupScreens + publishScreens
+    }
+
+    /// Fase 4.2, step 14: the summary card at the end with "Copiar imagem" and "Abrir PR" (ready,
+    /// gh missing, opened), and the tests that still fail after their correction wave.
+    static var publishScreens: [Screen] {
+        let size = CGSize(width: 1680, height: 1720)
+        let branch = "notchestra/orq-\(DemoOrchestra.summaryId)"
+        let cases: [(String, OrchestraModel.PullRequestStatus)] = [
+            ("07-resumo-pr-pronto", .ready(.ready(remoteName: "origin", remote: GitHubRemote(owner: "breno", repository: "loja-online")))),
+            ("08-resumo-pr-sem-gh", .unavailable(.ghMissing)),
+            ("09-resumo-pr-aberto", .opened(PullRequestInfo(
+                url: "https://github.com/breno/loja-online/pull/42", branch: branch, base: "main"
+            ))),
+        ]
+        return cases.map { name, status in
+            Screen(name: name, size: size, playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .summary(status))
+                model.showOrchestra(DemoOrchestra.summaryId)
+            }
+        } + [
+            Screen(name: "10-testes-falharam-decisao", size: CGSize(width: 1680, height: 1300), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .testsFailed)
+                model.showOrchestra(DemoOrchestra.testsId)
+                model.orchestras.pickView(.score, of: DemoOrchestra.testsId)
+            },
+        ]
     }
 
     /// Fase 4.2, step 13: the three screens of the first use assistant.

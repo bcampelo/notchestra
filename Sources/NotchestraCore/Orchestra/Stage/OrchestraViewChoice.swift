@@ -36,7 +36,7 @@ public struct OrchestraViewChoice: Sendable, Equatable {
 
     static func moment(of state: OrchestraState) -> Moment {
         switch state.phase {
-        case .idle, .planning, .running, .reviewing: .execution
+        case .idle, .planning, .running, .testing, .reviewing: .execution
         case .awaitingApproval: .approval
         case .finished: .end
         }

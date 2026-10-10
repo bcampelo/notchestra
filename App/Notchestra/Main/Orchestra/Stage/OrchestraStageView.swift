@@ -35,7 +35,10 @@ struct OrchestraStageView: View {
                 )
                 if isLive {
                     // Task decisions are on their tiles; the final review's stays here.
-                    OrchestraDecisionsPanel(requests: state.pendingApprovals.filter { $0.kind == .finalReviewRejected }, onRespond: onRespond)
+                    OrchestraDecisionsPanel(
+                        requests: state.pendingApprovals.filter { $0.kind == .finalReviewRejected || $0.kind == .testsFailed },
+                        testResult: state.lastTestResult, onRespond: onRespond
+                    )
                 }
                 grid(layout, now: context.date)
                 doneStrip(layout)

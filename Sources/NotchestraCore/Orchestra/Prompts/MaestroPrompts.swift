@@ -109,7 +109,7 @@ extension MaestroPrompts {
     /// Asks the maestro to check the whole result against the request.
     public static func finalReview(
         request: String, workingDirectory: String, baseCommit: String, tasks: [ScoreTask],
-        skipped: [String], diff: String, wave: Int
+        skipped: [String], diff: String, wave: Int, tests: TestGateResult? = nil
     ) -> String {
         var lines = [
             "You are the maestro of a team of AI coding agents. They finished the request below, split into tasks,",
@@ -126,6 +126,12 @@ extension MaestroPrompts {
         }
         if wave > 0 {
             lines += ["This is the review after correction wave \(wave)."]
+        }
+        if let tests {
+            lines += ["", "Test gate on this branch: \(tests.description)"]
+            if tests.status == .failed || tests.status == .couldNotRun, !tests.outputTail.isEmpty {
+                lines += ["End of the test output:", "```"] + tests.outputTail.suffix(20) + ["```"]
+            }
         }
         let shown = diff.count > maxDiffCharacters ? String(diff.prefix(maxDiffCharacters)) : diff
         lines += [

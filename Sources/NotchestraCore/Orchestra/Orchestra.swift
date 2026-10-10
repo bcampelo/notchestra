@@ -172,26 +172,43 @@ public struct Orchestra: Sendable {
         emit(.planApproved(approved))
 
         // 3. Run.
+        let baseBranch = try? await Git(runner: runner, directory: directory).run(["branch", "--show-current"])
         let base = try await manager.prepare()
         prepared = true
-        emit(.integrationReady(branch: manager.integrationBranch, baseCommit: base))
+        emit(.integrationReady(
+            branch: manager.integrationBranch, baseCommit: base, baseBranch: baseBranch.flatMap { $0.isEmpty ? nil : $0 }
+        ))
         var result = try await schedule(approved, manager: manager, router: router, emit: emit)
         if result.cancelled {
             return (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
         }
-        guard config.finalReview, !result.merged.isEmpty else {
+        guard !result.merged.isEmpty else {
             return Self.ending(result, branch: manager.integrationBranch)
         }
 
-        // 4. Final review, and correction waves while it rejects.
+        // 4. Test gate, then the final review, and correction waves while it rejects.
         var tasks = approved.tasks
         var wave = 0
+        var gates = 0
+        // Waves asked by the final review (`maxWaves`); test waves do not count.
+        var reviewWaves = 0
         while true {
             try Task.checkCancellation()
+            let tests: TestGateResult
+            switch try await testGate(
+                wave: &wave, gates: &gates, result: &result, tasks: &tasks, manager: manager, router: router,
+                recorder: recorder, emit: emit
+            ) {
+            case .proceed(let gate): tests = gate
+            case .end(let ending): return ending
+            }
+            guard config.finalReview else {
+                return Self.ending(result, branch: manager.integrationBranch)
+            }
             emit(.finalReviewStarted(agentId: maestro.id, wave: wave))
             let review = try await Maestro(agent: maestro, runner: runner, ignoredPaths: ignoredPaths).review(
                 request: config.request, directory: manager.integrationDirectory, baseCommit: base, tasks: tasks,
-                skipped: result.skipped, diff: try await manager.integrationDiff(), wave: wave
+                skipped: result.skipped, diff: try await manager.integrationDiff(), wave: wave, tests: tests
             ) { line in emit(.maestroOutput(line: line.text, stream: line.stream)) }
             recorder?.writeMaestro(review.attempts, prefix: "review-\(wave)")
             emitUsage(of: review.attempts, maestro: maestro, round: wave + 1, emit: emit)
@@ -208,9 +225,10 @@ public struct Orchestra: Sendable {
             if verdict.approved {
                 return (.approved, Self.ending(result, branch: manager.integrationBranch).1.map { "Final review approved: \(verdict.summary) \($0)" })
             }
-            guard wave < config.maxWaves else {
+            guard reviewWaves < config.maxWaves else {
                 return try await decideFinal(summary: verdict.summary, result: result, manager: manager, emit: emit)
             }
+            reviewWaves += 1
             wave += 1
             let fixes = router.route(Score(request: config.request, summary: verdict.summary, tasks: CorrectionWave.tasks(from: verdict, wave: wave)))
             emit(.waveStarted(wave: wave, tasks: fixes.tasks))
@@ -221,6 +239,77 @@ public struct Orchestra: Sendable {
             result.runs.merge(waveResult.runs) { $0 + $1 }
             if waveResult.cancelled {
                 return (.cancelled, "Orchestra was cancelled. Branches were kept for inspection.")
+            }
+        }
+    }
+
+    enum GateOutcome {
+        /// Go on (to the final review or to the end) with this result.
+        case proceed(TestGateResult)
+        /// Cancelled while the tests failed, or during their correction wave.
+        case end((OrchestraOutcome, String?))
+    }
+
+    /// Runs the tests on the integration branch. When they fail, one correction wave fixes them and
+    /// they run again; when they still fail (or could not run), the user decides: go on, one more
+    /// wave, or cancel. With `autoApprove`, go on.
+    private func testGate(
+        wave: inout Int, gates: inout Int, result: inout OrchestraScheduler.Result, tasks: inout [ScoreTask],
+        manager: WorktreeManager, router: Router, recorder: OrchestraRecorder?,
+        emit: @escaping @Sendable (OrchestraEvent) -> Void
+    ) async throws -> GateOutcome {
+        guard config.runTests else {
+            let skipped = TestGateResult(status: .skipped, wave: wave)
+            emit(.testsFinished(skipped))
+            return .proceed(skipped)
+        }
+        let directory = manager.integrationDirectory
+        let path = await runner.searchPath()
+        let command = TestCommand.resolve(configured: config.testCommand, in: directory) {
+            AgentRunner.locate($0, searchPath: path) != nil
+        }
+        var automaticWave = true
+        while true {
+            try Task.checkCancellation()
+            gates += 1
+            emit(.testsStarted(command: command, wave: wave))
+            let run = try await TestGate(runner: runner).run(command, in: directory, wave: wave) { line in
+                emit(.testOutput(line: line.text, stream: line.stream))
+            }
+            recorder?.writeTests(run.output, file: "tests-\(gates).log")
+            emit(.testsFinished(run.result))
+            if run.result.letsThrough { return .proceed(run.result) }
+
+            var fix = run.result.status == .failed && automaticWave
+            if !fix {
+                let request = OrchestraApprovals.testsFailed(
+                    orchestraId: orchestraId, result: run.result, canAddWave: run.result.status == .failed
+                )
+                emit(.approvalRequested(request))
+                let response = config.autoApprove
+                    ? ApprovalResponse(requestId: request.id, optionId: OrchestraApprovals.TestsOption.proceed, channel: "auto")
+                    : try await approvals.ask(request)
+                emit(.approvalResolved(response))
+                switch response.optionId {
+                case OrchestraApprovals.TestsOption.proceed: return .proceed(run.result)
+                case OrchestraApprovals.TestsOption.anotherWave: fix = true
+                default: return .end((.cancelled, "Cancelled after the tests failed. Branches were kept for inspection."))
+                }
+            }
+            automaticWave = false
+            wave += 1
+            let fixes = router.route(Score(
+                request: config.request, summary: run.result.description,
+                tasks: [CorrectionWave.testTask(from: run.result, wave: wave)]
+            ))
+            emit(.waveStarted(wave: wave, tasks: fixes.tasks))
+            tasks += fixes.tasks
+            let waveResult = try await schedule(fixes, manager: manager, router: router, emit: emit)
+            result.merged += waveResult.merged
+            result.skipped += waveResult.skipped
+            result.runs.merge(waveResult.runs) { $0 + $1 }
+            if waveResult.cancelled {
+                return .end((.cancelled, "Orchestra was cancelled. Branches were kept for inspection."))
             }
         }
     }

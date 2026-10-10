@@ -39,6 +39,33 @@ public enum CorrectionWave {
         }
     }
 
+    /// Lines of the test output put in the correction task.
+    public static let testOutputLines = 40
+
+    /// One task to make the failing tests pass, with the command and the end of its output. Id
+    /// `w<wave>-1`, like the review waves.
+    public static func testTask(from result: TestGateResult, wave: Int) -> ScoreTask {
+        let command = result.command?.display ?? "the tests"
+        let output = result.outputTail.suffix(testOutputLines).joined(separator: "\n")
+        let description = [
+            "The project's tests fail on the integration branch, where every task of the request was merged.",
+            "Command: `\(command)` (exit code \(result.exitCode.map(String.init) ?? "unknown")).",
+            "Find out why and fix the code so the tests pass. Fix the tests themselves only when they are wrong for the request.",
+            "End of the output:",
+            "```",
+            output.isEmpty ? "(no output)" : output,
+            "```",
+        ].joined(separator: "\n")
+        return ScoreTask(
+            id: "w\(wave)-1", title: "Make the tests pass", description: description,
+            criteria: [
+                "`\(command)` exits with code 0 in the project folder.",
+                "No test was deleted, skipped or weakened just to make it pass.",
+            ],
+            kind: .code, complexity: 2, role: "Testes"
+        )
+    }
+
     private static func rank(_ severity: Verdict.Severity) -> Int {
         switch severity {
         case .high: 0

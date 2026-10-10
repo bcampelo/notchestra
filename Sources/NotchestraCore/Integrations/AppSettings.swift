@@ -9,15 +9,40 @@ public struct AppSettings: Sendable, Equatable, Codable {
     public var ignoredPaths: IgnoredPaths
     /// First use assistant (`FirstRunSetup`). Nil for users from before it existed.
     public var agentSetup: FirstRunSetup.Progress?
+    /// Opens the pull request by itself when an orchestra ends with merged tasks (gh ready). Off
+    /// by default: nothing is pushed without the user asking.
+    public var autoOpenPullRequest: Bool
+    /// Test command typed per project folder (`TestCommand.configured`). Projects without one use
+    /// the detected command.
+    public var testCommands: [String: String]
 
     public init(
         openWindowShortcut: HotKey = .defaultOpenWindow, openWindowShortcutEnabled: Bool = true,
-        ignoredPaths: IgnoredPaths = .standard, agentSetup: FirstRunSetup.Progress? = nil
+        ignoredPaths: IgnoredPaths = .standard, agentSetup: FirstRunSetup.Progress? = nil,
+        autoOpenPullRequest: Bool = false, testCommands: [String: String] = [:]
     ) {
         self.openWindowShortcut = openWindowShortcut
         self.openWindowShortcutEnabled = openWindowShortcutEnabled
         self.ignoredPaths = ignoredPaths
         self.agentSetup = agentSetup
+        self.autoOpenPullRequest = autoOpenPullRequest
+        self.testCommands = testCommands
+    }
+
+    /// The command typed for `project` (a folder path), nil when none.
+    public func testCommand(for project: String) -> String? {
+        let line = testCommands[Self.key(project)]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return line?.isEmpty == false ? line : nil
+    }
+
+    /// Saves (or, with an empty line, removes) the command typed for `project`.
+    public mutating func setTestCommand(_ line: String?, for project: String) {
+        let trimmed = line?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        testCommands[Self.key(project)] = trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func key(_ project: String) -> String {
+        NotchestraPaths.resolve(project).standardizedFileURL.path
     }
 
     /// The shortcut to register with the system, nil when it is off.
@@ -26,7 +51,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case openWindowShortcut, openWindowShortcutEnabled, ignoredPaths, agentSetup
+        case openWindowShortcut, openWindowShortcutEnabled, ignoredPaths, agentSetup, autoOpenPullRequest, testCommands
     }
 
     public init(from decoder: any Decoder) throws {
@@ -41,6 +66,8 @@ public struct AppSettings: Sendable, Equatable, Codable {
         let ignored: IgnoredPaths? = try? container.decodeIfPresent(IgnoredPaths.self, forKey: .ignoredPaths)
         ignoredPaths = ignored ?? defaults.ignoredPaths
         agentSetup = try? container.decodeIfPresent(FirstRunSetup.Progress.self, forKey: .agentSetup)
+        autoOpenPullRequest = ((try? container.decodeIfPresent(Bool.self, forKey: .autoOpenPullRequest)) ?? nil) ?? false
+        testCommands = ((try? container.decodeIfPresent([String: String].self, forKey: .testCommands)) ?? nil) ?? [:]
     }
 
     // MARK: Disk

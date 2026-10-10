@@ -38,7 +38,9 @@ public enum OrchestraEvent: Sendable, Equatable, Codable {
     case approvalResolved(ApprovalResponse)
     /// The plan that runs (possibly edited).
     case planApproved(Score)
-    case integrationReady(branch: String, baseCommit: String)
+    /// `baseBranch` is the project's branch when the orchestra started (the pull request's base).
+    /// Nil in orchestras from before the test gate, and when the project was on a detached HEAD.
+    case integrationReady(branch: String, baseCommit: String, baseBranch: String? = nil)
     /// A task got new agents (a retry with another agent).
     case taskRerouted(taskId: String, executor: String, reviewer: String, routing: RoutingReason)
     case taskStarted(taskId: String, runId: String, executor: String, reviewer: String, attempt: Int, purpose: TaskRunPurpose)
@@ -57,6 +59,12 @@ public enum OrchestraEvent: Sendable, Equatable, Codable {
     case taskTakenOver(taskId: String, agentId: String, directory: String)
     /// The session of a taken over task closed and the user chose what to do with the worktree.
     case taskHandedBack(taskId: String, choice: TaskHandBack)
+    /// The test gate starts on the integration branch (before each final review). Nil command:
+    /// nothing was detected nor configured, and `.testsFinished(.noTests)` follows.
+    case testsStarted(command: TestCommand?, wave: Int)
+    /// A line of the tests' output (live, not stored; the whole output is in `tests/`).
+    case testOutput(line: String, stream: AgentOutputLine.Stream)
+    case testsFinished(TestGateResult)
     /// The maestro reviews the whole integration diff. `wave` is 0 after the plan, N after wave N.
     case finalReviewStarted(agentId: String, wave: Int)
     /// Nil when the maestro failed or answered without a valid verdict (`detail` says why).

@@ -24,11 +24,17 @@ public struct OrchestraConfig: Codable, Sendable, Equatable {
     /// maestro"). The orchestra skips the planning call, routes it again (agents the user chose stay)
     /// and records the approval as answered in the window.
     public var plan: Score?
+    /// Runs the project's tests on the integration branch before the final review (`TestGate`).
+    public var runTests: Bool
+    /// The test command typed for this project (`AppSettings.testCommands`, `--test-command`). Nil
+    /// detects it from the project's files.
+    public var testCommand: String?
 
     public init(
         request: String, workingDirectory: String, maxParallel: Int? = nil,
         maxRounds: Int = OrchestraConfig.defaultMaxRounds, autoApprove: Bool = false, maestro: String? = nil,
-        finalReview: Bool = true, maxWaves: Int = OrchestraConfig.defaultMaxWaves, plan: Score? = nil
+        finalReview: Bool = true, maxWaves: Int = OrchestraConfig.defaultMaxWaves, plan: Score? = nil,
+        runTests: Bool = true, testCommand: String? = nil
     ) {
         self.request = request
         self.workingDirectory = workingDirectory
@@ -39,6 +45,29 @@ public struct OrchestraConfig: Codable, Sendable, Equatable {
         self.finalReview = finalReview
         self.maxWaves = maxWaves
         self.plan = plan
+        self.runTests = runTests
+        self.testCommand = testCommand
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case request, workingDirectory, maxParallel, maxRounds, autoApprove, maestro, finalReview, maxWaves, plan
+        case runTests, testCommand
+    }
+
+    /// Orchestras saved before the test gate have no `runTests`: they count as on.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        request = try c.decode(String.self, forKey: .request)
+        workingDirectory = try c.decode(String.self, forKey: .workingDirectory)
+        maxParallel = try c.decodeIfPresent(Int.self, forKey: .maxParallel)
+        maxRounds = try c.decode(Int.self, forKey: .maxRounds)
+        autoApprove = try c.decode(Bool.self, forKey: .autoApprove)
+        maestro = try c.decodeIfPresent(String.self, forKey: .maestro)
+        finalReview = try c.decode(Bool.self, forKey: .finalReview)
+        maxWaves = try c.decode(Int.self, forKey: .maxWaves)
+        plan = try c.decodeIfPresent(Score.self, forKey: .plan)
+        runTests = try c.decodeIfPresent(Bool.self, forKey: .runTests) ?? true
+        testCommand = try c.decodeIfPresent(String.self, forKey: .testCommand)
     }
 
     public var problems: [String] {

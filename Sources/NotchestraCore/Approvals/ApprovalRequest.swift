@@ -10,6 +10,8 @@ public struct ApprovalRequest: Codable, Sendable, Equatable, Identifiable {
         case taskFailed
         /// The maestro's final review did not approve after the last correction wave.
         case finalReviewRejected
+        /// The tests still fail on the integration branch after the correction wave.
+        case testsFailed
     }
 
     public struct Option: Codable, Sendable, Equatable, Identifiable {

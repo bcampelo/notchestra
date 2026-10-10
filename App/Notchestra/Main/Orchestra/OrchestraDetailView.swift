@@ -41,6 +41,24 @@ struct OrchestraDetailView: View {
         }
     }
 
+    /// The card at the end, with "Copiar imagem" and "Abrir PR".
+    @ViewBuilder
+    private var summaryCard: some View {
+        if state.isFinished, hasPlan {
+            let catalog = model.run.catalog ?? AgentCatalog(agents: [])
+            let profiles = (try? orchestras.profiles().get()) ?? .standard
+            let offers = orchestras.offersPullRequest(state)
+            OrchestraSummaryCard(
+                state: state, summary: OrchestraSummary.make(state: state, catalog: catalog, profiles: profiles),
+                catalog: model.run.catalog, agentName: model.run.agentName,
+                pullRequest: orchestras.pullRequestStatus(of: id), showsPullRequest: offers,
+                onOpenPullRequest: { orchestras.openPullRequest(id, catalog: model.run.catalog) },
+                onCheckPullRequest: { orchestras.checkPullRequest(id, force: true) }
+            )
+            .onAppear { orchestras.checkPullRequest(id) }
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         if hasPlan, mode == .stage {
@@ -52,6 +70,7 @@ struct OrchestraDetailView: View {
                 onTakeOver: { model.takeOver($0, of: id) },
                 showsPit: Bindable(orchestras).showsPit
             )
+            summaryCard
             OrchestraResultPanel(state: state)
             costPanel
         } else if isLive, let request = state.pendingPlanApproval {
@@ -59,7 +78,7 @@ struct OrchestraDetailView: View {
         } else if let score = state.score, !score.tasks.isEmpty {
             if isLive {
                 let decisions = state.pendingApprovals.filter { $0.kind != .planApproval }
-                OrchestraDecisionsPanel(requests: decisions) { request, option in
+                OrchestraDecisionsPanel(requests: decisions, testResult: state.lastTestResult) { request, option in
                     orchestras.respond(to: request, option: option, channel: "window")
                 }
             }
@@ -90,6 +109,7 @@ struct OrchestraDetailView: View {
                 .padding(.horizontal, 2)
             }
             .scrollIndicators(.automatic)
+            summaryCard
             OrchestraResultPanel(state: state)
             costPanel
         } else if state.phase == .planning || state.phase == .idle {
@@ -108,6 +128,7 @@ struct OrchestraDetailView: View {
                 }
             }
         } else {
+            summaryCard
             OrchestraResultPanel(state: state)
             costPanel
         }
@@ -120,7 +141,7 @@ struct OrchestraResultPanel: View {
     let state: OrchestraState
 
     var body: some View {
-        if !state.finalVerdicts.isEmpty || state.finalReviewDetail != nil || state.isFinished || isReviewing {
+        if !state.finalVerdicts.isEmpty || state.finalReviewDetail != nil || state.isFinished || isReviewing || isTesting {
             DetailPanel(title: "Resultado", tint: tint) {
                 if let outcome = state.outcome {
                     StatePill(text: outcome.title, color: outcome.color)
@@ -138,6 +159,26 @@ struct OrchestraResultPanel: View {
                         Text("O maestro está conferindo o resultado inteiro contra o pedido.")
                             .font(Theme.bodyFont)
                             .foregroundStyle(Theme.textSecondary)
+                    }
+                } else if isTesting, state.pendingApprovals.isEmpty {
+                    HStack(spacing: 10) {
+                        LED(color: Theme.accent)
+                        Text("Rodando \(state.testCommand?.display ?? "os testes") no branch de integração.")
+                            .font(Theme.bodyFont)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    if !state.testLines.isEmpty { TestOutputTail(lines: state.testLines) }
+                }
+                ForEach(Array(state.testResults.enumerated()), id: \.offset) { _, result in
+                    HStack(alignment: .center, spacing: 10) {
+                        SilkLabel(result.wave == 0 ? "Testes" : "Testes depois da onda \(result.wave)")
+                        StatePill(text: result.pillTitle, color: result.pillColor)
+                        Text(result.text)
+                            .font(Theme.monoBody)
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
                     }
                 }
                 ForEach(state.finalVerdicts.keys.sorted(), id: \.self) { wave in
@@ -185,13 +226,17 @@ struct OrchestraResultPanel: View {
         if case .reviewing = state.phase { true } else { false }
     }
 
+    private var isTesting: Bool {
+        if case .testing = state.phase { true } else { false }
+    }
+
     private var tint: Color? {
         switch state.outcome {
         case .approved, .completed: Theme.success
         case .failed, .notApproved: Theme.danger
         case .partial: Theme.accent
         case .planCancelled, .cancelled: nil
-        case nil: isReviewing ? Theme.accent : nil
+        case nil: isReviewing || isTesting ? Theme.accent : nil
         }
     }
 }

@@ -78,6 +78,7 @@ extension OrchestraState {
         case .planning: "Maestro planejando"
         case .awaitingApproval: "Plano pronto"
         case .running: hasDecision ? "Precisa de decisão" : (isPaused ? "Pausada" : "Rodando")
+        case .testing: hasDecision ? "Precisa de decisão" : "Testando"
         case .reviewing(let wave): wave == 0 ? "Revisão final" : "Revisão final · onda \(wave)"
         case .finished(let outcome): outcome.title
         }
@@ -88,6 +89,7 @@ extension OrchestraState {
         case .idle, .planning: "wand.and.stars"
         case .awaitingApproval: "hand.raised.fill"
         case .running: hasDecision ? "exclamationmark.circle.fill" : (isPaused ? "pause.circle.fill" : "circle.dotted.circle.fill")
+        case .testing: hasDecision ? "exclamationmark.circle.fill" : "testtube.2"
         case .reviewing: "checklist"
         case .finished(let outcome): outcome.symbol
         }
@@ -96,6 +98,7 @@ extension OrchestraState {
     var phaseColor: Color {
         switch phase {
         case .idle, .planning, .reviewing: StatusColor.running
+        case .testing: hasDecision ? StatusColor.warning : StatusColor.running
         case .awaitingApproval: StatusColor.warning
         case .running: isPaused || hasDecision ? StatusColor.warning : StatusColor.running
         case .finished(let outcome): outcome.color
@@ -106,6 +109,7 @@ extension OrchestraState {
     var isPlaying: Bool {
         switch phase {
         case .planning, .reviewing: true
+        case .testing: !hasDecision
         case .running: !isPaused
         default: false
         }
@@ -238,5 +242,41 @@ extension Color {
     /// Channel color of an agent of the catalog (its `color` in agents.json or the MASTER default).
     init(agentId: String, catalog: AgentCatalog?) {
         self = Theme.channel(agentId: agentId, catalog: catalog)
+    }
+}
+
+extension TestGateResult {
+    /// One line in Portuguese: "swift test passou em 42 s · 12 tests passed", "sem testes".
+    var text: String {
+        let command = self.command?.display ?? "os testes"
+        let time = PullRequestBody.duration(durationSeconds)
+        let last = lastLine.map { " · \($0)" } ?? ""
+        switch status {
+        case .passed: return "\(command) passou em \(time)\(last)"
+        case .failed: return "\(command) falhou (código \(exitCode ?? 1)) em \(time)\(last)"
+        case .couldNotRun: return "\(command) não rodou: \(detail ?? "erro desconhecido")"
+        case .noTests: return "Sem testes detectados no projeto. A orquestra seguiu."
+        case .skipped: return "Desligados nesta orquestra."
+        }
+    }
+}
+
+extension TestGateResult {
+    var pillTitle: String {
+        switch status {
+        case .passed: "Passaram"
+        case .failed: "Falharam"
+        case .couldNotRun: "Não rodaram"
+        case .noTests: "Sem testes"
+        case .skipped: "Desligados"
+        }
+    }
+
+    var pillColor: Color {
+        switch status {
+        case .passed: Theme.successText
+        case .failed, .couldNotRun: Theme.dangerText
+        case .noTests, .skipped: Theme.textTertiary
+        }
     }
 }

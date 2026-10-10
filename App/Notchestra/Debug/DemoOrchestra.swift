@@ -10,6 +10,9 @@ enum DemoOrchestra {
     static let finishedId = "20261007-101500-orq2"
     static let failedId = "20261006-174500-orq3"
     static let approvalId = "20261008-160500-orq4"
+    /// Step 14: the cart orchestra finished (summary and pull request) and stuck on failing tests.
+    static let summaryId = "20261010-091500-orq5"
+    static let testsId = "20261010-101500-orq6"
 
     /// Run opened by clicking a card (one of the demo runs of `DemoFixtures`).
     nonisolated static let taskRunId = "20261007-180033-1109"
@@ -122,7 +125,7 @@ enum DemoOrchestra {
             add(.approvalRequested(request), after: 0)
             add(.approvalResolved(ApprovalResponse(requestId: request.id, optionId: "approve", channel: "island")), after: 40)
             add(.planApproved(score), after: 0)
-            add(.integrationReady(branch: "notchestra/orq-\(id)", baseCommit: "4f2a91c0d1"), after: 1)
+            add(.integrationReady(branch: "notchestra/orq-\(id)", baseCommit: "4f2a91c0d1", baseBranch: "main"), after: 1)
         }
 
         mutating func start(_ task: ScoreTask, attempt: Int = 1, runId: String? = nil) {
@@ -140,12 +143,14 @@ enum DemoOrchestra {
             }
         }
 
-        mutating func verdict(_ task: ScoreTask, _ round: Int, approved: Bool, _ summary: String) {
+        mutating func verdict(_ task: ScoreTask, _ round: Int, approved: Bool, _ summary: String, issues: [Verdict.Issue] = []) {
             add(.taskRun(taskId: task.id, event: .agentFinished(agentId: task.reviewer!, exitCode: 0, duration: .seconds(40))), after: 40)
-            add(.taskRun(taskId: task.id, event: .verdict(round: round, Verdict(approved: approved, summary: summary, issues: []))), after: 0)
+            add(.taskRun(taskId: task.id, event: .verdict(round: round, Verdict(approved: approved, summary: summary, issues: issues))), after: 0)
         }
 
-        mutating func merge(_ task: ScoreTask, rounds: Int = 1, summary: String = "Todos os critérios atendidos.") {
+        mutating func merge(
+            _ task: ScoreTask, rounds: Int = 1, summary: String = "Todos os critérios atendidos.", issues: [Verdict.Issue] = []
+        ) {
             start(task)
             let size = 40_000 * task.complexity
             for r in 1...rounds {
@@ -156,7 +161,8 @@ enum DemoOrchestra {
                 add(.taskRun(taskId: task.id, event: .agentUsage(DemoOrchestra.call(
                     task.reviewer!, .reviewer, round: r, input: size, output: size / 25
                 ))), after: 0)
-                verdict(task, r, approved: r == rounds, r == rounds ? summary : "Faltou tratar a lista vazia.")
+                verdict(task, r, approved: r == rounds, r == rounds ? summary : "Faltou tratar a lista vazia.",
+                        issues: r == rounds ? [] : issues)
             }
             add(.taskRun(taskId: task.id, event: .runFinished(.approved)), after: 0)
             add(.taskFinished(taskId: task.id, runId: DemoOrchestra.taskRunId, outcome: .approved, detail: nil), after: 0)
@@ -204,6 +210,72 @@ enum DemoOrchestra {
         b.add(.maestroUsage(call("claude-opus", nil, round: 1, input: 52_000, output: 1_800)), after: 60)
         b.add(.finalVerdict(wave: 0, verdict: Verdict(approved: true, summary: "O pedido está completo: módulo, 10 testes passando e README com exemplos.", issues: []), detail: nil), after: 60)
         b.add(.finished(.approved, detail: "Final review approved: O pedido está completo. 3 tasks merged into notchestra/orq-\(finishedId)."), after: 2)
+        return b.state
+    }
+
+    /// The cart orchestra from start to end (step 14): reviewers caught problems, the tests passed,
+    /// the final review sent one correction wave, then approved. `testsFail`: the tests still fail
+    /// after their correction wave and wait for a decision.
+    static func published(now: Date, testsFail: Bool = false) -> OrchestraState {
+        let id = testsFail ? testsId : summaryId
+        let score = cartScore()
+        var b = Builder(start: now.addingTimeInterval(-38 * 60 - 12))
+        b.begin(id, request: score.request)
+        b.add(.maestroUsage(call("claude-opus", nil, round: 0, input: 64_000, output: 3_800)), after: 60)
+        b.approve(score, id: id)
+        let t = Dictionary(uniqueKeysWithValues: score.tasks.map { ($0.id, $0) })
+        b.merge(t["t1"]!)
+        b.merge(t["t2"]!, rounds: 2, issues: [
+            .init(severity: .high, description: "Quantidade negativa passa pela validação.", file: "src/api/cart.ts"),
+            .init(severity: .medium, description: "Falta o 404 para produto inexistente.", file: "src/api/cart.ts"),
+        ])
+        b.merge(t["t3"]!, rounds: 2, issues: [
+            .init(severity: .medium, description: "Botão de remover sem rótulo de acessibilidade.", file: "src/pages/cart.tsx"),
+        ])
+        b.merge(t["t4"]!)
+        b.merge(t["t5"]!, rounds: 2, issues: [
+            .init(severity: .high, description: "Cupom expirado ainda dá desconto.", file: "src/cart/coupon.ts"),
+        ])
+        b.merge(t["t6"]!, summary: "Exemplos conferem com a API.")
+        b.merge(t["t7"]!)
+        let npm = TestCommand(arguments: ["npm", "test"], detectedFrom: "package.json")
+        b.add(.testsStarted(command: npm, wave: 0), after: 2)
+        if testsFail {
+            let tail = ["FAIL e2e/cart.spec.ts", "  ● carrinho › aplica o cupom no total", "    expected 90 to be 81",
+                        "Tests: 1 failed, 63 passed, 64 total"]
+            let failed = TestGateResult(status: .failed, command: npm, exitCode: 1, durationSeconds: 51, outputTail: tail)
+            b.add(.testsFinished(failed), after: 51)
+            let fix = router.route(Score(request: score.request, tasks: [CorrectionWave.testTask(from: failed, wave: 1)]))
+            b.add(.waveStarted(wave: 1, tasks: fix.tasks), after: 1)
+            b.merge(fix.tasks[0], summary: "Ajustou o arredondamento do cupom.")
+            b.add(.testsStarted(command: npm, wave: 1), after: 2)
+            let again = TestGateResult(status: .failed, command: npm, exitCode: 1, durationSeconds: 49, outputTail: tail, wave: 1)
+            b.add(.testsFinished(again), after: 49)
+            b.add(.approvalRequested(OrchestraApprovals.testsFailed(orchestraId: id, result: again, canAddWave: true)), after: 0)
+            return b.state
+        }
+        b.add(.testsFinished(TestGateResult(
+            status: .passed, command: npm, exitCode: 0, durationSeconds: 48, outputTail: ["Tests: 64 passed, 64 total"]
+        )), after: 48)
+        b.add(.finalReviewStarted(agentId: "claude-opus", wave: 0), after: 2)
+        b.add(.maestroUsage(call("claude-opus", nil, round: 1, input: 120_000, output: 2_600)), after: 60)
+        let rejected = Verdict(approved: false, summary: "Falta mostrar o desconto do cupom na tela do carrinho.", issues: [
+            .init(severity: .medium, description: "O total não mostra a linha do desconto.", file: "src/pages/cart.tsx"),
+        ])
+        b.add(.finalVerdict(wave: 0, verdict: rejected, detail: nil), after: 0)
+        let fixes = router.route(Score(request: score.request, tasks: CorrectionWave.tasks(from: rejected, wave: 1)))
+        b.add(.waveStarted(wave: 1, tasks: fixes.tasks), after: 1)
+        b.merge(fixes.tasks[0], summary: "Linha do desconto aparece no total.")
+        b.add(.testsStarted(command: npm, wave: 1), after: 2)
+        b.add(.testsFinished(TestGateResult(
+            status: .passed, command: npm, exitCode: 0, durationSeconds: 47, outputTail: ["Tests: 65 passed, 65 total"], wave: 1
+        )), after: 47)
+        b.add(.finalReviewStarted(agentId: "claude-opus", wave: 1), after: 2)
+        b.add(.maestroUsage(call("claude-opus", nil, round: 2, input: 90_000, output: 1_400)), after: 50)
+        b.add(.finalVerdict(wave: 1, verdict: Verdict(
+            approved: true, summary: "Carrinho, cupom, tela, testes e docs completos e funcionando juntos.", issues: []
+        ), detail: nil), after: 0)
+        b.add(.finished(.approved, detail: "Final review approved. 8 tasks merged into notchestra/orq-\(id)."), after: 2)
         return b.state
     }
 
@@ -258,6 +330,10 @@ enum DemoOrchestra {
 
     enum Variant {
         case running, approval, decision
+        /// Step 14: the finished cart orchestra with this "Abrir PR" state.
+        case summary(OrchestraModel.PullRequestStatus)
+        /// Step 14: the tests still fail after their wave and wait for a decision.
+        case testsFailed
         /// The stage orchestra (`DemoStage`) at one moment, live with its fake log.
         case stage(DemoStage.Moment)
     }
@@ -270,8 +346,18 @@ enum DemoOrchestra {
         ]
         var stage = OrchestraStage()
         var shown: [String] = [runningId, finishedId, failedId]
+        var pullRequests: [String: OrchestraModel.PullRequestStatus] = [:]
         let live: String
         switch variant {
+        case .summary(let status):
+            states[summaryId] = published(now: now)
+            shown.insert(summaryId, at: 0)
+            pullRequests[summaryId] = status
+            live = summaryId
+        case .testsFailed:
+            states[testsId] = published(now: now, testsFail: true)
+            shown.insert(testsId, at: 0)
+            live = testsId
         case .approval:
             shown.insert(approvalId, at: 0)
             live = approvalId
@@ -292,7 +378,7 @@ enum DemoOrchestra {
             record.update(from: state)
             return record
         }
-        model.orchestras.setDemo(records: records, states: states, live: live, router: router, stage: stage)
+        model.orchestras.setDemo(records: records, states: states, live: live, router: router, stage: stage, pullRequests: pullRequests)
         model.run.setOrchestra(states[live]!)
         model.run.setOrchestraStage(stage)
     }

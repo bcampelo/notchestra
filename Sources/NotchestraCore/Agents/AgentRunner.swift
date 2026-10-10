@@ -22,6 +22,11 @@ public struct AgentRunner: Sendable {
         self.path = path
     }
 
+    /// The PATH the processes get (the login shell's in the app, the test process's in tests).
+    public func searchPath() async -> String {
+        await path()
+    }
+
     /// Live output lines followed by one `.finished` element. Cancelling the consumer kills the process.
     public func stream(
         _ agent: AgentDefinition, prompt: String, workingDirectory: URL

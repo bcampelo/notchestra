@@ -41,6 +41,9 @@ final class ComposerModel {
     }
 
     private(set) var project: ProjectReadiness?
+    /// The test command found in the chosen folder (nil: none, or still reading).
+    private(set) var detectedTestCommand: TestCommand?
+    private(set) var hasDetectedTests = false
     private(set) var availability: [String: AgentAvailability] = [:]
     /// Last "Testar" result of each agent, read with the availability.
     private(set) var checkLog = AgentCheckLog()
@@ -68,6 +71,13 @@ final class ComposerModel {
     @ObservationIgnored var recordRecent: @Sendable (String) -> Void = { path in
         try? RecentProjects.record(path)
     }
+    /// Detects the test command of a folder (replaced by the demo).
+    @ObservationIgnored var testCommandProvider: @Sendable (String) async -> TestCommand? = { path in
+        let search = await LoginShell.shared.path()
+        return TestCommand.detect(in: URL(fileURLWithPath: path)) { AgentRunner.locate($0, searchPath: search) != nil }
+    }
+    /// The test commands typed per project (settings.json). Nil for the demo, which saves nothing.
+    @ObservationIgnored var settingsURL: URL? = AppSettings.defaultURL
     @ObservationIgnored var templateStore = TemplateStore()
     /// Replaces `run.start` in the debug interaction check, which must not call agents.
     @ObservationIgnored var launchOverride: ((ReviewLoopConfig) -> Void)?
@@ -229,14 +239,24 @@ final class ComposerModel {
         projectCheck?.cancel()
         guard !composer.directory.isEmpty else {
             project = nil
+            detectedTestCommand = nil
+            hasDetectedTests = false
             return
         }
         let path = composer.resolvedDirectory
         let provider = projectProvider
+        let tests = testCommandProvider
+        if let settingsURL {
+            orchestra.testCommand = AppSettings.load(from: settingsURL).testCommand(for: path) ?? ""
+        }
         projectCheck = Task {
             let readiness = await provider(path)
             guard !Task.isCancelled else { return }
             self.project = readiness
+            let detected = await tests(path)
+            guard !Task.isCancelled else { return }
+            self.detectedTestCommand = detected
+            self.hasDetectedTests = true
         }
     }
 
@@ -293,6 +313,7 @@ final class ComposerModel {
             startError = nil
             isStarting = true
             recordRecent(config.workingDirectory)
+            saveTestCommand(config.testCommand, for: config.workingDirectory)
             launchOrchestra?(config, agentStatuses)
             return
         }
@@ -303,6 +324,15 @@ final class ComposerModel {
         isStarting = true
         recordRecent(config.workingDirectory)
         if let launchOverride { launchOverride(config) } else { run.start(config) }
+    }
+
+    /// The typed test command is kept for the folder (next orchestras, the CLI).
+    private func saveTestCommand(_ line: String?, for path: String) {
+        guard let settingsURL else { return }
+        var settings = AppSettings.load(from: settingsURL)
+        guard settings.testCommand(for: path) != line else { return }
+        settings.setTestCommand(line, for: path)
+        try? settings.save(to: settingsURL)
     }
 
     /// The live run state changed. A precondition failure keeps the composer open with the error.

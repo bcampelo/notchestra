@@ -55,9 +55,23 @@ public struct OrchestraStore: Sendable {
         try Data(text.utf8).write(to: dir.appendingPathComponent(file), options: .atomic)
     }
 
+    /// Writes the whole output of a test gate run (`tests/tests-1.log`).
+    public func writeTests(_ text: String, id: String, file: String) throws {
+        let dir = directory(for: id).appendingPathComponent("tests", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: dir.appendingPathComponent(file), options: .atomic)
+    }
+
+    /// Saves the pull request opened for a finished orchestra in its `orchestra.json`.
+    public func setPullRequest(_ pullRequest: PullRequestInfo, id: String) throws {
+        var record = try record(id: id)
+        record.pullRequest = pullRequest
+        try save(record)
+    }
+
     static func isLiveOutput(_ event: OrchestraEvent) -> Bool {
         switch event {
-        case .maestroOutput: true
+        case .maestroOutput, .testOutput: true
         case .taskRun(_, .agentOutput): true
         default: false
         }
@@ -120,6 +134,10 @@ final class OrchestraRecorder: @unchecked Sendable {
             try? store.writeMaestro(attempt.prompt, id: record.orchestraId, file: "\(name)-prompt.md")
             try? store.writeMaestro(attempt.text, id: record.orchestraId, file: "\(name)-output.txt")
         }
+    }
+
+    func writeTests(_ output: String, file: String) {
+        try? store.writeTests(output, id: record.orchestraId, file: file)
     }
 
     /// Round and agent events of a task run change nothing in `orchestra.json`, except what a

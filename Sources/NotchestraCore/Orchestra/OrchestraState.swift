@@ -8,6 +8,8 @@ public struct OrchestraState: Sendable, Equatable {
         /// The plan is ready and waits for approval.
         case awaitingApproval
         case running
+        /// The tests run on the integration branch (after wave N).
+        case testing(wave: Int)
         /// The maestro reviews the result (after wave N).
         case reviewing(wave: Int)
         case finished(OrchestraOutcome)
@@ -61,6 +63,10 @@ public struct OrchestraState: Sendable, Equatable {
         /// While taken over: the worktree the interactive session works in, and its agent.
         public var takenOverDirectory: String?
         public var takenOverAgent: String?
+        /// Rounds the task's reviewers rejected, and the issues they raised (a rejection without
+        /// issues counts one), for "problemas pegos pelos revisores".
+        public var rejectedRounds = 0
+        public var caughtIssues = 0
 
         public var currentRunId: String? { runIds.last }
     }
@@ -78,6 +84,14 @@ public struct OrchestraState: Sendable, Equatable {
     public private(set) var approvals: [ApprovalResponse] = []
     public private(set) var integrationBranch: String?
     public private(set) var baseCommit: String?
+    /// The project's branch when the orchestra started: the pull request's base.
+    public private(set) var baseBranch: String?
+    /// Every run of the test gate, oldest first.
+    public private(set) var testResults: [TestGateResult] = []
+    /// The command of the test gate running now (or last).
+    public private(set) var testCommand: TestCommand?
+    /// Last non-empty lines of the tests running now.
+    public private(set) var testLines: [String] = []
     public private(set) var wave = 0
     /// Final review verdicts by wave (nil verdict: the review failed, see `finalReviewDetail`).
     public private(set) var finalVerdicts: [Int: Verdict] = [:]
@@ -142,6 +156,9 @@ public struct OrchestraState: Sendable, Equatable {
         default: return false
         }
     }
+
+    /// The last test gate: what the summary and the pull request show.
+    public var lastTestResult: TestGateResult? { testResults.last }
 
     public var isFinished: Bool {
         if case .finished = phase { true } else { false }
@@ -210,9 +227,10 @@ public struct OrchestraState: Sendable, Equatable {
                 tasks[task.id] = progress
             }
             phase = .running
-        case .integrationReady(let branch, let base):
+        case .integrationReady(let branch, let base, let baseBranch):
             integrationBranch = branch
             baseCommit = base
+            self.baseBranch = baseBranch
         case .taskRerouted(let id, let executor, let reviewer, let routing):
             updateTask(id) { task in
                 task.executor = executor
@@ -274,6 +292,18 @@ public struct OrchestraState: Sendable, Equatable {
             tasks[id, default: TaskProgress()].takenOverDirectory = nil
             tasks[id, default: TaskProgress()].takenOverAgent = nil
             tasks[id, default: TaskProgress()].lastOutcome = nil
+        case .testsStarted(let command, let wave):
+            testCommand = command
+            testLines = []
+            self.wave = wave
+            phase = .testing(wave: wave)
+        case .testOutput(let line, _):
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return }
+            testLines.append(trimmed)
+            if testLines.count > Self.maestroLineLimit { testLines.removeFirst(testLines.count - Self.maestroLineLimit) }
+        case .testsFinished(let result):
+            testResults.append(result)
         case .finalReviewStarted(let agent, let wave):
             maestro = agent
             self.wave = wave
@@ -324,6 +354,10 @@ public struct OrchestraState: Sendable, Equatable {
             task.activeRole = nil
         case .verdict(_, let verdict):
             task.lastVerdict = verdict
+            if !verdict.approved {
+                task.rejectedRounds += 1
+                task.caughtIssues += max(1, verdict.issues.count)
+            }
         case .runFinished(let outcome):
             task.lastOutcome = outcome
             task.activeAgent = nil
@@ -350,6 +384,7 @@ public struct OrchestraState: Sendable, Equatable {
         switch phase {
         case .idle, .planning: return "Maestro planejando"
         case .awaitingApproval: return islandApprovalTitle ?? "Plano pronto"
+        case .testing: return "Orquestra \(progress.done)/\(progress.total) · testes"
         case .reviewing: return "Orquestra \(progress.done)/\(progress.total) · revisão final"
         case .finished: return "Orquestra \(progress.done)/\(progress.total)"
         case .running:
@@ -397,6 +432,8 @@ public struct OrchestraState: Sendable, Equatable {
             return "\((request.context["taskId"] ?? "Tarefa").uppercased()) precisa de decisão"
         case .finalReviewRejected:
             return "Revisão final reprovou"
+        case .testsFailed:
+            return "Testes falharam"
         }
     }
 }
