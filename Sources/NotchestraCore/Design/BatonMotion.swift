@@ -48,7 +48,13 @@ public struct BatonMotion: Sendable, Equatable {
     /// Degrees to add to the baton of `pose` at `now`: ±`swing` while the agent writes and the pose
     /// conducts, 0 otherwise.
     public func swing(pose: MascotPose, at now: Date, reduceMotion: Bool) -> Double {
-        guard pose.followsOutput, !reduceMotion, isMoving(at: now) else { return 0 }
+        swing(follows: pose.followsOutput, at: now, reduceMotion: reduceMotion)
+    }
+
+    /// The same beat for anything that follows the output (a musician's instrument while it plays):
+    /// ±`swing` while `follows` and the agent writes, 0 otherwise.
+    public func swing(follows: Bool, at now: Date, reduceMotion: Bool) -> Double {
+        guard follows, !reduceMotion, isMoving(at: now) else { return 0 }
         return beat.isMultiple(of: 2) ? Self.swing : -Self.swing
     }
 

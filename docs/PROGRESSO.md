@@ -936,3 +936,36 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Prompt 11 (Fase 4.2), quando o Breno pedir.
+
+---
+
+## 2026-10-10 · Prompt 11, passo 12: Palco como orquestra (Kiro)
+
+**Feito** (`scripts/test.sh` com 721 testes em 113 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo, com testes (`SeatChartTests`, `MusicianLayoutTests`): `SeatChart`, `Instrument`, `Musician`, `MusicianLayout` (poses tocando, ouvindo, mão levantada, parado e reverência derivadas das tarefas), `OrchestraStage.agentLineCounts` e `BatonMotion.swing(follows:)`.
+- App: `OrchestraPitView` no topo do Palco (palco em `Canvas`, maestro à frente no centro, músicos em semicírculo com `MusicianView` e `InstrumentShape`), selos `T2` `T5`, hover com tarefa e última ação, clique abre o terminal da tarefa, botão Recolher/Mostrar palco. Com o palco aberto o mascote sai da faixa do maestro (fica no palco).
+- Snapshots `01` a `03` em `docs/screens/fase-4-2/`, claro e escuro, conferidos com o MASTER (cores de canal, LED, rótulo serigrafado, painel) e o mascote do `Notch.dc.html`. Não há canvas próprio do palco de orquestra; a grade embaixo segue o `Palco.dc.html`.
+
+**Decisões**
+- Lugar = posição do agente no agents.json (estável entre orquestras enquanto o arquivo não muda); instrumento = o do lugar. Agentes fora do catálogo sentam depois, por id.
+- O executor de uma tarefa em revisão também fica "ouvindo" (espera o veredito). A reverência dura o mesmo que o contorno verde do tile (2 s).
+- O estado recolhido vale para todas as orquestras até fechar o app (não é gravado em disco).
+
+**Não verificado**
+- Não abri o app com uma orquestra real: o movimento do instrumento no ritmo das linhas, a reverência animada, o hover e o clique abrindo a janela de terminal só foram vistos no código, nos testes e nos snapshots (que não mostram movimento).
+
+**O que o Breno precisa conferir na tela**
+1. Orquestra rodando, Palco: no topo, o palco com o maestro na frente e só os agentes desta orquestra, cada um com sua cor, instrumento e rótulo "KIRO · SONNET".
+2. Agente executando: o instrumento bate conforme as linhas chegam e para cerca de 1 s depois que o agente fica quieto (nada em loop).
+3. Revisão: o revisor e o executor da tarefa inclinam a cabeça e abaixam o instrumento.
+4. Tarefa que falhou e espera decisão: o agente levanta a mão, com contorno âmbar.
+5. Tarefa mesclada: o agente faz uma reverência rápida e volta a ficar parado.
+6. Agente com duas tarefas: dois selos em cima (`T2` `T3`); clicar num selo abre o terminal daquela tarefa; clicar no músico abre o da principal.
+7. Passar o mouse num músico: cartão com estado, instrumento, tarefas e última ação.
+8. A batuta do maestro acompanha todos os agentes juntos.
+9. "Recolher": o palco vira uma linha com um LED por músico e a grade sobe; "Mostrar palco" volta.
+10. Ajustes do sistema > Acessibilidade > Reduzir movimento: tudo parado, o estado fica no LED e na pose.
+11. Nas orquestras com muitos agentes no agents.json (como o `examples/`), conferir se os rótulos das duas fileiras não se sobrepõem na largura da sua tela.
+
+**Próximo passo**
+- Passo 13 do prompt 11 (primeiro uso sem configurar nada).

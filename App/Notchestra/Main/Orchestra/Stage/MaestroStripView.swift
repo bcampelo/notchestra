@@ -10,13 +10,15 @@ struct MaestroStripView: View {
     let pose: MascotPose
     /// Lines received by the stage so far (`OrchestraStage.lineCount`).
     var lineCount = 0
+    /// Off while the orchestra on top of the stage shows the maestro.
+    var showsMascot = true
 
     @Environment(\.colorScheme) private var scheme
     @State private var baton = BatonMotion()
 
     var body: some View {
         HStack(alignment: .center, spacing: 18) {
-            MascotView(pose: pose, baton: baton, width: 52)
+            if showsMascot { MascotView(pose: pose, baton: baton, width: 52) }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
                     SilkLabel(maestro.map { "\(Mascot.name) · \($0)" } ?? Mascot.name, color: Theme.accentText)

@@ -642,6 +642,26 @@ enum WindowSnapshots {
         ]
     }
 
+    /// Fase 4.2, step 12: the orchestra on top of the stage, four agents in different poses, open and
+    /// collapsed, and the musicians in every pose and instrument
+    /// (`scripts/snapshots.sh docs/screens/fase-4-2 "" fase-4-2`).
+    static var publicScreens: [Screen] {
+        [
+            Screen(name: "01-palco-orquestra", size: CGSize(width: 1680, height: 1300), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.orchestra))
+                model.showOrchestra(DemoStage.id)
+            },
+            Screen(name: "02-palco-orquestra-recolhido", size: CGSize(width: 1680, height: 1000), playsLive: false) { model in
+                DemoOrchestra.configure(model, variant: .stage(.orchestra))
+                model.orchestras.showsPit = false
+                model.showOrchestra(DemoStage.id)
+            },
+            Screen(name: "03-musicos", size: MusicianGallery.size, playsLive: false, content: { _ in
+                AnyView(MusicianGallery().frame(width: MusicianGallery.size.width, height: MusicianGallery.size.height))
+            }) { _ in },
+        ]
+    }
+
     static var orchestraDesignScreens: [Screen] {
         let wide = CGSize(width: 1680, height: 1000)
         return [
@@ -825,6 +845,7 @@ enum WindowSnapshots {
         case "fase-3-3": limitsScreens(root: fixture.root)
         case "fase-4": orchestraScreens
         case "fase-4-1": efficiencyScreens
+        case "fase-4-2": publicScreens
         case "fase-3-4": designScreens + windowScreens + designSettingsScreens(root: fixture.root) + orchestraDesignScreens + mascotScreens
         default: screens
         }

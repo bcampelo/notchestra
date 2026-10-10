@@ -1,7 +1,7 @@
 import NotchestraCore
 import SwiftUI
 
-/// The stage (Palco): the maestro strip, a tile per active task in 2 or 3 columns and the
+/// The stage (Palco): the orchestra drawn on top (`OrchestraPitView`), the maestro strip, a tile per active task in 2 or 3 columns and the
 /// "Concluídas" strip. Click or Enter opens the run of a tile; ⌘1 to ⌘9 focus the tiles.
 struct OrchestraStageView: View {
     let state: OrchestraState
@@ -13,6 +13,8 @@ struct OrchestraStageView: View {
     let onRespond: (ApprovalRequest, String) -> Void
     /// "Assumir" a task (or go to its session once taken over).
     var onTakeOver: ((String) -> Void)?
+    /// The orchestra drawn on top is open (collapsed it is one line).
+    @Binding var showsPit: Bool
 
     @FocusState private var focused: String?
     @State private var width: CGFloat = 900
@@ -23,10 +25,13 @@ struct OrchestraStageView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let layout = StageLayout(state: state, stage: stage, now: context.date)
             VStack(alignment: .leading, spacing: 14) {
+                OrchestraPitView(state: state, stage: stage, catalog: catalog, now: context.date, isOpen: $showsPit)
                 MaestroStripView(
                     summary: MaestroSummary(state: state, stage: stage), maestro: state.maestro,
                     elapsed: state.elapsed(now: context.date),
-                    pose: MascotPose.of(orchestra: state), lineCount: stage.lineCount
+                    pose: MascotPose.of(orchestra: state), lineCount: stage.lineCount,
+                    // The maestro stands on the stage while it is open.
+                    showsMascot: !showsPit
                 )
                 if isLive {
                     // Task decisions are on their tiles; the final review's stays here.

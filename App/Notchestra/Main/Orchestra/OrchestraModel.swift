@@ -34,6 +34,9 @@ final class OrchestraModel {
     /// Last lines, rates and actions of the live orchestra's tasks (Palco), published at most
     /// `UpdateThrottle.maxPerSecond` times per second.
     private(set) var stage = OrchestraStage()
+    /// The orchestra drawn at the top of the Palco is open; collapsed it leaves room for the tiles.
+    /// Holds for every orchestra until the app quits.
+    var showsPit = true
     /// Palco or Partitura picked in the header of each orchestra.
     private var viewChoices: [String: OrchestraViewChoice] = [:]
 

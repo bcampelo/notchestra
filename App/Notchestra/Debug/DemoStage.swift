@@ -22,6 +22,10 @@ enum DemoStage {
         case planning
         /// Like `decision`, but T5 was taken over ("Assumir"): its agent stopped and the user works in it.
         case takenOver
+        /// Fase 4.2, step 12: the orchestra on top with agents in every pose. T2 plays (Kiro Sonnet,
+        /// also reviewing T3: two badges), T3 is reviewed (Gemini Pro listens), T4 merged a moment
+        /// ago (Kiro bows), T5 waits for a decision (Claude Sonnet raises its hand).
+        case orchestra
     }
 
     /// Worktree of a task of the demo orchestra.
@@ -176,8 +180,12 @@ enum DemoStage {
         var stage = OrchestraStage()
         let score: Score
         let now: Date
+        /// Another executor than the router's for a task (its run starts with it).
+        var executors: [String: String] = [:]
 
         func task(_ id: String) -> ScoreTask { score.tasks.first { $0.id == id }! }
+
+        func executor(_ id: String) -> String { executors[id] ?? task(id).executor! }
 
         mutating func add(_ event: OrchestraEvent, at date: Date) {
             state.apply(event, at: date)
@@ -196,22 +204,23 @@ enum DemoStage {
         /// last rejected), with the executor working, or the reviewer when `reviewing`.
         mutating func play(_ id: String, startedAgo: TimeInterval, round: Int = 1, reviewing: Bool = false, rate: Int = 6) {
             let task = task(id)
-            add(.taskStarted(taskId: id, runId: DemoOrchestra.taskRunId, executor: task.executor!, reviewer: task.reviewer!,
+            let executor = self.executor(id)
+            add(.taskStarted(taskId: id, runId: DemoOrchestra.taskRunId, executor: executor, reviewer: task.reviewer!,
                              attempt: 1, purpose: .work), ago: startedAgo)
             for r in 1...round {
                 let ago = startedAgo - Double(r - 1) * 120 - 5
                 run(id, .roundStarted(round: r, maxRounds: 3), ago: ago)
-                run(id, .agentStarted(agentId: task.executor!, role: .executor), ago: ago)
+                run(id, .agentStarted(agentId: executor, role: .executor), ago: ago)
                 if r < round {
-                    run(id, .agentFinished(agentId: task.executor!, exitCode: 0, duration: .seconds(70)), ago: ago - 70)
+                    run(id, .agentFinished(agentId: executor, exitCode: 0, duration: .seconds(70)), ago: ago - 70)
                     run(id, .agentStarted(agentId: task.reviewer!, role: .reviewer), ago: ago - 71)
                     run(id, .agentFinished(agentId: task.reviewer!, exitCode: 0, duration: .seconds(30)), ago: ago - 100)
                     run(id, .verdict(round: r, Verdict(approved: false, summary: "Faltou foco visível nos campos.", issues: [])), ago: ago - 100)
                 }
             }
-            output(id, DemoStage.executorLogs[id] ?? [], agent: task.executor!, rate: reviewing ? 0 : rate)
+            output(id, DemoStage.executorLogs[id] ?? [], agent: executor, rate: reviewing ? 0 : rate)
             if reviewing {
-                run(id, .agentFinished(agentId: task.executor!, exitCode: 0, duration: .seconds(80)), ago: 20)
+                run(id, .agentFinished(agentId: executor, exitCode: 0, duration: .seconds(80)), ago: 20)
                 run(id, .agentStarted(agentId: task.reviewer!, role: .reviewer), ago: 19)
                 output(id, DemoStage.reviewerLogs[id] ?? [], agent: task.reviewer!, rate: rate)
             }
@@ -292,14 +301,21 @@ enum DemoStage {
             b.play("t3", startedAgo: 390, round: 2, reviewing: true, rate: 3)
             b.play("t4", startedAgo: 107, rate: 6)
             b.play("t5", startedAgo: 300, rate: 9)
-        case .decision, .takenOver:
+        case .decision, .takenOver, .orchestra:
             b.play("t2", startedAgo: 192, rate: 11)
             b.play("t3", startedAgo: 390, round: 2, reviewing: true, rate: 3)
-            b.play("t4", startedAgo: 107, rate: 6)
+            if moment == .orchestra {
+                // Merged right now: its agent still bows when the snapshot is taken.
+                b.merge("t4", at: now.addingTimeInterval(0.4))
+            } else {
+                b.play("t4", startedAgo: 107, rate: 6)
+            }
             let t5 = b.task("t5")
+            // Another agent on T5, so the four poses are on four agents.
+            if moment == .orchestra { b.executors["t5"] = "claude-sonnet" }
             b.play("t5", startedAgo: 600, round: 3, rate: 0)
             let summary = "A migração apaga a coluna email_verified sem copiar os dados."
-            b.run("t5", .agentFinished(agentId: t5.executor!, exitCode: 0, duration: .seconds(90)), ago: 40)
+            b.run("t5", .agentFinished(agentId: b.executor("t5"), exitCode: 0, duration: .seconds(90)), ago: 40)
             b.run("t5", .verdict(round: 3, Verdict(approved: false, summary: summary, issues: [
                 .init(severity: .high, description: "Apaga email_verified sem copiar os dados", file: "migrations/004_users.sql:12"),
             ])), ago: 30)

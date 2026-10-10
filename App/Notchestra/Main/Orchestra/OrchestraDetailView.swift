@@ -49,7 +49,8 @@ struct OrchestraDetailView: View {
                 isLive: isLive,
                 onOpenRun: { model.openTaskRun($0) },
                 onRespond: { request, option in orchestras.respond(to: request, option: option, channel: "window") },
-                onTakeOver: { model.takeOver($0, of: id) }
+                onTakeOver: { model.takeOver($0, of: id) },
+                showsPit: Bindable(orchestras).showsPit
             )
             OrchestraResultPanel(state: state)
             costPanel

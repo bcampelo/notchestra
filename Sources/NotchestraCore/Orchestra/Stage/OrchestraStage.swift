@@ -102,8 +102,15 @@ public struct OrchestraStage: Sendable, Equatable {
     /// Output lines received so far (tasks and maestro), for the mascot's baton. Only grows within an
     /// orchestra.
     public private(set) var lineCount = 0
+    /// Output lines of each agent on the tasks so far, for the instrument of its musician.
+    public private(set) var agentLineCounts: [String: Int] = [:]
 
     public init() {}
+
+    /// Output lines of an agent on the tasks of this orchestra so far.
+    public func lineCount(of agentId: String) -> Int {
+        agentLineCounts[agentId] ?? 0
+    }
 
     public func log(of taskId: String) -> TaskLog {
         tasks[taskId] ?? TaskLog()
@@ -114,6 +121,7 @@ public struct OrchestraStage: Sendable, Equatable {
         case .started:
             tasks = [:]
             lineCount = 0
+            agentLineCounts = [:]
         case .maestroOutput:
             lineCount += 1
         case .taskStarted(let id, _, _, _, _, _):
@@ -126,6 +134,7 @@ public struct OrchestraStage: Sendable, Equatable {
             case .agentFinished, .runFinished: log.agentFinished()
             case .agentOutput(let agent, let line, let stream, let kind):
                 lineCount += 1
+                agentLineCounts[agent, default: 0] += 1
                 log.output(AgentDisplayLine(kind, line, stream: stream), agent: agent, at: date)
             case .verdict(let round, let verdict): log.verdict(round: round, approved: verdict.approved)
             case .runStarted, .roundStarted, .warning, .agentUsage: return
