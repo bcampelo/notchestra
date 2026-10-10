@@ -35,8 +35,19 @@ struct NotchestraApp: App {
         .defaultSize(width: 860, height: 600)
         .windowToolbarStyle(.unifiedCompact)
 
+        // First use assistant: opens by itself on a Mac without agents.json, and from Ajustes.
+        Window("Configurar agentes", id: SetupWizardView.windowID) {
+            SetupWizardView(model: appDelegate.setup)
+                .providesOpenWindow(to: appDelegate.opener)
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+
         Settings {
-            SettingsView(shortcuts: appDelegate.shortcuts, claudeLimits: appDelegate.claudeLimits, ignoredPaths: appDelegate.ignoredPaths)
+            SettingsView(
+                shortcuts: appDelegate.shortcuts, claudeLimits: appDelegate.claudeLimits, ignoredPaths: appDelegate.ignoredPaths,
+                onConfigureAgents: { [opener = appDelegate.opener] in opener.openSetup() }
+            )
         }
     }
 }

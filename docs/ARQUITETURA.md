@@ -290,6 +290,18 @@ Tipos puros em `Runs/` que a janela principal usa, iguais para a execução ao v
 - `AppSettings` em `settings.json`. Atalho e se está ligado. Chave ausente usa o padrão e arquivo ilegível volta ao padrão.
 - `MainWindowRoute`. Para onde a janela vai quando é aberta de fora (ilha, atalho, barra de menu). `islandClick(state:)` abre a execução que a ilha mostra.
 
+### Primeiro uso (Fase 4.2, passo 13)
+
+`Setup/`, sem UI. Agentes conhecidos e o que foi conferido em `docs/AGENTES.md`.
+- `KnownCLI`. Os oito CLIs procurados (kiro-cli, claude, codex, agy, cursor-agent, aider, opencode, amp), com o jeito mais barato de conferir sem turno de modelo: `--version`, `LoginProbe` (`exitZero`, `jsonTrue(path)` com `detailPaths` que nunca incluem o e-mail, `listsModels`) e `ModelProbe` (`kiroJSON`, `firstColumn`). `verified` só nos quatro conferidos por `--help`; os outros aparecem, mas não entram no agents.json.
+- `CLIDetector`. Procura no PATH do login shell e roda as conferências em paralelo, cada uma com limite de tempo (20 s). `CLIDetection`: caminho, versão, `Login` (`loggedIn`, `loggedOut`, `unknown`, `notChecked`, `notInstalled`), modelos, LED (`ready`, `attention`, `off`), `isSuggested` (instalado, conferido e não deslogado) e `isSelectable`. O agy usa a lista de modelos como conferência de login (uma chamada só). `notchestra agents detect` mostra o mesmo no terminal.
+- `AgentSetup.build(detections:selected:templates:)`. As entradas do `examples/agents.json` (no bundle do app) dos CLIs escolhidos, na mesma ordem (lugar e instrumento do palco), sem as variantes cujo `--model` o CLI não listou (`modelNotOffered`). routing.json é o `RoutingPolicy.standard` só com esses ids (lista vazia vira todos, para continuar válido) e models.json os perfis padrão desses ids. Avisos `noAgents`, `singleAgent` e `noWriter` (só Claude e Codex, que no agents.json não editam).
+- `SetupFiles`. `plan` (arquivo novo, substitui ou sem mudança, pasta da cópia) e `write`: copia os que existem para `backups/setup-<data>/` e grava os três atomicamente.
+- `DemoProject.create`. `~/Notchestra-demo`: lista de tarefas em Python com README e 4 testes de `unittest`, `git init -b main` e um commit (com identidade própria, sem depender do git do usuário). Pasta com o marcador `.notchestra-demo` é reaproveitada; outra pasta não vazia é recusada sem mexer em nada. `DemoProject.request` é o pedido pronto.
+- `FirstRunSetup`. `AppSettings.agentSetup` (`pending`, `done`). Abre na inicialização sem agents.json (antes de copiar o exemplo) ou com `pending`; fica `pending` até gravar ou pular. Quem já tinha agents.json antes do assistente não vê nada.
+
+No app (`App/Notchestra/Setup/`), `SetupWizardModel` e `SetupWizardView` numa janela própria (`Window` "setup"), aberta pelo `MainWindowOpener.openSetup` (espera o `openWindow` da primeira cena) e por Ajustes > "Configurar agentes de novo…". Telas: agentes com LED e caixa de seleção, resumo dos arquivos com a oferta da folha de limites do Claude (`ClaudeLimitsReview`), e o exemplo, que cria o projeto e abre o compositor em modo orquestra com a pasta e o pedido.
+
 ### ReviewOnce (Fase 3.2)
 
 Roda só o revisor, uma vez, sobre as mudanças de uma pasta. É o "Mandar para revisão" das sessões interativas, onde o trabalho foi feito à mão.
@@ -486,6 +498,7 @@ notchestra run --config examples/review-loop.json --agents examples/agents.json
 notchestra run --executor kiro --reviewer claude --task "..." --dir . --max-rounds 3
 notchestra review --reviewer gemini --task "..." --dir . [--since <commit>]
 notchestra agents check [ids]
+notchestra agents detect
 notchestra runs list
 notchestra runs show <runId>
 notchestra usage [ids]

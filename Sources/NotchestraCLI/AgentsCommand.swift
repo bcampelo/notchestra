@@ -6,7 +6,7 @@ struct AgentsCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "agents",
         abstract: "Inspect configured agents.",
-        subcommands: [List.self, Check.self]
+        subcommands: [List.self, Check.self, Detect.self]
     )
 
     struct List: AsyncParsableCommand {
@@ -31,6 +31,31 @@ struct AgentsCommand: AsyncParsableCommand {
                 return [agent.id, agent.name, output, "\(agent.timeoutSeconds) s", status]
             }
             print(Table.render(header: ["ID", "NAME", "OUTPUT", "TIMEOUT", "EXECUTABLE"], rows: rows))
+        }
+    }
+
+    struct Detect: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Look for the known agent CLIs in the PATH: version, login and models.",
+            discussion: "What the app's first use assistant shows. Spends no model turn and writes nothing."
+        )
+
+        func run() async throws {
+            let detections = await CLIDetector(searchPath: await LoginShell.shared.path()).detect()
+            let rows = detections.map { found -> [String] in
+                let login: String = switch found.login {
+                case .loggedIn(let detail): "logged in" + (detail.map { " (\($0))" } ?? "")
+                case .loggedOut(let detail): "logged out" + (detail.map { " (\($0))" } ?? "")
+                case .unknown(let detail): "unknown" + (detail.map { " (\($0))" } ?? "")
+                case .notChecked: "not checked (arguments not verified)"
+                case .notInstalled: "-"
+                }
+                return [
+                    found.cli.executable, found.path ?? "not found", found.version ?? "-", login,
+                    found.models.map { "\($0.count)" } ?? "-",
+                ]
+            }
+            print(Table.render(header: ["CLI", "PATH", "VERSION", "LOGIN", "MODELS"], rows: rows))
         }
     }
 

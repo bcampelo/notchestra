@@ -7,14 +7,17 @@ public struct AppSettings: Sendable, Equatable, Codable {
     public var openWindowShortcutEnabled: Bool
     /// Tool folders (`.claude-flow/`) the reviewer guard does not check and the runs do not commit.
     public var ignoredPaths: IgnoredPaths
+    /// First use assistant (`FirstRunSetup`). Nil for users from before it existed.
+    public var agentSetup: FirstRunSetup.Progress?
 
     public init(
         openWindowShortcut: HotKey = .defaultOpenWindow, openWindowShortcutEnabled: Bool = true,
-        ignoredPaths: IgnoredPaths = .standard
+        ignoredPaths: IgnoredPaths = .standard, agentSetup: FirstRunSetup.Progress? = nil
     ) {
         self.openWindowShortcut = openWindowShortcut
         self.openWindowShortcutEnabled = openWindowShortcutEnabled
         self.ignoredPaths = ignoredPaths
+        self.agentSetup = agentSetup
     }
 
     /// The shortcut to register with the system, nil when it is off.
@@ -23,7 +26,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case openWindowShortcut, openWindowShortcutEnabled, ignoredPaths
+        case openWindowShortcut, openWindowShortcutEnabled, ignoredPaths, agentSetup
     }
 
     public init(from decoder: any Decoder) throws {
@@ -37,6 +40,7 @@ public struct AppSettings: Sendable, Equatable, Codable {
         // Missing means the default list; an empty list saved by the user stays empty.
         let ignored: IgnoredPaths? = try? container.decodeIfPresent(IgnoredPaths.self, forKey: .ignoredPaths)
         ignoredPaths = ignored ?? defaults.ignoredPaths
+        agentSetup = try? container.decodeIfPresent(FirstRunSetup.Progress.self, forKey: .agentSetup)
     }
 
     // MARK: Disk

@@ -659,7 +659,21 @@ enum WindowSnapshots {
             Screen(name: "03-musicos", size: MusicianGallery.size, playsLive: false, content: { _ in
                 AnyView(MusicianGallery().frame(width: MusicianGallery.size.width, height: MusicianGallery.size.height))
             }) { _ in },
+        ] + setupScreens
+    }
+
+    /// Fase 4.2, step 13: the three screens of the first use assistant.
+    static var setupScreens: [Screen] {
+        let steps: [(String, SetupWizardModel.Step)] = [
+            ("04-primeiro-uso-agentes", .agents), ("05-primeiro-uso-arquivos", .files), ("06-primeiro-uso-exemplo", .demo),
         ]
+        return steps.map { name, step in
+            // The files screen scrolls in the window; the snapshot shows all of it.
+            let size = CGSize(width: SetupWizardView.size.width, height: step == .files ? 940 : SetupWizardView.size.height)
+            return Screen(name: name, size: size, playsLive: false, content: { _ in
+                AnyView(SetupWizardView(model: DemoSetup.model(step: step), managesDock: false, height: size.height))
+            }) { _ in }
+        }
     }
 
     static var orchestraDesignScreens: [Screen] {

@@ -8,6 +8,8 @@ struct SettingsView: View {
     var claudeLimits: ClaudeLimitsModel?
     /// Nil in the older snapshots, which do not show the protection section.
     var ignoredPaths: IgnoredPathsModel?
+    /// "Configurar agentes de novo": opens the first use assistant. Nil hides the button (snapshots).
+    var onConfigureAgents: (() -> Void)?
     /// Off for snapshots, where the window is not a real scene.
     var managesDock = true
 
@@ -45,8 +47,14 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Agentes") {
-                    Button("Mostrar agents.json") {
-                        NSWorkspace.shared.activateFileViewerSelecting([AgentCatalog.defaultURL])
+                    HStack(spacing: 8) {
+                        if let onConfigureAgents {
+                            Button("Configurar agentes de novo…", action: onConfigureAgents)
+                                .help("Procura os CLIs instalados e monta agents.json, routing.json e models.json, com cópia do que existe")
+                        }
+                        Button("Mostrar agents.json") {
+                            NSWorkspace.shared.activateFileViewerSelecting([AgentCatalog.defaultURL])
+                        }
                     }
                 }
                 LabeledContent("Execuções") {

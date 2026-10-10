@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let shortcuts: ShortcutSettingsModel
     /// Claude status line setup (Ajustes > Limites de uso).
     let claudeLimits = ClaudeLimitsModel()
+    /// First use assistant (window "Configurar agentes").
+    let setup: SetupWizardModel
     let ignoredPaths = IgnoredPathsModel()
     /// Limits of each agent: sidebar, composer and the idle island.
     let usage: UsageModel
@@ -28,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.orchestras = orchestras
         mainModel = MainWindowModel(run: viewModel, usage: usage, orchestras: orchestras)
         opener = MainWindowOpener(model: mainModel)
+        setup = SetupWizardModel(claudeLimits: claudeLimits)
         #if DEBUG
         // The debug check must not change (or fight over) the shortcut saved by the user.
         if CommandLine.arguments.contains("--check-integrations") {
@@ -66,8 +69,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(SessionCheck.run(repo: URL(fileURLWithPath: CommandLine.arguments[index + 1])))
         }
         #endif
+        let offersSetup = FirstRunSetup.shouldOffer(
+            agentsFileExists: FileManager.default.fileExists(atPath: AgentCatalog.defaultURL.path), settings: AppSettings.load()
+        )
         installDefaultAgents()
         viewModel.reloadAgents()
+        configureSetup()
+        if offersSetup {
+            try? FirstRunSetup.record(.pending)
+            opener.openSetup()
+        }
         notifier.requestAuthorization()
         viewModel.onRunEnded = { [notifier, mainModel] state in
             notifier.notify(state)
@@ -132,6 +143,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
         sessions.killAll()
         return .terminateNow
+    }
+
+    /// The assistant reloads the agents after writing and hands the demo to the composer.
+    private func configureSetup() {
+        opener.onSetupOpened = { [setup] in setup.start() }
+        setup.onClose = { [opener] in opener.closeSetup() }
+        setup.onWrote = { [viewModel, mainModel, usage] in
+            viewModel.reloadAgents()
+            mainModel.agents.reload()
+            usage.refreshAll()
+        }
+        setup.onStartDemo = { [opener, mainModel] url, request in
+            opener.open(.composer)
+            mainModel.composer.mode = .orchestra
+            mainModel.composer.composer = RunComposer(directory: url.path, task: request)
+        }
     }
 
     /// First use: copies the bundled examples/agents.json to Application Support.

@@ -969,3 +969,33 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 
 **Próximo passo**
 - Passo 13 do prompt 11 (primeiro uso sem configurar nada).
+
+---
+
+## 2026-10-10 · Prompt 11, passo 13: primeiro uso sem configurar nada (Kiro)
+
+**Feito** (`scripts/test.sh` com 743 testes em 118 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations` e `check-sessions` verdes)
+- Núcleo `Setup/`, com testes (`CLIDetectorTests` com executáveis falsos num PATH temporário, `AgentSetupTests`, `SetupFilesTests`, `DemoProjectTests`, `FirstRunSetupTests`): `KnownCLI` (oito CLIs), `CLIDetector` (versão, login e modelos sem turno de modelo, em paralelo e com limite de tempo), `AgentSetup` (agents.json, routing.json e models.json a partir do `examples/agents.json`, sem as variantes que o CLI não lista), `SetupFiles` (resumo e cópia em `backups/setup-<data>/` antes de gravar), `DemoProject` (`~/Notchestra-demo` em Python com README, 4 testes e um commit) e `FirstRunSetup` (`agentSetup` no settings.json).
+- CLI: `notchestra agents detect`. Conferido nesta máquina: kiro-cli 2.29.0, claude 2.1.295, codex 0.162.0 e agy 1.3.3 logados, 21 modelos no Kiro e 14 no agy. Cursor CLI, Aider, OpenCode e Amp não estão instalados e ficaram em `docs/AGENTES.md` como "não conferido" (aparecem no assistente, mas não entram no agents.json).
+- App: janela "Configurar agentes" em três telas (agentes com LED, arquivos com a oferta dos limites do Claude e a orquestra de exemplo), aberta sozinha na primeira abertura e por Ajustes > Arquivos > "Configurar agentes de novo…".
+- Snapshots `04` a `06` em `docs/screens/fase-4-2/`, claro e escuro, conferidos com o MASTER (superfícies, LED, rótulo serigrafado, cores de canal, painéis, botões). Não há canvas próprio do assistente; segui os painéis e botões do `Janela.dc.html`. O `05` foi tirado mais alto para mostrar tudo; na janela de 720 pt a tela rola.
+
+**Decisões**
+- CLI deslogado aparece desmarcado, mas dá para marcar. "Não deu para conferir" (agy sem resposta) continua marcado.
+- Ordem das entradas igual à do `examples/agents.json`, para manter lugar e instrumento do palco.
+- Sem nenhum agente que edita (só Claude e Codex), o routing.json usa todos como executores e o resumo avisa.
+- Quem já tinha agents.json antes do assistente não vê nada na abertura. Fechar a janela sem gravar nem pular faz o assistente abrir de novo na próxima abertura.
+
+**Não verificado**
+- Não abri o app de verdade: a janela abrindo sozinha numa conta sem Application Support, a folha dos limites do Claude a partir do assistente e o compositor abrindo com o exemplo só foram vistos no código, nos testes e nos snapshots. Não criei `~/Notchestra-demo` aqui (só em pasta temporária nos testes).
+
+**O que o Breno precisa conferir na tela**
+1. Ajustes > Arquivos > "Configurar agentes de novo…": abre a janela com "Procurando…" e depois os oito CLIs. Kiro, Claude, Codex e agy com LED aceso na cor do canal, versão e "Logado"; os outros apagados com "Não encontrado".
+2. Desmarcar um CLI muda "N entradas no agents.json" no rodapé. "Procurar de novo" roda a detecção outra vez.
+3. "Continuar": os agentes por CLI, quem é maestro, quem faz e quem revisa, os três arquivos com "Substitui" ou "Sem mudança" e a pasta da cópia. "Ativar limites do Claude…" abre a mesma folha de Ajustes.
+4. "Gravar arquivos": a última tela mostra o aviso verde com a pasta da cópia. Conferir em `~/Library/Application Support/Notchestra/backups/setup-*` que o agents.json antigo está lá, e na página Agentes que tudo continua.
+5. "Criar e abrir no compositor": cria `~/Notchestra-demo` e abre Nova execução > Orquestra com a pasta e o pedido. "Planejar" segue o fluxo normal. "Pular" só fecha.
+6. Primeira abertura de verdade: renomear `~/Library/Application Support/Notchestra/agents.json` e tirar `agentSetup` do settings.json, abrir o app: a janela aparece sozinha.
+
+**Próximo passo**
+- Passo 14 do prompt 11 (PR, portão de testes e resumo).

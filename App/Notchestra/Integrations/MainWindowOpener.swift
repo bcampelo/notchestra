@@ -33,6 +33,32 @@ final class MainWindowOpener {
 
     var openSettings: OpenSettingsAction?
 
+    /// Asked before any scene handed out `openWindow` (at launch): opened when one does.
+    private var setupPending = false
+    /// Called when the assistant opens, to start a fresh detection.
+    var onSetupOpened: (() -> Void)?
+
+    /// Opens the first use assistant (at the first launch and from Ajustes).
+    func openSetup() {
+        guard let openWindow else {
+            setupPending = true
+            return
+        }
+        setupPending = false
+        onSetupOpened?()
+        openWindow(id: SetupWizardView.windowID)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func closeSetup() {
+        NSApp.windows.filter { $0.identifier?.rawValue.hasPrefix(SetupWizardView.windowID) == true }.forEach { $0.close() }
+    }
+
+    /// A scene handed out `openWindow`: opens what was waiting for it.
+    fileprivate func didReceiveOpenWindow() {
+        if setupPending { openSetup() }
+    }
+
     /// Opens Ajustes (the window activates the app and shows it in the Dock itself).
     func showSettings() {
         openSettings?()
@@ -63,6 +89,7 @@ private struct OpenWindowProvider: ViewModifier {
         content.onAppear {
             opener.openWindow = openWindow
             opener.openSettings = openSettings
+            opener.didReceiveOpenWindow()
         }
     }
 }
