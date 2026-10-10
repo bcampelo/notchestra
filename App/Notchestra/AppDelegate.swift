@@ -63,6 +63,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        // Background of the DMG window, committed in packaging/dmg/ (scripts/release.sh).
+        if let index = CommandLine.arguments.firstIndex(of: "--render-dmg-background"), index + 1 < CommandLine.arguments.count {
+            DMGBackgroundView.render(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+            NSApp.terminate(nil)
+            return
+        }
         if CommandLine.arguments.contains("--check-composer") {
             exit(ComposerInteractionCheck.run())
         }
@@ -70,7 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(SessionCheck.run(repo: URL(fileURLWithPath: CommandLine.arguments[index + 1])))
         }
         #endif
-        let offersSetup = FirstRunSetup.shouldOffer(
+        // `--demo-orchestra` plays the scripted orchestra for the video (no agent is called), in
+        // Debug and Release builds; the first use assistant stays out of the recording.
+        let playsDemo = CommandLine.arguments.contains("--demo-orchestra")
+        let offersSetup = !playsDemo && FirstRunSetup.shouldOffer(
             agentsFileExists: FileManager.default.fileExists(atPath: AgentCatalog.defaultURL.path), settings: AppSettings.load()
         )
         installDefaultAgents()
@@ -90,14 +99,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // (the notch panel) is handling the click does nothing.
         viewModel.onOpenWindow = { [opener] route in Task { opener.open(route) } }
         shortcuts.onPress = { [opener] in opener.open() }
-        orchestras.onEvent = { [viewModel, notifier, mainModel] event, state in
+        orchestras.onEvent = { [viewModel, notifier, mainModel, orchestras] event, state in
             viewModel.setOrchestra(state)
+            // The demo shows in the window and the island only: no system notification in the video.
+            let notifies = !orchestras.isDemo
             if case .finished = event {
-                notifier.notify(orchestra: state)
+                if notifies { notifier.notify(orchestra: state) }
                 Task { await mainModel.refresh() }
             }
-            if case .approvalRequested(let request) = event { notifier.notify(approval: request, state: state) }
+            if notifies, case .approvalRequested(let request) = event { notifier.notify(approval: request, state: state) }
         }
+        orchestras.onDemoEnded = { [viewModel] in viewModel.reloadAgents() }
         orchestras.onStage = { [viewModel] stage in viewModel.setOrchestraStage(stage) }
         viewModel.onApproveOrchestraPlan = { [orchestras] in orchestras.approvePlan(nil, channel: "island") }
         viewModel.onRespondOrchestra = { [orchestras] request, option in orchestras.respond(to: request, option: option, channel: "island") }
@@ -124,6 +136,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             IntegrationCheck.start(app: self)
         }
         #endif
+        if playsDemo { playOrchestraDemo() }
+    }
+
+    /// The scripted orchestra of the demo mode (`DemoOrchestraScript`), in the main window and the
+    /// island: fake agents, about 40 s, nothing called nor written. Not while a real orchestra runs.
+    func playOrchestraDemo() {
+        guard !orchestras.isRunning || orchestras.isDemo else { return }
+        // Names, colors and seats of the demo agents; `onDemoEnded` puts agents.json back.
+        viewModel.setCatalog(DemoOrchestraScript.catalog)
+        orchestras.showsPit = true
+        orchestras.playDemo()
+        opener.open(.orchestra(DemoOrchestraScript.orchestraId))
     }
 
     /// Quitting with sessions running asks first; confirming kills them. Closing the window does not

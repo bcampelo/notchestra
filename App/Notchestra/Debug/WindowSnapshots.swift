@@ -659,7 +659,21 @@ enum WindowSnapshots {
             Screen(name: "03-musicos", size: MusicianGallery.size, playsLive: false, content: { _ in
                 AnyView(MusicianGallery().frame(width: MusicianGallery.size.width, height: MusicianGallery.size.height))
             }) { _ in },
-        ] + setupScreens + publishScreens
+        ] + setupScreens + publishScreens + demoScreens
+    }
+
+    /// Fase 4.2, step 15: frames of the demo mode (`--demo-orchestra`), from the same script the app
+    /// plays: the plan, four agents playing, the reviewer catching a problem, and the summary.
+    static var demoScreens: [Screen] {
+        let frames: [(String, DemoOrchestraScript.Moment, CGFloat)] = [
+            ("11-demo-plano", .plan, 1000), ("12-demo-palco", .playing, 1300),
+            ("13-demo-revisor-pega-problema", .caught, 1300), ("14-demo-resumo", .summary, 1720),
+        ]
+        return frames.map { name, moment, height in
+            Screen(name: name, size: CGSize(width: 1680, height: height), playsLive: false) { model in
+                DemoOrchestra.configureDemoMode(model, at: moment)
+            }
+        }
     }
 
     /// Fase 4.2, step 14: the summary card at the end with "Copiar imagem" and "Abrir PR" (ready,

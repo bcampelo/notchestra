@@ -31,3 +31,6 @@ App/build/
 
 # Reescrito pelo swift e pelo xcodebuild a cada build. A versão já está fixa (exact) no Package.swift.
 Package.resolved
+
+# DMG e cask gerados pelo scripts/release.sh
+/dist/

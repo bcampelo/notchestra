@@ -5,6 +5,8 @@ import SwiftUI
 struct MenuBarContent: View {
     let viewModel: RunViewModel
     let opener: MainWindowOpener
+    /// Plays the scripted orchestra of the demo mode (menu Debug).
+    var onDemoOrchestra: () -> Void = {}
 
     var body: some View {
         if viewModel.state.isActive {
@@ -37,11 +39,14 @@ struct MenuBarContent: View {
 
         #if DEBUG
         Divider()
-        Menu("Demonstração") {
+        Menu("Debug") {
             Button("Execução aprovada") { DemoRun.play(on: viewModel, approve: true) }
+                .disabled(viewModel.state.isActive)
             Button("Execução reprovada") { DemoRun.play(on: viewModel, approve: false) }
+                .disabled(viewModel.state.isActive)
+            Divider()
+            Button("Orquestra de demonstração") { onDemoOrchestra() }
         }
-        .disabled(viewModel.state.isActive)
         #endif
 
         Divider()

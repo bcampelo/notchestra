@@ -15,6 +15,10 @@ final class MainWindowOpener {
     }
 
     func open(_ route: MainWindowRoute = .current) {
+        if openWindow == nil, mainWindow == nil {
+            // At launch, before any scene handed out `openWindow`: opened when one does.
+            routePending = route
+        }
         if let openWindow {
             openWindow(id: MainWindow.windowID)
         } else if let window = mainWindow {
@@ -35,6 +39,8 @@ final class MainWindowOpener {
 
     /// Asked before any scene handed out `openWindow` (at launch): opened when one does.
     private var setupPending = false
+    /// The main window was asked for before any scene handed out `openWindow` (`--demo-orchestra`).
+    private var routePending: MainWindowRoute?
     /// Called when the assistant opens, to start a fresh detection.
     var onSetupOpened: (() -> Void)?
 
@@ -57,6 +63,10 @@ final class MainWindowOpener {
     /// A scene handed out `openWindow`: opens what was waiting for it.
     fileprivate func didReceiveOpenWindow() {
         if setupPending { openSetup() }
+        if let route = routePending {
+            routePending = nil
+            open(route)
+        }
     }
 
     /// Opens Ajustes (the window activates the app and shows it in the Dock itself).

@@ -338,6 +338,26 @@ enum DemoOrchestra {
         case stage(DemoStage.Moment)
     }
 
+    /// Step 15: the demo mode at one moment of its script, as the live (demo) orchestra. The capture
+    /// happens about 2.3 s after the setup, so the frame is dated for then (lines per second and the
+    /// bow are those of the moment).
+    static func configureDemoMode(_ model: MainWindowModel, at moment: DemoOrchestraScript.Moment) {
+        let id = DemoOrchestraScript.orchestraId
+        let offset = moment.offset
+        let start = Date().addingTimeInterval(2.3 - offset)
+        let (state, stage) = DemoOrchestraScript.frame(at: offset, start: start)
+        model.run.setCatalog(DemoOrchestraScript.catalog)
+        var record = OrchestraRecord(
+            orchestraId: id, config: OrchestraConfig(request: state.request, workingDirectory: state.directory),
+            startedAt: state.startedAt ?? start
+        )
+        record.update(from: state)
+        model.orchestras.setDemo(records: [record], states: [id: state], live: id, stage: stage, demoMode: true)
+        model.run.setOrchestra(state)
+        model.run.setOrchestraStage(stage)
+        model.showOrchestra(id)
+    }
+
     static func configure(_ model: MainWindowModel, variant: Variant = .running, now: Date = Date()) {
         model.run.setCatalog(catalog)
         var states: [String: OrchestraState] = [

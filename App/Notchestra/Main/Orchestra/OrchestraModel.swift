@@ -41,6 +41,9 @@ final class OrchestraModel {
     private var viewChoices: [String: OrchestraViewChoice] = [:]
     /// "Abrir PR" of each finished orchestra: what is missing, sending, opened or the error.
     private(set) var pullRequests: [String: PullRequestStatus] = [:]
+    /// The live orchestra is the scripted demo (`DemoOrchestraScript`): nothing is run nor read from
+    /// disk until a real orchestra starts.
+    private(set) var isDemo = false
 
     enum PullRequestStatus: Equatable {
         case checking
@@ -72,6 +75,11 @@ final class OrchestraModel {
     @ObservationIgnored private var stageStorage = OrchestraStage()
     @ObservationIgnored private var stageThrottle = UpdateThrottle()
     @ObservationIgnored private var changesPoller: Task<Void, Never>?
+    /// The demo's clock and the task that plays it.
+    @ObservationIgnored private var demoPlayback: DemoPlayback?
+    @ObservationIgnored private var demoTask: Task<Void, Never>?
+    /// The demo ended (played to the end, cancelled or left): the app puts the real agents back.
+    @ObservationIgnored var onDemoEnded: (() -> Void)?
     /// Called when `stage` is published (the island shows the last action of each agent).
     @ObservationIgnored var onStage: ((OrchestraStage) -> Void)?
     /// Off for the demo, whose orchestras are fixed.
@@ -184,6 +192,7 @@ final class OrchestraModel {
         _ config: OrchestraConfig, catalog: AgentCatalog, policy: RoutingPolicy, profiles: ModelProfiles,
         statuses: [String: AgentStatus], orchestraId: String? = nil
     ) {
+        if isDemo { leaveDemo() }
         guard !isRunning else { return }
         let id = orchestraId ?? RunStore.makeRunId()
         approvals = ApprovalCenter()
@@ -299,17 +308,20 @@ final class OrchestraModel {
     // MARK: Actions
 
     func pause() {
+        if isDemo { return pauseDemo(true) }
         let control = control
         Task { await control.pause() }
     }
 
     func resume() {
+        if isDemo { return pauseDemo(false) }
         let control = control
         Task { await control.resume() }
     }
 
     func cancel() {
         guard isRunning else { return }
+        if isDemo { return stopDemo(.cancelled) }
         isCancelling = true
         let control = control
         Task { await control.cancel() }
@@ -317,12 +329,12 @@ final class OrchestraModel {
 
     /// "Assumir" is offered on the task: the live orchestra lets it be taken over now.
     func canTakeOver(_ taskId: String, of id: String) -> Bool {
-        isLive(id) && liveState.canTakeOver(taskId)
+        !isDemo && isLive(id) && liveState.canTakeOver(taskId)
     }
 
     /// "Assumir": the orchestra stops the task's agent and answers with `.taskTakenOver`.
     func takeOver(_ taskId: String) {
-        guard isRunning else { return }
+        guard isRunning, !isDemo else { return }
         let control = control
         Task { await control.takeOver(taskId) }
     }
@@ -335,6 +347,7 @@ final class OrchestraModel {
 
     /// Answers an open request of the live orchestra.
     func respond(to request: ApprovalRequest, option: String, channel: String) {
+        if isDemo { return respondDemo(request, option: option) }
         let approvals = approvals
         Task {
             do {
@@ -348,6 +361,7 @@ final class OrchestraModel {
     /// Approves the plan, with the user's edits when there are any.
     func approvePlan(_ score: Score?, channel: String) {
         guard let request = liveState.pendingPlanApproval else { return }
+        if isDemo { return respondDemo(request, option: OrchestraApprovals.PlanOption.approve) }
         let control = control
         let approvals = approvals
         Task {
@@ -365,6 +379,8 @@ final class OrchestraModel {
 
     /// The orchestra ended with work on its integration branch: a pull request makes sense.
     func offersPullRequest(_ state: OrchestraState) -> Bool {
+        // The demo has no repository to push.
+        guard !isDemo || state.orchestraId != DemoOrchestraScript.orchestraId else { return false }
         guard state.isFinished, state.integrationBranch != nil else { return false }
         switch state.outcome {
         case .approved?, .completed?, .partial?, .notApproved?: break
@@ -462,15 +478,121 @@ final class OrchestraModel {
         }
     }
 
+    // MARK: Demo mode
+
+    /// Plays the scripted orchestra of `DemoOrchestraScript` as the live one, on the real clock: the
+    /// window, the stage and the island draw it like any other. No agent is called and nothing is
+    /// written. Refused while a real orchestra runs.
+    func playDemo() {
+        guard !isRunning || isDemo else { return }
+        demoTask?.cancel()
+        isDemo = true
+        readsDisk = false
+        poller?.cancel()
+        changesPoller?.cancel()
+        let id = DemoOrchestraScript.orchestraId
+        liveId = id
+        liveState = OrchestraState()
+        stageStorage = OrchestraStage()
+        stage = stageStorage
+        router = nil
+        liveMaxParallel = DemoOrchestraScript.score().tasks.count
+        isCancelling = false
+        lastError = nil
+        pullRequests = [:]
+        loaded = [:]
+        records = []
+        hasLoaded = true
+        viewChoices[id] = nil
+        selectedId = id
+        demoPlayback = DemoPlayback(start: Date())
+        demoTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, var playback = self.demoPlayback else { return }
+                let due = playback.due(at: Date())
+                self.demoPlayback = playback
+                for beat in due { self.applyDemo(beat.event) }
+                if playback.isDone {
+                    self.demoTask = nil
+                    self.onDemoEnded?()
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    /// Back to the real orchestras (a real one is starting): the demo stops and the list is read again.
+    func leaveDemo() {
+        guard isDemo else { return }
+        demoTask?.cancel()
+        demoTask = nil
+        demoPlayback = nil
+        isDemo = false
+        readsDisk = true
+        if liveId == DemoOrchestraScript.orchestraId {
+            liveId = nil
+            liveState = OrchestraState()
+            stageStorage = OrchestraStage()
+            stage = stageStorage
+        }
+        if selectedId == DemoOrchestraScript.orchestraId { selectedId = nil }
+        records = []
+        onDemoEnded?()
+        Task { await refresh() }
+    }
+
+    private func applyDemo(_ event: OrchestraEvent) {
+        apply(event)
+        if case .taskRun(_, .agentOutput) = event { return }
+        // The list and the sidebar read records; the demo keeps its one record in step with the state.
+        guard let id = liveId, let started = liveState.startedAt else { return }
+        var record = OrchestraRecord(
+            orchestraId: id, config: OrchestraConfig(request: liveState.request, workingDirectory: liveState.directory), startedAt: started
+        )
+        record.update(from: liveState)
+        records = [record]
+    }
+
+    private func pauseDemo(_ pausing: Bool) {
+        guard isRunning, var playback = demoPlayback, playback.isPaused != pausing else { return }
+        if pausing { playback.pause(at: Date()) } else { playback.resume(at: Date()) }
+        demoPlayback = playback
+        applyDemo(pausing ? .paused : .resumed)
+    }
+
+    /// Ends the demo where it is, as a real orchestra would end.
+    private func stopDemo(_ outcome: OrchestraOutcome) {
+        demoTask?.cancel()
+        demoTask = nil
+        demoPlayback = nil
+        applyDemo(.finished(outcome, detail: outcome == .planCancelled ? "Plan was not approved." : "Orchestra was cancelled."))
+        onDemoEnded?()
+    }
+
+    /// The only request of the demo is the plan: approving jumps to the approval, refusing ends it.
+    private func respondDemo(_ request: ApprovalRequest, option: String) {
+        guard request.kind == .planApproval, var playback = demoPlayback else { return }
+        if option == OrchestraApprovals.PlanOption.approve {
+            playback.skip(to: DemoOrchestraScript.approvalOffset, at: Date())
+            demoPlayback = playback
+        } else {
+            applyDemo(.approvalResolved(ApprovalResponse(requestId: request.id, optionId: option, channel: "window")))
+            stopDemo(.planCancelled)
+        }
+    }
+
     #if DEBUG
     // MARK: Demo
 
     /// Fixed orchestras for snapshots (nothing is read or run). `live` is shown as this app's.
     func setDemo(
         records: [OrchestraRecord], states: [String: OrchestraState], live: String?, router: Router? = nil,
-        stage: OrchestraStage = OrchestraStage(), pullRequests: [String: PullRequestStatus] = [:]
+        stage: OrchestraStage = OrchestraStage(), pullRequests: [String: PullRequestStatus] = [:], demoMode: Bool = false
     ) {
         readsDisk = false
+        isDemo = demoMode
+        if demoMode { liveMaxParallel = DemoOrchestraScript.score().tasks.count }
         self.pullRequests = pullRequests
         stageStorage = stage
         self.stage = stage

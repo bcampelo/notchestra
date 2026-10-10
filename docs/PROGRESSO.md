@@ -1035,3 +1035,36 @@ O autopilot da madrugada parou neste passo por tempo limite (2 h na rodada 1), a
 **Próximo passo**
 - Passo 15 do prompt 11 (distribuição e modo demo).
 
+
+---
+
+## 2026-10-10 · Prompt 11, passo 15: distribuição e modo demo (Kiro)
+
+**Feito** (`scripts/test.sh` com 786 testes em 127 suítes, `scripts/build-app.sh`, `check-composer`, `check-integrations`, `check-sessions` e o novo `check-release` verdes)
+- Núcleo `Orchestra/Demo/`, com testes (`DemoOrchestraScriptTests`, `DemoPlaybackTests`): `DemoOrchestraScript` (orquestra roteirizada de 40 s com agentes falsos: pedido de uma linha, plano de 4 tarefas, aprovação, quatro agentes tocando juntos, Claude · Sonnet pegando um problema na T1, correção, merges, testes, revisão final e resumo) e `DemoPlayback` (relógio com pausa e salto).
+- App: `--demo-orchestra` (Debug e Release) e menu Debug > "Orquestra de demonstração" (barra de menu e menu do app, ⌥⇧⌘D, só Debug). Pausar, Retomar, Cancelar e Aprovar plano funcionam na demo; sem notificações, sem disco, sem Assumir nem Abrir PR. O menu "Demonstração" da barra virou "Debug".
+- `scripts/release.sh`: build Release, DMG com `hdiutil` e o fundo do mascote (`packaging/dmg/`, desenhado pelo app com `--render-dmg-background`), assinatura com `NOTCHESTRA_SIGN_IDENTITY`, notarização com `NOTCHESTRA_NOTARY_PROFILE`, e `dist/notchestra.rb`. Sem as variáveis, lista o que falta. Rodado aqui: gerou `dist/Notchestra-0.1.0.dmg` (UDZO, com o app, Aplicativos e o fundo) sem assinatura.
+- Cask `packaging/homebrew/notchestra.rb` com `release_url` como variável. `docs/LANCAMENTO.md` com conta, Developer ID, notarytool, release, tap, appcast e o roteiro do vídeo.
+- Snapshots `11` a `14` em `docs/screens/fase-4-2/` (plano, quatro tocando, revisor pegando o problema, resumo), claro e escuro, conferidos com o MASTER e o `Palco.dc.html` (palco, tiles com borda do canal, LED, rótulos serigrafados, cartão de resumo).
+
+**Decisões**
+- Sparkle adiado (`docs/decisoes/0013`): sem a chave EdDSA e o Developer ID do Breno fica inerte e não carrega no build ad hoc com hardened runtime. O caminho está no ADR e no LANCAMENTO.
+- Agentes da demo com os ids do `examples/agents.json` e o executável `notchestra-demo-agent`, que não existe: nada pode ser chamado nem por engano. Durante a demo o catálogo é o dela; o agents.json volta no fim ou ao cancelar.
+- A lista de orquestras mostra só a demo até uma orquestra de verdade começar (ou reabrir o app).
+
+**Não verificado**
+- O layout do Finder no DMG: o Finder não respondeu ao shell do agente (falta a permissão de Automação), então o DMG daqui saiu sem a janela posicionada e o script avisou. Assinatura e notarização não foram rodadas (sem certificado).
+- Não toquei a demo na tela: os 40 s ao vivo, a ilha e os botões durante a demo só foram vistos no código, nos testes e nos quadros.
+
+**O que o Breno precisa conferir na tela**
+1. `scripts/release.sh` sem variáveis: no fim, a lista "Falta". Na primeira vez, permitir o Terminal controlar o Finder; abrir o DMG: janela bege com o maestro, o app à esquerda, a seta âmbar e Aplicativos à direita, "ARRASTE PARA APLICATIVOS" embaixo. Conferir no modo escuro se os nomes dos ícones ficam legíveis.
+2. Build Debug, barra de menu > Debug > "Orquestra de demonstração": a janela abre na orquestra com o pedido e o maestro planejando.
+3. Em ~4 s o plano (4 tarefas, custo e tempo); "Aprovar plano" adianta, ou aprova sozinho em 8,5 s.
+4. Palco com Kiro, Codex, Gemini e Claude tocando ao mesmo tempo, instrumentos batendo com as linhas; a ilha no notch com o progresso.
+5. Por volta de 17 a 20 s Claude · Sonnet ouve T1, aparece `✗ gravou a tarefa com prioridade urgente` e T1 fica reprovada; Kiro corrige e é aprovado. Reverência a cada merge.
+6. Testes, revisão final e, por volta de 35 s, a Partitura com o resumo (4/4, ~35 s, custo real, 1 problema pego, "Só com Opus"). Nenhuma notificação do sistema.
+7. Pausar congela, Retomar continua; Cancelar encerra como cancelada. Depois, a página Agentes mostra o seu agents.json de novo.
+8. Release: fechar o app e `open -a Notchestra --args --demo-orchestra` com o app do DMG; o assistente de primeiro uso não abre.
+
+**Próximo passo**
+- Fase 4.2 completa. Seguir o `docs/LANCAMENTO.md` quando quiser publicar.
